@@ -1018,7 +1018,7 @@
                 @endif
 
                 <!-- Quick Role Switcher (Convenient demo testing for all 13 roles) -->
-                <div class="relative" x-data="{ open: false }">
+                <!-- <div class="relative" x-data="{ open: false }">
                     <button @click="open = !open" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 border border-slate-200 transition">
                         <i data-lucide="user-check" class="w-3.5 h-3.5 text-emerald-600"></i>
                         <span class="hidden sm:inline">Role Switch:</span>
@@ -1046,7 +1046,7 @@
                             </a>
                         @endforeach
                     </div>
-                </div>
+                </div> -->
 
                 <!-- Notifications icon with 99+ badge -->
                 <a href="{{ route('settings.index') }}" title="Notifications" class="relative text-slate-400 hover:text-slate-600 p-1.5">
