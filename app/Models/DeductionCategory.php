@@ -7,12 +7,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Str;
+use App\Traits\BelongsToDairy;
 
 class DeductionCategory extends Model
 {
-    use HasFactory;
+    use HasFactory, BelongsToDairy;
 
     protected $fillable = [
+        'dairy_id',
         'name',
         'name_hi',
         'code',

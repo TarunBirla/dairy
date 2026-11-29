@@ -31,6 +31,7 @@ class User extends Authenticatable
         'email',
         'phone',
         'role',
+        'dairy_id',
         'branch_id',
         'status',
         'avatar',
@@ -51,6 +52,11 @@ class User extends Authenticatable
         'otp_expires_at' => 'datetime',
         'permissions' => 'array',
     ];
+
+    public function dairy()
+    {
+        return $this->belongsTo(Dairy::class);
+    }
 
     public function branch()
     {

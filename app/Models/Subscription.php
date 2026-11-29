@@ -4,12 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\BelongsToDairy;
 
 class Subscription extends Model
 {
-    use HasFactory;
+    use HasFactory, BelongsToDairy;
 
     protected $fillable = [
+        'dairy_id',
         'subscription_code',
         'customer_id',
         'product_id',

@@ -4,12 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\BelongsToDairy;
 
 class Vehicle extends Model
 {
-    use HasFactory;
+    use HasFactory, BelongsToDairy;
 
     protected $fillable = [
+        'dairy_id',
         'vehicle_number',
         'vehicle_type',
         'driver_id',

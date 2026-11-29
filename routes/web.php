@@ -166,6 +166,86 @@ Route::match(['get', 'post'], '/migrate-rate-charts-shift', function () {
     }
 })->name('migrate-rate-charts-shift');
 
+// Dedicated 1-Click Multi-Dairy Migration & Backfill Route
+Route::match(['get', 'post'], '/migrate-multi-dairy', function (\Illuminate\Http\Request $request) {
+    try {
+        $result = \App\Models\Dairy::ensureMultiDairySetup();
+
+        if ($request->wantsJson() || $request->query('json')) {
+            return response()->json($result);
+        }
+
+        $logs = $result['logs'] ?? [];
+        $logHtml = '';
+        foreach ($logs as $l) {
+            $logHtml .= '<div class="py-0.5">' . htmlspecialchars($l) . '</div>';
+        }
+
+        $totalDairies = \App\Models\Dairy::count();
+        $primaryDairy = \App\Models\Dairy::find(1);
+        $primaryName = $primaryDairy ? htmlspecialchars($primaryDairy->name) : 'Gopal Dudh Dairy';
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Dairy Database Migration | Complete</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex items-center justify-center">
+    <div class="max-w-xl w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-6">
+        <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl font-bold shrink-0">
+                ✓
+            </div>
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-900 leading-tight">Multi-Dairy Migration Successful!</h1>
+                <p class="text-xs text-slate-500 mt-0.5">डेटाबेस मल्टी-डेयरी (Multi-Tenant) प्रणाली के लिए सफलतापूर्वक अपडेट हो गया है।</p>
+            </div>
+        </div>
+
+        <div class="bg-slate-900 text-emerald-400 p-4 rounded-2xl text-xs font-mono space-y-1 overflow-x-auto max-h-56">
+            {$logHtml}
+        </div>
+
+        <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl text-xs space-y-2 text-emerald-950">
+            <p class="font-bold text-sm text-emerald-900 flex items-center gap-1.5">
+                <span>✨ मुख्य बिंदु (Key Highlights):</span>
+            </p>
+            <ul class="space-y-1.5 list-disc list-inside text-emerald-800">
+                <li><strong>प्राथमिक डेयरी (#1):</strong> '{$primaryName}' बना दी गई है और पुराना सारा डेटा (दूध, किसान, रेट, आदि) इसी डेयरी में सुरक्षित है।</li>
+                <li><strong>मल्टी-डेयरी सपोर्ट:</strong> कुल डेयरियां: <strong>{$totalDairies}</strong>. सुपर एडमिन अब नई डेयरियां बना सकता है।</li>
+                <li><strong>1-क्लिक डेयरी लॉगिन:</strong> सुपर एडमिन किसी भी डेयरी के आगे <strong>'Login as Dairy'</strong> दबाकर सीधे उसमें प्रवेश कर सकता है।</li>
+                <li><strong>सुपर एडमिन लॉगिन:</strong> <code>superadmin@simpledairy.com</code> (पासवर्ड: <code>password</code>)</li>
+            </ul>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center gap-3 pt-2">
+            <a href="/superadmin/dairies" class="w-full sm:flex-1 py-3 px-4 text-center rounded-xl font-bold text-xs bg-purple-600 hover:bg-purple-700 text-white transition shadow-sm">
+                🏢 Open Super Admin Dairy List / सभी डेयरियां
+            </a>
+            <a href="/dashboard" class="w-full sm:flex-1 py-3 px-4 text-center rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-900 text-white transition shadow-sm">
+                📊 Go to Dashboard / डैशबोर्ड
+            </a>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+        return response($html);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage()
+        ], 500);
+    }
+})->name('migrate-multi-dairy');
+
+
 // Dedicated 1-Click Database Migration Route
 Route::match(['get', 'post'], '/migrate', function (\Illuminate\Http\Request $request) {
     ini_set('max_execution_time', '300');
@@ -1196,6 +1276,16 @@ Route::middleware('auth')->group(function () {
         Route::post('/banners', [WebsiteController::class, 'storeBanner'])->name('banners.store');
         Route::post('/banners/{banner}/toggle', [WebsiteController::class, 'toggleBanner'])->name('banners.toggle');
         Route::post('/settings', [WebsiteController::class, 'updateSettings'])->name('settings');
+    });
+
+    // Super Admin Multi-Dairy Management & 1-Click Impersonation Routes
+    Route::prefix('superadmin/dairies')->name('superadmin.dairies.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SuperAdmin\DairyController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\SuperAdmin\DairyController::class, 'store'])->name('store');
+        Route::put('/{dairy}', [\App\Http\Controllers\SuperAdmin\DairyController::class, 'update'])->name('update');
+        Route::delete('/{dairy}', [\App\Http\Controllers\SuperAdmin\DairyController::class, 'destroy'])->name('destroy');
+        Route::get('/{dairy}/impersonate', [\App\Http\Controllers\SuperAdmin\DairyController::class, 'impersonate'])->name('impersonate');
+        Route::get('/exit/stop-impersonate', [\App\Http\Controllers\SuperAdmin\DairyController::class, 'stopImpersonate'])->name('stop-impersonate');
     });
 
     // Audit Logs

@@ -46,6 +46,17 @@ class AuthController extends Controller
                 return back()->withErrors(['login' => 'Your account is blocked. Please contact dairy admin.']);
             }
 
+            // Reset any prior impersonation and set dairy context if applicable
+            $request->session()->forget(['active_dairy_id', 'impersonating_dairy_name', 'impersonating_dairy_code']);
+            if ($user->dairy_id) {
+                $dairy = $user->dairy;
+                if ($dairy) {
+                    $request->session()->put('active_dairy_id', $dairy->id);
+                    $request->session()->put('impersonating_dairy_name', $dairy->name);
+                    $request->session()->put('impersonating_dairy_code', $dairy->code);
+                }
+            }
+
             AuditLog::log('User Logged In', 'User', $user->id, ['ip' => $request->ip()]);
 
             return redirect()->intended(route('dashboard'))->with('success', 'Welcome back, ' . $user->name . '!');
@@ -60,6 +71,15 @@ class AuthController extends Controller
     {
         Auth::login($user);
         request()->session()->regenerate();
+        request()->session()->forget(['active_dairy_id', 'impersonating_dairy_name', 'impersonating_dairy_code']);
+        if ($user->dairy_id) {
+            $dairy = $user->dairy;
+            if ($dairy) {
+                request()->session()->put('active_dairy_id', $dairy->id);
+                request()->session()->put('impersonating_dairy_name', $dairy->name);
+                request()->session()->put('impersonating_dairy_code', $dairy->code);
+            }
+        }
         AuditLog::log('Demo Switch Login', 'User', $user->id);
         return redirect()->route('dashboard')->with('success', 'Logged in as ' . $user->name . ' (' . ucfirst(str_replace('_', ' ', $user->role)) . ')');
     }
