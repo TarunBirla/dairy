@@ -86,7 +86,7 @@
                 </div>
 
                 <!-- Quick Role Selector Pills for Easy Client Testing -->
-                <div class="mb-5 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                <!-- <div class="mb-5 p-3 rounded-2xl bg-slate-50 border border-slate-200">
                     <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1">
                         <i data-lucide="zap" class="w-3 h-3 text-amber-500"></i>
                         <span>1-Click Quick Fill Credentials (क्विक लॉगिन):</span>
@@ -108,7 +108,7 @@
                             <span>Dairy Admin</span>
                         </button>
                     </div>
-                </div>
+                </div> -->
 
                 <!-- Error Alert Box -->
                 @if($errors->any())
