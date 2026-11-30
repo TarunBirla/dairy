@@ -341,7 +341,8 @@
                     <!-- Cart Items List matching User Reference (Images 1 & 2) -->
                     <div class="space-y-3 min-h-[260px] max-h-[520px] overflow-y-auto overflow-x-visible pr-1 border-y border-slate-100 py-3 pb-36">
                         <template x-for="(item, idx) in cart" :key="item.id">
-                            <div class="p-3.5 bg-white border border-slate-200/90 rounded-2xl text-xs shadow-2xs space-y-2.5 relative">
+                            <div :class="item.total_price_mode ? (item.total_amount > 0 ? 'border-amber-300 ring-1 ring-amber-200/50' : 'border-rose-300 ring-1 ring-rose-200/70') : 'border-slate-200/90'"
+                                 class="p-3.5 bg-white border rounded-2xl text-xs shadow-2xs space-y-2.5 relative transition">
                                 <!-- Top Row: Product Name, Unit Price & 3-Dots Button -->
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="flex items-center gap-2.5 flex-1 min-w-0 pr-1">
@@ -352,11 +353,16 @@
                                             <h4 class="font-extrabold text-slate-900 truncate text-sm leading-tight" x-text="item.name"></h4>
                                             <div class="text-xs text-slate-500 font-semibold tracking-wide flex items-center gap-2 mt-0.5">
                                                 <span x-text="'₹' + item.price + '/' + (item.unit || 'KG').toUpperCase()"></span>
-                                                <template x-if="item.price != item.original_price">
+                                                <template x-if="item.price != item.original_price && !item.total_price_mode">
                                                     <span class="line-through text-slate-400 text-[10px]" x-text="'₹' + item.original_price"></span>
                                                 </template>
                                                 <template x-if="item.discount > 0">
                                                     <span class="text-emerald-700 font-bold text-xs bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100/90" x-text="'- ₹' + item.discount"></span>
+                                                </template>
+                                                <template x-if="item.total_price_mode">
+                                                    <span class="bg-amber-100 text-amber-800 text-[10px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">
+                                                        TOTAL MODE
+                                                    </span>
                                                 </template>
                                             </div>
                                         </div>
@@ -427,7 +433,7 @@
                                                         @change="onTotalPriceModeToggle(item)"
                                                         class="sr-only peer"
                                                     >
-                                                    <div class="w-10 h-5.5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-slate-400"></div>
+                                                    <div class="w-10 h-5.5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-emerald-600"></div>
                                                 </label>
                                             </div>
 
@@ -446,35 +452,68 @@
                                     </div>
                                 </div>
 
-                                <!-- Bottom Row: Stepper (Direct Typeable Qty Input!) & Item Total -->
-                                <div class="flex items-center justify-between gap-3 pt-1 border-t border-slate-100/70">
-                                    <!-- Stepper with editable input box (Image 1) -->
-                                    <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-white shadow-2xs">
-                                        <button 
-                                            type="button" 
-                                            @click="decreaseQty(idx)" 
-                                            class="w-8 h-8 flex items-center justify-center hover:bg-slate-50 font-bold text-slate-400 hover:text-slate-800 transition select-none text-base"
-                                        >-</button>
-                                        <input 
-                                            type="number" 
-                                            step="any" 
-                                            min="0.01" 
-                                            x-model.number="item.qty" 
-                                            @input="onQtyChange(item)"
-                                            class="w-14 h-8 text-center font-bold text-xs text-slate-900 border-x border-slate-200 bg-white focus:bg-emerald-50/50 focus:border-emerald-500 outline-none"
-                                        >
-                                        <button 
-                                            type="button" 
-                                            @click="increaseQty(idx)" 
-                                            class="w-8 h-8 flex items-center justify-center hover:bg-slate-50 font-bold text-slate-400 hover:text-slate-800 transition select-none text-base"
-                                        >+</button>
-                                    </div>
+                                <!-- Bottom Row: NORMAL MODE (Image 3) vs TOTAL-PRICE MODE (Image 2) -->
+                                <template x-if="!item.total_price_mode">
+                                    <!-- Normal Mode: Stepper ([-] [qty] [+]) & Static Item Total (Image 3) -->
+                                    <div class="flex items-center justify-between gap-3 pt-1 border-t border-slate-100/70">
+                                        <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-white shadow-2xs">
+                                            <button 
+                                                type="button" 
+                                                @click="decreaseQty(idx)" 
+                                                class="w-8 h-8 flex items-center justify-center hover:bg-slate-50 font-bold text-slate-400 hover:text-slate-800 transition select-none text-base"
+                                            >-</button>
+                                            <input 
+                                                type="number" 
+                                                step="any" 
+                                                min="0.01" 
+                                                x-model.number="item.qty" 
+                                                @input="onQtyChange(item)"
+                                                class="w-14 h-8 text-center font-bold text-xs text-slate-900 border-x border-slate-200 bg-white focus:bg-emerald-50/50 focus:border-emerald-500 outline-none"
+                                            >
+                                            <button 
+                                                type="button" 
+                                                @click="increaseQty(idx)" 
+                                                class="w-8 h-8 flex items-center justify-center hover:bg-slate-50 font-bold text-slate-400 hover:text-slate-800 transition select-none text-base"
+                                            >+</button>
+                                        </div>
 
-                                    <!-- Item Total Amount (₹680 / ₹285) -->
-                                    <div class="text-right">
-                                        <span class="font-black text-slate-900 text-base" x-text="'₹' + itemTotal(item).toFixed(0)"></span>
+                                        <div class="text-right">
+                                            <span class="font-black text-slate-900 text-base" x-text="'₹' + itemTotal(item).toFixed(0)"></span>
+                                        </div>
                                     </div>
-                                </div>
+                                </template>
+
+                                <template x-if="item.total_price_mode">
+                                    <!-- Total-Price Mode: Auto Qty on Left & Editable Total Input on Right (Image 2) -->
+                                    <div class="pt-1 border-t border-slate-100/70 space-y-1">
+                                        <div class="flex items-center justify-between gap-3">
+                                            <div class="text-xs font-semibold text-slate-600 flex items-center gap-1">
+                                                <span>Qty</span>
+                                                <strong class="text-slate-900 text-sm font-bold" x-text="(item.total_amount > 0 && item.qty > 0) ? item.qty : '—'"></strong>
+                                                <span x-text="(item.unit || 'L').toUpperCase()"></span>
+                                                <span class="text-slate-400 text-[10px] font-normal">(auto)</span>
+                                            </div>
+
+                                            <div class="flex items-center border rounded-xl px-2.5 py-1 bg-white shadow-2xs transition"
+                                                 :class="item.total_amount > 0 ? 'border-slate-300 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20' : 'border-rose-400 bg-rose-50/30 focus-within:ring-2 focus-within:ring-rose-400/20'">
+                                                <span class="text-slate-500 font-bold text-xs mr-1">₹</span>
+                                                <input 
+                                                    type="number" 
+                                                    step="any" 
+                                                    min="0" 
+                                                    x-model.number="item.total_amount" 
+                                                    @input="onTotalAmountChange(item)"
+                                                    placeholder="0.00" 
+                                                    class="w-20 text-right font-black text-slate-900 text-sm outline-none bg-transparent"
+                                                >
+                                            </div>
+                                        </div>
+
+                                        <p x-show="!item.total_amount || item.total_amount <= 0" class="text-rose-600 text-[11px] font-semibold">
+                                            Total is required
+                                        </p>
+                                    </div>
+                                </template>
 
                                 <!-- Hidden Inputs for Backend Form Submission -->
                                 <input type="hidden" :name="'items[' + idx + '][product_id]'" :value="item.id">
@@ -528,7 +567,7 @@
                     <!-- Bottom Complete Sale Button (Image Style: Complete sale • ₹Total) -->
                     <button 
                         type="submit" 
-                        :disabled="cart.length === 0"
+                        :disabled="cart.length === 0 || hasInvalidTotalModeItem()"
                         class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-black text-sm rounded-2xl shadow-xs transition flex items-center justify-center gap-2 transform active:scale-95"
                     >
                         <i data-lucide="check-circle" class="w-4 h-4"></i>
@@ -762,6 +801,7 @@
                     qty: 1,
                     discount: 0,
                     total_price_mode: false,
+                    total_amount: null,
                     menuOpen: false
                 }
                 @endif
@@ -775,7 +815,13 @@
             addToCart(id, name, price, unit, image = '') {
                 const existing = this.cart.find(item => item.id === id);
                 if (existing) {
-                    existing.qty = Math.round((parseFloat(existing.qty || 1) + 1) * 100) / 100;
+                    if (existing.total_price_mode) {
+                        const unitRate = parseFloat(existing.price) || parseFloat(existing.original_price) || 1;
+                        existing.total_amount = Math.round((parseFloat(existing.total_amount) || 0) + unitRate);
+                        this.onTotalAmountChange(existing);
+                    } else {
+                        existing.qty = Math.round((parseFloat(existing.qty || 1) + 1) * 100) / 100;
+                    }
                 } else {
                     this.cart.push({
                         id,
@@ -787,6 +833,7 @@
                         qty: 1,
                         discount: 0,
                         total_price_mode: false,
+                        total_amount: null,
                         menuOpen: false
                     });
                 }
@@ -824,28 +871,39 @@
 
             onQtyChange(item) {
                 if (item.qty === '' || isNaN(item.qty)) return;
-                if (item.total_price_mode && item.original_price > 0) {
-                    // In total price mode, updating quantity adjusts or maintains total
-                }
-            },
-
-            onPriceOverrideChange(item) {
-                if (item.total_price_mode && item.original_price > 0) {
-                    const totalAmt = parseFloat(item.price) || 0;
-                    if (totalAmt > 0) {
-                        item.qty = parseFloat((totalAmt / item.original_price).toFixed(3));
-                    }
+                if (item.total_price_mode) {
+                    this.onTotalAmountChange(item);
                 }
             },
 
             onTotalPriceModeToggle(item) {
                 if (item.total_price_mode) {
-                    // Switch to total price mode
-                    const currentTotal = (parseFloat(item.qty) || 1) * (parseFloat(item.price) || item.original_price);
-                    item.price = Math.round(currentTotal);
+                    // Switch to total-price mode: calculate initial total_amount from current qty * price
+                    const initialTotal = Math.round((parseFloat(item.qty) || 1) * (parseFloat(item.price) || item.original_price));
+                    item.total_amount = initialTotal > 0 ? initialTotal : null;
+                    this.onTotalAmountChange(item);
                 } else {
-                    // Revert to original unit price
-                    item.price = item.original_price;
+                    // Revert to normal quantity stepper mode
+                    item.total_amount = null;
+                    if (!item.qty || item.qty <= 0) {
+                        item.qty = 1;
+                    }
+                }
+            },
+
+            onTotalAmountChange(item) {
+                const totalAmt = parseFloat(item.total_amount) || 0;
+                const unitPrice = parseFloat(item.price) || parseFloat(item.original_price) || 1;
+                if (totalAmt > 0 && unitPrice > 0) {
+                    item.qty = parseFloat((totalAmt / unitPrice).toFixed(3));
+                } else {
+                    item.qty = 0;
+                }
+            },
+
+            onPriceOverrideChange(item) {
+                if (item.total_price_mode) {
+                    this.onTotalAmountChange(item);
                 }
             },
 
@@ -854,18 +912,29 @@
             },
 
             itemTotal(item) {
+                const discount = parseFloat(item.discount) || 0;
+                if (item.total_price_mode) {
+                    const totalAmt = parseFloat(item.total_amount) || 0;
+                    return Math.max(0, totalAmt - discount);
+                }
                 const qty = parseFloat(item.qty) || 0;
                 const price = parseFloat(item.price) || 0;
-                const discount = parseFloat(item.discount) || 0;
                 return Math.max(0, (qty * price) - discount);
             },
 
             subtotal() {
                 return this.cart.reduce((sum, item) => {
+                    if (item.total_price_mode) {
+                        return sum + (parseFloat(item.total_amount) || 0);
+                    }
                     const qty = parseFloat(item.qty) || 0;
                     const price = parseFloat(item.price) || 0;
                     return sum + (qty * price);
                 }, 0);
+            },
+
+            hasInvalidTotalModeItem() {
+                return this.cart.some(item => item.total_price_mode && (!item.total_amount || parseFloat(item.total_amount) <= 0));
             },
 
             totalDiscount() {
