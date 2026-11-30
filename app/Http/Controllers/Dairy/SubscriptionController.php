@@ -25,7 +25,7 @@ class SubscriptionController extends Controller
         }
 
         $activeSubscription = $dairy->activeSubscription();
-        $modules = SubscriptionModule::where('status', 'active')->orderBy('id')->get();
+        $modules = SubscriptionModule::where('status', 'active')->orderBy('sort_order')->orderBy('id')->get();
         $subscribedCodes = $activeSubscription ? ($activeSubscription->modules ?? []) : [];
         if (is_string($subscribedCodes)) {
             $subscribedCodes = json_decode($subscribedCodes, true) ?: [];

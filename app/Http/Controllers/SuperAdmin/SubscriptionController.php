@@ -19,7 +19,7 @@ class SubscriptionController extends Controller
     {
         DairySubscription::ensureTablesAndSeed();
 
-        $modules = SubscriptionModule::where('status', 'active')->orderBy('id')->get();
+        $modules = SubscriptionModule::where('status', 'active')->orderBy('sort_order')->orderBy('id')->get();
         $dairies = Dairy::with(['subscriptions' => function ($q) {
             $q->latest('id');
         }])->orderBy('id')->get();

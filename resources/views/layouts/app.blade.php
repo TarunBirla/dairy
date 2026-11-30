@@ -887,36 +887,14 @@
             @endif
 
             <!-- REPORTS & SETTINGS -->
-            @if(auth()->user()->canAccessModule('reports') || auth()->user()->isDairyAdmin() || auth()->user()->isSuperAdmin())
+            @if(auth()->user()->canAccessModule('reports'))
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Reports & Settings</p>
                 <div class="space-y-0.5">
-                    @if(auth()->user()->canAccessModule('reports'))
                     <a href="{{ route('reports.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('reports.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="bar-chart-3" class="w-4 h-4 text-slate-400"></i>
                         <span>Reports & Analytics</span>
                     </a>
-                    @endif
-
-                    @if(auth()->user()->isSuperAdmin())
-                    <!-- Super Admin Platform Settings Only -->
-                    <a href="{{ route('admin.website.banners') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('admin.website.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="layout-template" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Website CMS & Banners</span>
-                    </a>
-                    <a href="{{ route('support.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('support.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="life-buoy" class="w-4 h-4 text-slate-400"></i>
-                        <span>Support Tickets</span>
-                    </a>
-                    <a href="{{ route('users.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('users.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="shield-check" class="w-4 h-4 text-slate-400"></i>
-                        <span>Users & Role Matrix</span>
-                    </a>
-                    <a href="{{ route('audit.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('audit.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="activity" class="w-4 h-4 text-slate-400"></i>
-                        <span>Audit Trail</span>
-                    </a>
-                    @endif
 
                     <!-- Dairy Settings & Center Information -->
                     <div x-data="{ open: {{ request()->routeIs('settings.*') ? 'true' : 'false' }} }" class="space-y-0.5">
