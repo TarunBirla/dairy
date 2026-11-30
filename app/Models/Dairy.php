@@ -71,6 +71,35 @@ class Dairy extends Model
         return $this->hasMany(Customer::class);
     }
 
+    public function subscriptions()
+    {
+        return $this->hasMany(DairySubscription::class);
+    }
+
+    public function activeSubscription(): ?DairySubscription
+    {
+        return $this->subscriptions()
+            ->where('status', 'active')
+            ->whereDate('end_date', '>=', \Carbon\Carbon::today())
+            ->latest('id')
+            ->first();
+    }
+
+    public function hasSubscribedModule(string $moduleCode): bool
+    {
+        // Dairy #1 always has full access to all modules
+        if ($this->id == 1) {
+            return true;
+        }
+
+        $sub = $this->activeSubscription();
+        if (!$sub) {
+            return false;
+        }
+
+        return $sub->hasModule($moduleCode);
+    }
+
     /**
      * Get the currently active Dairy instance
      */

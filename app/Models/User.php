@@ -121,6 +121,32 @@ class User extends Authenticatable
         return $this->role === $roles;
     }
 
+    public function canAccessModule(string $moduleCode): bool
+    {
+        // 1. Super Admin:
+        // In platform portal mode (not impersonating any dairy), dairy modules are hidden
+        if ($this->isSuperAdmin()) {
+            if (!session()->has('active_dairy_id')) {
+                return false;
+            }
+            // When Super Admin impersonates a dairy, they have full access to that dairy's tools
+            return true;
+        }
+
+        // 2. Dairy Users: Check their dairy's active subscription
+        $dairyId = session('active_dairy_id') ?? $this->dairy_id ?? 1;
+        if ($dairyId == 1) {
+            return true; // Primary Dairy always has full access
+        }
+
+        $dairy = Dairy::find($dairyId);
+        if (!$dairy) {
+            return false;
+        }
+
+        return $dairy->hasSubscribedModule($moduleCode);
+    }
+
     public function getRoleBadgeClassAttribute(): string
     {
         return match($this->role) {

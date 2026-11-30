@@ -170,6 +170,8 @@ Route::match(['get', 'post'], '/migrate-rate-charts-shift', function () {
 Route::match(['get', 'post'], '/migrate-multi-dairy', function (\Illuminate\Http\Request $request) {
     try {
         $result = \App\Models\Dairy::ensureMultiDairySetup();
+        $subResult = \App\Models\DairySubscription::ensureTablesAndSeed();
+        $result['logs'] = array_merge($result['logs'] ?? [], $subResult['logs'] ?? []);
 
         if ($request->wantsJson() || $request->query('json')) {
             return response()->json($result);
@@ -244,6 +246,85 @@ HTML;
         ], 500);
     }
 })->name('migrate-multi-dairy');
+
+// Dedicated 1-Click Route for Subscriptions & Modules Migration
+Route::match(['get', 'post'], '/migrate-subscriptions', function (\Illuminate\Http\Request $request) {
+    try {
+        $result = \App\Models\DairySubscription::ensureTablesAndSeed();
+        $dairyResult = \App\Models\Dairy::ensureMultiDairySetup();
+        $logs = array_merge($result['logs'] ?? [], $dairyResult['logs'] ?? []);
+
+        if ($request->wantsJson() || $request->query('json')) {
+            return response()->json([
+                'status' => 'success',
+                'message' => 'Subscription modules and tables migrated successfully!',
+                'logs' => $logs
+            ]);
+        }
+
+        $logHtml = '';
+        foreach ($logs as $l) {
+            $logHtml .= '<div class="py-0.5">' . htmlspecialchars($l) . '</div>';
+        }
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subscription & Modules Migration | Complete</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex items-center justify-center">
+    <div class="max-w-xl w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-6">
+        <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center text-2xl font-bold shrink-0">
+                ✓
+            </div>
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-900 leading-tight">Subscriptions & Modules Ready!</h1>
+                <p class="text-xs text-slate-500 mt-0.5">मॉड्यूल-वाइज़ सब्सक्रिप्शन सिस्टम और टेबल्स सफलतापूर्वक तैयार हैं।</p>
+            </div>
+        </div>
+
+        <div class="bg-slate-900 text-purple-300 p-4 rounded-2xl text-xs font-mono space-y-1 overflow-x-auto max-h-56">
+            {$logHtml}
+        </div>
+
+        <div class="bg-purple-50 border border-purple-200 p-4 rounded-2xl text-xs space-y-2 text-purple-950">
+            <p class="font-bold text-sm text-purple-900 flex items-center gap-1.5">
+                <span>✨ मुख्य अपडेट्स (Key Highlights):</span>
+            </p>
+            <ul class="space-y-1.5 list-disc list-inside text-purple-800">
+                <li><strong>9 मॉड्यूल्स मास्टर:</strong> दूध संकलन, बिक्री, POS बिलिंग, डिलीवरी, उत्पाद, वाहन, खर्च, स्टाफ व रिपोर्ट्स जोड़े गए।</li>
+                <li><strong>डेयरी #1 सुरक्षा:</strong> गोपाल दूध डेयरी को सभी 9 मॉड्यूल्स का लाइफटाइम फुल एक्सेस एक्टिव है।</li>
+                <li><strong>सुपर एडमिन कंट्रोल:</strong> अब सुपर एडमिन किसी भी डेयरी को मनचाहे मॉड्यूल का सब्सक्रिप्शन असाइन कर सकता है।</li>
+            </ul>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center gap-3 pt-2">
+            <a href="/superadmin/subscriptions" class="w-full sm:flex-1 py-3 px-4 text-center rounded-xl font-bold text-xs bg-purple-600 hover:bg-purple-700 text-white transition shadow-sm">
+                📋 Subscriptions Portal / सदस्यता
+            </a>
+            <a href="/dashboard" class="w-full sm:flex-1 py-3 px-4 text-center rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-900 text-white transition shadow-sm">
+                📊 Go to Dashboard / डैशबोर्ड
+            </a>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+        return response($html);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage()
+        ], 500);
+    }
+})->name('migrate-subscriptions');
 
 
 // Dedicated 1-Click Database Migration Route
@@ -1287,6 +1368,31 @@ Route::middleware('auth')->group(function () {
         Route::get('/{dairy}/impersonate', [\App\Http\Controllers\SuperAdmin\DairyController::class, 'impersonate'])->name('impersonate');
         Route::get('/exit/stop-impersonate', [\App\Http\Controllers\SuperAdmin\DairyController::class, 'stopImpersonate'])->name('stop-impersonate');
     });
+
+    // Super Admin All Users (CRUD) Routes
+    Route::prefix('superadmin/users')->name('superadmin.users.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SuperAdmin\UserController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\SuperAdmin\UserController::class, 'store'])->name('store');
+        Route::put('/{user}', [\App\Http\Controllers\SuperAdmin\UserController::class, 'update'])->name('update');
+        Route::delete('/{user}', [\App\Http\Controllers\SuperAdmin\UserController::class, 'destroy'])->name('destroy');
+    });
+
+    // Super Admin Modular Subscriptions Management Routes
+    Route::prefix('superadmin/subscriptions')->name('superadmin.subscriptions.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SuperAdmin\SubscriptionController::class, 'index'])->name('index');
+        Route::post('/assign/{dairy}', [\App\Http\Controllers\SuperAdmin\SubscriptionController::class, 'assign'])->name('assign');
+        Route::post('/module-price/{module}', [\App\Http\Controllers\SuperAdmin\SubscriptionController::class, 'updateModulePrice'])->name('update-module-price');
+    });
+
+    // Super Admin All Payments & Revenue Routes
+    Route::prefix('superadmin/payments')->name('superadmin.payments.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SuperAdmin\PaymentController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\SuperAdmin\PaymentController::class, 'store'])->name('store');
+        Route::delete('/{payment}', [\App\Http\Controllers\SuperAdmin\PaymentController::class, 'destroy'])->name('destroy');
+    });
+
+    // Dairy Owner Self-Service Subscription Page
+    Route::get('my-subscription', [\App\Http\Controllers\Dairy\SubscriptionController::class, 'index'])->name('dairy.subscription.index');
 
     // Audit Logs
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit.index');

@@ -484,25 +484,70 @@
                     <i data-lucide="layout-dashboard" class="w-4 h-4 {{ request()->routeIs('dashboard') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                     <span>Dashboard</span>
                 </a>
+                @if(!auth()->user()->isSuperAdmin() || session()->has('active_dairy_id'))
+                    <!-- Dairy Subscription Menu -->
+                    <a href="{{ route('dairy.subscription.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('dairy.subscription.*') ? 'bg-amber-50 text-amber-800 font-bold border border-amber-200' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <div class="flex items-center gap-2.5">
+                            <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+                            <span>My Subscription</span>
+                        </div>
+                        <span class="text-[9px] px-1.5 py-0.2 bg-amber-100 text-amber-800 font-bold rounded">Plan</span>
+                    </a>
+                @endif
             </div>
 
-            @if(auth()->check() && (auth()->user()->isSuperAdmin() || auth()->user()->isDairyAdmin()))
-                <!-- SUPER ADMIN / DAIRY ADMIN MULTI-DAIRY -->
+            @if(auth()->check() && auth()->user()->isSuperAdmin() && !session()->has('active_dairy_id'))
+                <!-- SUPER ADMIN PLATFORM ONLY 4 MENUS (Exact requirement) -->
                 <div class="menu-group">
                     <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-purple-600 flex items-center gap-1">
-                        <i data-lucide="shield" class="w-3 h-3 text-purple-600"></i>
-                        <span>Multi-Dairy</span>
+                        <i data-lucide="shield-check" class="w-3.5 h-3.5 text-purple-600"></i>
+                        <span>Super Admin Portal</span>
                     </p>
-                    <a href="{{ route('superadmin.dairies.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('superadmin.dairies.*') ? 'bg-purple-100 text-purple-800 font-bold border border-purple-200' : 'text-purple-700 bg-purple-50/70 hover:bg-purple-100/70' }}">
-                        <div class="flex items-center gap-2.5">
-                            <i data-lucide="building-2" class="w-4 h-4 text-purple-600"></i>
-                            <span>All Dairies / डेयरियां</span>
-                        </div>
-                        <span class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold uppercase bg-purple-600 text-white tracking-wider">Multi-SaaS</span>
-                    </a>
+                    </p>
+                    <div class="space-y-1">
+                        <!-- 1. All Dairies (CRUD) -->
+                        <a href="{{ route('superadmin.dairies.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('superadmin.dairies.*') ? 'bg-purple-100 text-purple-900 font-bold border border-purple-200' : 'text-purple-700 bg-purple-50/70 hover:bg-purple-100/70' }}">
+                            <div class="flex items-center gap-2.5">
+                                <i data-lucide="building-2" class="w-4 h-4 text-purple-600"></i>
+                                <span>All Dairies (डेयरियां)</span>
+                            </div>
+                            <span class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold uppercase bg-purple-600 text-white tracking-wider">CRUD</span>
+                        </a>
+
+                        <!-- 2. All Users (CRUD) -->
+                        <a href="{{ route('superadmin.users.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('superadmin.users.*') ? 'bg-purple-100 text-purple-900 font-bold border border-purple-200' : 'text-slate-700 hover:bg-purple-50 hover:text-purple-900' }}">
+                            <div class="flex items-center gap-2.5">
+                                <i data-lucide="users" class="w-4 h-4 text-purple-600"></i>
+                                <span>All Users (उपयोगकर्ता)</span>
+                            </div>
+                            <span class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold uppercase bg-purple-100 text-purple-800">Master</span>
+                        </a>
+
+                        <!-- 3. All Payments -->
+                        <a href="{{ route('superadmin.payments.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('superadmin.payments.*') ? 'bg-purple-100 text-purple-900 font-bold border border-purple-200' : 'text-slate-700 hover:bg-purple-50 hover:text-purple-900' }}">
+                            <div class="flex items-center gap-2.5">
+                                <i data-lucide="credit-card" class="w-4 h-4 text-purple-600"></i>
+                                <span>All Payments (भुगतान)</span>
+                            </div>
+                            <span class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold uppercase bg-blue-100 text-blue-800">Finance</span>
+                        </a>
+
+                        <!-- 4. Subscriptions -->
+                        <a href="{{ route('superadmin.subscriptions.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('superadmin.subscriptions.*') ? 'bg-purple-100 text-purple-900 font-bold border border-purple-200' : 'text-slate-700 hover:bg-purple-50 hover:text-purple-900' }}">
+                            <div class="flex items-center gap-2.5">
+                                <i data-lucide="layers" class="w-4 h-4 text-purple-600"></i>
+                                <span>Subscriptions (सदस्यता)</span>
+                            </div>
+                            <span class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold uppercase bg-emerald-100 text-emerald-800">Plans</span>
+                        </a>
+                    </div>
                 </div>
             @endif
 
+            @if(!auth()->user()->isSuperAdmin() || session()->has('active_dairy_id'))
+            <!-- DAIRY OPERATIONAL MODULES (Filtered by Dairy Subscription) -->
+
+            @if(auth()->user()->canAccessModule('procurement'))
             <!-- MILK PROCUREMENT -->
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Procurement & Farmers</p>
@@ -558,7 +603,9 @@
                     </a>
                 </div>
             </div>
+            @endif
 
+            @if(auth()->user()->canAccessModule('milk_sales'))
             <!-- MILK SALE & COMMERCIAL BUYERS (Matching Reference media_1791389566806.png) -->
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Milk Sales & Buyers</p>
@@ -593,7 +640,9 @@
                     </a>
                 </div>
             </div>
+            @endif
 
+            @if(auth()->user()->canAccessModule('fleet'))
             <!-- DRIVERS & FLEET VEHICLES (Matching Reference media_1791389924187.png & media_1791389941427.png) -->
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Driver / Vehicles</p>
@@ -612,7 +661,9 @@
                     </a>
                 </div>
             </div>
+            @endif
 
+            @if(auth()->user()->canAccessModule('products') || auth()->user()->canAccessModule('expenses'))
             <!-- PRODUCTS & FINANCE -->
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Products & Finance</p>
@@ -707,7 +758,9 @@
                     </a>
                 </div>
             </div>
+            @endif
 
+            @if(auth()->user()->canAccessModule('pos_billing'))
             <!-- SALES & CUSTOMERS -->
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Sales & Customers</p>
@@ -758,7 +811,9 @@
                     </a>
                 </div>
             </div>
+            @endif
 
+            @if(auth()->user()->canAccessModule('delivery'))
             <!-- DELIVERY OPERATIONS -->
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Delivery & Dispatch</p>
@@ -810,7 +865,9 @@
                     </a>
                 </div>
             </div>
+            @endif
 
+            @if(auth()->user()->canAccessModule('staff'))
             <!-- STAFF MANAGEMENT -->
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Staff & HR Management</p>
@@ -833,11 +890,13 @@
                     </a>
                 </div>
             </div>
+            @endif
 
             <!-- REPORTS & SYSTEM -->
             <div class="menu-group">
-                <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Reports & Super Admin</p>
+                <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Reports & Dairy Management</p>
                 <div class="space-y-0.5">
+                    @if(auth()->user()->canAccessModule('reports'))
                     <!-- Super Admin Website Banners & CMS -->
                     <a href="{{ route('admin.website.banners') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('admin.website.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="layout-template" class="w-4 h-4 text-emerald-600"></i>
@@ -855,6 +914,7 @@
                         <i data-lucide="shield-check" class="w-4 h-4 text-slate-400"></i>
                         <span>Users & Role Matrix</span>
                     </a>
+                    @endif
                     <!-- Dairy Settings & Center Information -->
                     <div x-data="{ open: {{ request()->routeIs('settings.*') ? 'true' : 'false' }} }" class="space-y-0.5">
                         <button type="button" @click="open = !open" 
@@ -885,6 +945,7 @@
                     </a>
                 </div>
             </div>
+            @endif
 
         </nav>
 
