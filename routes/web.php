@@ -1393,6 +1393,7 @@ Route::middleware('auth')->group(function () {
 
     // Dairy Owner Self-Service Subscription Page
     Route::get('my-subscription', [\App\Http\Controllers\Dairy\SubscriptionController::class, 'index'])->name('dairy.subscription.index');
+    Route::post('my-subscription/subscribe', [\App\Http\Controllers\Dairy\SubscriptionController::class, 'subscribe'])->name('dairy.subscription.subscribe');
 
     // Audit Logs
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit.index');
