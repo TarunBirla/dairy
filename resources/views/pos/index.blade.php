@@ -423,18 +423,25 @@
                                                 >
                                             </div>
 
-                                            <!-- 3. Total-price mode toggle -->
-                                            <div class="border-t border-slate-100 pt-2.5 flex items-center justify-between">
-                                                <span class="text-xs font-semibold text-slate-600">Total-price mode</span>
-                                                <label class="relative inline-flex items-center cursor-pointer">
-                                                    <input 
-                                                        type="checkbox" 
-                                                        x-model="item.total_price_mode" 
-                                                        @change="onTotalPriceModeToggle(item)"
-                                                        class="sr-only peer"
-                                                    >
-                                                    <div class="w-10 h-5.5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-emerald-600"></div>
-                                                </label>
+                                            <!-- 3. Total-price mode toggle (Explicit Beautiful Alpine Switch) -->
+                                            <div class="border-t border-slate-100 pt-2.5 flex items-center justify-between cursor-pointer select-none"
+                                                 @click="item.total_price_mode = !item.total_price_mode; onTotalPriceModeToggle(item)">
+                                                <span class="text-xs font-semibold text-slate-700">Total-price mode</span>
+                                                <div class="flex items-center gap-2">
+                                                    <span class="text-[10px] font-bold uppercase tracking-wider" 
+                                                          :class="item.total_price_mode ? 'text-emerald-600 font-extrabold' : 'text-slate-400'"
+                                                          x-text="item.total_price_mode ? 'ON' : 'OFF'"></span>
+                                                    <button type="button" 
+                                                            @click.stop="item.total_price_mode = !item.total_price_mode; onTotalPriceModeToggle(item)"
+                                                            class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none"
+                                                            :class="item.total_price_mode ? 'bg-emerald-600' : 'bg-slate-300'"
+                                                            role="switch" 
+                                                            :aria-checked="item.total_price_mode">
+                                                        <span aria-hidden="true" 
+                                                              class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out"
+                                                              :class="item.total_price_mode ? 'translate-x-5' : 'translate-x-0'"></span>
+                                                    </button>
+                                                </div>
                                             </div>
 
                                             <!-- 4. Divider & Remove from cart -->
