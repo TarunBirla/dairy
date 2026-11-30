@@ -486,12 +486,12 @@
                 </a>
             </div>
 
-            @if(auth()->check() && auth()->user()->isSuperAdmin())
-                <!-- SUPER ADMIN MULTI-DAIRY -->
+            @if(auth()->check() && (auth()->user()->isSuperAdmin() || auth()->user()->isDairyAdmin()))
+                <!-- SUPER ADMIN / DAIRY ADMIN MULTI-DAIRY -->
                 <div class="menu-group">
                     <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-purple-600 flex items-center gap-1">
                         <i data-lucide="shield" class="w-3 h-3 text-purple-600"></i>
-                        <span>Super Admin</span>
+                        <span>Multi-Dairy</span>
                     </p>
                     <a href="{{ route('superadmin.dairies.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('superadmin.dairies.*') ? 'bg-purple-100 text-purple-800 font-bold border border-purple-200' : 'text-purple-700 bg-purple-50/70 hover:bg-purple-100/70' }}">
                         <div class="flex items-center gap-2.5">
@@ -922,13 +922,13 @@
          class="flex-1 lg:pl-64 flex flex-col min-w-0 max-w-full min-h-screen overflow-x-hidden transition-[padding] duration-200"
          :class="isSidebarExpanded ? 'lg:pl-64' : 'lg:pl-[72px]'">
         
-        @if(auth()->check() && auth()->user()->isSuperAdmin() && session()->has('active_dairy_id'))
+        @if(auth()->check() && (auth()->user()->isSuperAdmin() || auth()->user()->isDairyAdmin()) && session()->has('active_dairy_id'))
             <!-- Super Admin Impersonation Sticky Banner -->
             <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-4 py-2 text-xs flex flex-wrap items-center justify-between shadow-md sticky top-0 z-40 border-b border-orange-400">
                 <div class="flex items-center space-x-2">
                     <span class="px-2 py-0.5 rounded-full bg-black/25 font-bold uppercase tracking-wider text-[10px] flex items-center gap-1">
-                        <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
-                        Super Admin Mode
+                        <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+                        Active Dairy
                     </span>
                     <span>Currently Managing: <strong>{{ session('impersonating_dairy_name', 'Dairy #' . session('active_dairy_id')) }}</strong></span>
                 </div>
@@ -973,7 +973,7 @@
                     <span class="hidden md:inline">Install App</span>
                 </button>
                 
-                @if(auth()->check() && auth()->user()->isSuperAdmin())
+                @if(auth()->check() && (auth()->user()->isSuperAdmin() || auth()->user()->isDairyAdmin()))
                     <!-- Super Admin Quick Dairy Switcher -->
                     <div class="relative" x-data="{ dairyOpen: false }">
                         <button @click="dairyOpen = !dairyOpen" class="text-xs bg-purple-50 hover:bg-purple-100 text-purple-700 font-medium px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 border border-purple-200 transition">
