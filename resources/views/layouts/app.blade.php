@@ -771,7 +771,7 @@
             @if(auth()->user()->canAccessModule('pos_billing'))
             <!-- SALES & CUSTOMERS -->
             <div class="menu-group">
-                <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Sales & Customers</p>
+                <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">POS Billing & Retail</p>
                 <div class="space-y-0.5">
                     <a href="{{ route('pos.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ (request()->routeIs('pos.index') || request()->routeIs('pos.hub') || request()->routeIs('pos.terminal') || request()->routeIs('pos.reports')) ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="store" class="w-4 h-4 text-emerald-600"></i>
@@ -785,25 +785,6 @@
                         <i data-lucide="user-check" class="w-4 h-4 text-slate-400"></i>
                         <span>Customers List</span>
                     </a>
-                    <!-- Customer Groups -->
-                    <a href="{{ route('customers.groups.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('customers.groups.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="users-2" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Customer Groups</span>
-                    </a>
-                    <!-- Customer Vacations (Leave) -->
-                    <a href="{{ route('vacations.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('vacations.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="palmtree" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Vacations (leave)</span>
-                    </a>
-                    <!-- Product Pre-order Booking -->
-                    <a href="{{ route('bookings.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('bookings.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="calendar-check" class="w-4 h-4 text-slate-400"></i>
-                        <span>Product Booking</span>
-                    </a>
-                    <!-- <a href="{{ route('subscriptions.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('subscriptions.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="calendar" class="w-4 h-4 text-slate-400"></i>
-                        <span>Milk Subscriptions</span>
-                    </a> -->
                     <a href="{{ route('invoices.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('invoices.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="file-text" class="w-4 h-4 text-slate-400"></i>
                         <span>Invoices</span>
@@ -811,11 +792,6 @@
                     <a href="{{ route('payments.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('payments.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="banknote" class="w-4 h-4 text-slate-400"></i>
                         <span>Payments Received</span>
-                    </a>
-                    <!-- SMS Broadcast -->
-                    <a href="{{ route('sms.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('sms.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="message-square" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Send SMS Broadcast</span>
                     </a>
                 </div>
             </div>
@@ -826,6 +802,16 @@
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Delivery & Dispatch</p>
                 <div class="space-y-0.5">
+                    <!-- Customer Vacations (Leave) -->
+                    <a href="{{ route('vacations.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('vacations.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="palmtree" class="w-4 h-4 text-emerald-600"></i>
+                        <span>Customer Vacations (leave)</span>
+                    </a>
+                    <!-- Product Pre-order Booking -->
+                    <a href="{{ route('bookings.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('bookings.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="calendar-check" class="w-4 h-4 text-slate-400"></i>
+                        <span>Product Booking</span>
+                    </a>
                     <!-- Load / Unload (Counter Sale & Delivery Sale) -->
                     <div x-data="{ open: {{ request()->routeIs('load-unload.*') ? 'true' : 'false' }} }" class="space-y-0.5">
                         <button type="button" @click="open = !open" 
@@ -900,19 +886,23 @@
             </div>
             @endif
 
-            <!-- REPORTS & SYSTEM -->
+            <!-- REPORTS & SETTINGS -->
+            @if(auth()->user()->canAccessModule('reports') || auth()->user()->isDairyAdmin() || auth()->user()->isSuperAdmin())
             <div class="menu-group">
-                <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Reports & Dairy Management</p>
+                <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Reports & Settings</p>
                 <div class="space-y-0.5">
                     @if(auth()->user()->canAccessModule('reports'))
-                    <!-- Super Admin Website Banners & CMS -->
-                    <a href="{{ route('admin.website.banners') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('admin.website.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="layout-template" class="w-4 h-4 text-emerald-600"></i>
-                        <span>Website CMS & Banners</span>
-                    </a>
                     <a href="{{ route('reports.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('reports.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="bar-chart-3" class="w-4 h-4 text-slate-400"></i>
                         <span>Reports & Analytics</span>
+                    </a>
+                    @endif
+
+                    @if(auth()->user()->isSuperAdmin())
+                    <!-- Super Admin Platform Settings Only -->
+                    <a href="{{ route('admin.website.banners') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('admin.website.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="layout-template" class="w-4 h-4 text-emerald-600"></i>
+                        <span>Website CMS & Banners</span>
                     </a>
                     <a href="{{ route('support.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('support.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="life-buoy" class="w-4 h-4 text-slate-400"></i>
@@ -922,7 +912,12 @@
                         <i data-lucide="shield-check" class="w-4 h-4 text-slate-400"></i>
                         <span>Users & Role Matrix</span>
                     </a>
+                    <a href="{{ route('audit.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('audit.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="activity" class="w-4 h-4 text-slate-400"></i>
+                        <span>Audit Trail</span>
+                    </a>
                     @endif
+
                     <!-- Dairy Settings & Center Information -->
                     <div x-data="{ open: {{ request()->routeIs('settings.*') ? 'true' : 'false' }} }" class="space-y-0.5">
                         <button type="button" @click="open = !open" 
@@ -947,12 +942,9 @@
                             </a>
                         </div>
                     </div>
-                    <a href="{{ route('audit.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('audit.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="activity" class="w-4 h-4 text-slate-400"></i>
-                        <span>Audit Trail</span>
-                    </a>
                 </div>
             </div>
+            @endif
             @endif
 
         </nav>
