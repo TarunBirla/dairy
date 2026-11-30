@@ -13,8 +13,17 @@
         name: '',
         code: ''
     },
+    activeSub: null,
+    actionType: 'upgrade', // 'upgrade', 'renew', 'fresh'
+    existingModules: [],
+    daysRemaining: 0,
+    remainingMonths: 1,
+    newModulesCount: 0,
+    newModulesMonthlySum: 0,
+    renewDurationMonths: 12,
     planData: {
         dairy_id: null,
+        action_type: 'upgrade',
         plan_name: 'Custom Plan',
         modules: ['procurement', 'pos_billing'],
         start_date: '{{ date('Y-m-d') }}',
@@ -32,38 +41,113 @@
         status: 'active'
     },
     modulesCatalog: {{ json_encode($modules) }},
+
     openAssign(dairy, existingSub = null) {
         this.selectedDairy = dairy;
+        this.activeSub = existingSub;
         this.planData.dairy_id = dairy.id;
-        if (existingSub) {
+
+        if (existingSub && existingSub.status === 'active') {
+            let mods = existingSub.modules;
+            if (typeof mods === 'string') {
+                try { mods = JSON.parse(mods); } catch (e) { mods = []; }
+            }
+            this.existingModules = Array.isArray(mods) ? mods : [];
+            this.actionType = 'upgrade';
+            this.planData.action_type = 'upgrade';
             this.planData.plan_name = existingSub.plan_name || 'Standard Dairy Plan';
-            this.planData.modules = Array.isArray(existingSub.modules) ? existingSub.modules : [];
             this.planData.start_date = existingSub.start_date || '{{ date('Y-m-d') }}';
             this.planData.end_date = existingSub.end_date || '{{ date('Y-m-d', strtotime('+1 year')) }}';
-            this.planData.price_per_month = existingSub.price_per_month || 0;
-            this.planData.total_amount = existingSub.total_amount || 0;
-            this.planData.payment_status = existingSub.payment_status || 'paid';
-            this.planData.notes = existingSub.notes || '';
+            this.planData.modules = [...this.existingModules];
+            this.planData.payment_status = 'paid';
+            this.planData.payment_method = 'cash';
+            this.planData.notes = '';
+
+            // Calculate remaining days & months on active plan
+            const today = new Date();
+            const end = new Date(this.planData.end_date);
+            const diffTime = end - today;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            this.daysRemaining = Math.max(0, diffDays);
+            this.remainingMonths = Math.max(1, Math.round(this.daysRemaining / 30.4));
+
+            this.recalculateUpgrade();
         } else {
+            this.existingModules = [];
+            this.actionType = 'fresh';
+            this.planData.action_type = 'fresh';
             this.planData.plan_name = 'Enterprise Dairy Plan';
             this.planData.modules = ['procurement', 'pos_billing', 'products'];
             this.planData.start_date = '{{ date('Y-m-d') }}';
             this.planData.end_date = '{{ date('Y-m-d', strtotime('+1 year')) }}';
             this.planData.payment_status = 'paid';
+            this.planData.payment_method = 'cash';
             this.planData.notes = '';
-            this.recalculateTotal();
+            this.recalculateFresh();
         }
         this.assignModalOpen = true;
     },
+
+    setActionType(type) {
+        this.actionType = type;
+        this.planData.action_type = type;
+        if (type === 'upgrade') {
+            this.recalculateUpgrade();
+        } else if (type === 'renew') {
+            this.setRenewDuration(this.renewDurationMonths);
+        } else {
+            this.recalculateFresh();
+        }
+    },
+
     toggleModule(code) {
+        if (this.actionType === 'upgrade' && this.existingModules.includes(code)) {
+            // Already paid & active module, do not uncheck during upgrade
+            return;
+        }
+
         if (this.planData.modules.includes(code)) {
             this.planData.modules = this.planData.modules.filter(m => m !== code);
         } else {
             this.planData.modules.push(code);
         }
-        this.recalculateTotal();
+
+        if (this.actionType === 'upgrade') {
+            this.recalculateUpgrade();
+        } else {
+            this.recalculateFresh();
+        }
     },
-    recalculateTotal() {
+
+    recalculateUpgrade() {
+        let newMonthlySum = 0;
+        let newCount = 0;
+        this.modulesCatalog.forEach(m => {
+            if (this.planData.modules.includes(m.code) && !this.existingModules.includes(m.code)) {
+                newMonthlySum += parseFloat(m.monthly_price || 0);
+                newCount++;
+            }
+        });
+        this.newModulesCount = newCount;
+        this.newModulesMonthlySum = newMonthlySum;
+        this.planData.price_per_month = newMonthlySum;
+        // Charge ONLY for the newly added modules for the remaining duration of the active subscription
+        this.planData.total_amount = Math.round(newMonthlySum * this.remainingMonths);
+    },
+
+    setRenewDuration(months) {
+        this.renewDurationMonths = months;
+        let baseDate = new Date();
+        if (this.activeSub && this.activeSub.end_date) {
+            const curEnd = new Date(this.activeSub.end_date);
+            if (curEnd > baseDate) {
+                baseDate = curEnd;
+            }
+        }
+        const newEnd = new Date(baseDate);
+        newEnd.setMonth(newEnd.getMonth() + parseInt(months));
+        this.planData.end_date = newEnd.toISOString().split('T')[0];
+
         let sum = 0;
         this.modulesCatalog.forEach(m => {
             if (this.planData.modules.includes(m.code)) {
@@ -71,8 +155,24 @@
             }
         });
         this.planData.price_per_month = sum;
-        this.planData.total_amount = sum * 12; // default 12 months
+        this.planData.total_amount = Math.round(sum * months);
     },
+
+    recalculateFresh() {
+        let sum = 0;
+        this.modulesCatalog.forEach(m => {
+            if (this.planData.modules.includes(m.code)) {
+                sum += parseFloat(m.monthly_price || 0);
+            }
+        });
+        this.planData.price_per_month = sum;
+
+        const start = new Date(this.planData.start_date);
+        const end = new Date(this.planData.end_date);
+        const months = Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24 * 30.4)));
+        this.planData.total_amount = Math.round(sum * months);
+    },
+
     openEditPrice(module) {
         this.selectedModule = {
             id: module.id,
@@ -374,7 +474,7 @@
     </div>
 
     <!-- ========================================== -->
-    <!-- ASSIGN SUBSCRIPTION MODAL -->
+    <!-- ASSIGN, UPGRADE & RENEW SUBSCRIPTION MODAL -->
     <!-- ========================================== -->
     <div x-show="assignModalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
         <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:p-0">
@@ -393,17 +493,19 @@
                 
                 <form method="POST" :action="'{{ url('superadmin/subscriptions/assign') }}/' + planData.dairy_id">
                     @csrf
+                    <input type="hidden" name="action_type" :value="actionType">
+
                     <!-- Modal Header -->
                     <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
                         <div class="flex items-center gap-2">
                             <div class="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center">
-                                <i data-lucide="clipboard-pen" class="w-4 h-4"></i>
+                                <i data-lucide="sparkles" class="w-4 h-4"></i>
                             </div>
                             <div>
                                 <h3 class="text-sm font-bold text-slate-900">
-                                    Assign Modular Subscription: <span class="text-purple-700" x-text="selectedDairy.name"></span>
+                                    Subscription Manager: <span class="text-purple-700" x-text="selectedDairy.name"></span>
                                 </h3>
-                                <p class="text-[11px] text-slate-500">Selected modules will be visible in the dairy sidebar upon login.</p>
+                                <p class="text-[11px] text-slate-500">Upgrade features, add new modules without double paying, or renew validity.</p>
                             </div>
                         </div>
                         <button type="button" @click="assignModalOpen = false" class="text-slate-400 hover:text-slate-600 p-1">
@@ -411,8 +513,71 @@
                         </button>
                     </div>
 
+                    <!-- Mode Selector (When Dairy has existing active subscription) -->
+                    <template x-if="activeSub">
+                        <div class="px-6 pt-4 pb-0 bg-slate-50/60 border-b border-slate-200 flex items-center gap-2">
+                            <button type="button" 
+                                    @click="setActionType('upgrade')"
+                                    :class="actionType === 'upgrade' ? 'bg-white text-purple-700 font-bold border-b-2 border-purple-600 shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+                                    class="px-4 py-2 text-xs rounded-t-xl transition flex items-center gap-1.5 cursor-pointer">
+                                <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-purple-600"></i>
+                                <span>Add Modules / अपग्रेड (नए मॉड्यूल जोड़ें)</span>
+                            </button>
+                            <button type="button" 
+                                    @click="setActionType('renew')"
+                                    :class="actionType === 'renew' ? 'bg-white text-purple-700 font-bold border-b-2 border-purple-600 shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+                                    class="px-4 py-2 text-xs rounded-t-xl transition flex items-center gap-1.5 cursor-pointer">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                <span>Renew Plan (वैधता बढ़ाएं)</span>
+                            </button>
+                            <button type="button" 
+                                    @click="setActionType('fresh')"
+                                    :class="actionType === 'fresh' ? 'bg-white text-purple-700 font-bold border-b-2 border-purple-600 shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+                                    class="px-4 py-2 text-xs rounded-t-xl transition flex items-center gap-1.5 cursor-pointer">
+                                <i data-lucide="layers" class="w-3.5 h-3.5 text-slate-500"></i>
+                                <span>New / Change Plan</span>
+                            </button>
+                        </div>
+                    </template>
+
                     <!-- Modal Body -->
                     <div class="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-xs">
+
+                        <!-- UPGRADE MODE HELPER BANNER -->
+                        <template x-if="actionType === 'upgrade' && activeSub">
+                            <div class="bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 p-3.5 rounded-xl space-y-1.5">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="font-bold text-purple-900 flex items-center gap-1.5">
+                                        <i data-lucide="check-circle" class="w-4 h-4 text-emerald-600"></i>
+                                        <span>Current Plan: <span x-text="activeSub.plan_name"></span></span>
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-200 text-purple-800" x-text="remainingMonths + ' months remaining'"></span>
+                                </div>
+                                <p class="text-[11px] text-purple-700 leading-relaxed">
+                                    डेयरी के पास वर्तमान में <strong x-text="existingModules.length + ' मॉड्यूल'"></strong> पहले से सक्रिय हैं। नीचे दिए गए अनसब्सक्राइब्ड मॉड्यूल्स में से नए मॉड्यूल चुनें। <strong>केवल नए जोड़े गए मॉड्यूल्स का शेष <span x-text="remainingMonths"></span> माह के लिए शुल्क लगेगा</strong> (पुराने सक्रिय मॉड्यूल्स का दोबारा शुल्क नहीं कटेगा)।
+                                </p>
+                            </div>
+                        </template>
+
+                        <!-- RENEW MODE HELPER BANNER -->
+                        <template x-if="actionType === 'renew' && activeSub">
+                            <div class="bg-emerald-50 border border-emerald-200 p-3.5 rounded-xl space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-emerald-900">Renew Plan: <span x-text="activeSub.plan_name"></span></span>
+                                    <span class="text-[11px] text-emerald-700">Expires: <strong x-text="planData.end_date"></strong></span>
+                                </div>
+                                <div>
+                                    <label class="block font-semibold text-emerald-900 mb-1.5">Extend Duration / रिन्यू करने की अवधि चुनें:</label>
+                                    <div class="flex flex-wrap gap-2">
+                                        <button type="button" @click="setRenewDuration(1)" :class="renewDurationMonths === 1 ? 'bg-emerald-700 text-white' : 'bg-white text-emerald-800 border border-emerald-200'" class="px-3 py-1.5 rounded-lg font-bold text-xs cursor-pointer shadow-2xs">+1 Month</button>
+                                        <button type="button" @click="setRenewDuration(3)" :class="renewDurationMonths === 3 ? 'bg-emerald-700 text-white' : 'bg-white text-emerald-800 border border-emerald-200'" class="px-3 py-1.5 rounded-lg font-bold text-xs cursor-pointer shadow-2xs">+3 Months</button>
+                                        <button type="button" @click="setRenewDuration(6)" :class="renewDurationMonths === 6 ? 'bg-emerald-700 text-white' : 'bg-white text-emerald-800 border border-emerald-200'" class="px-3 py-1.5 rounded-lg font-bold text-xs cursor-pointer shadow-2xs">+6 Months</button>
+                                        <button type="button" @click="setRenewDuration(12)" :class="renewDurationMonths === 12 ? 'bg-emerald-700 text-white' : 'bg-white text-emerald-800 border border-emerald-200'" class="px-3 py-1.5 rounded-lg font-bold text-xs cursor-pointer shadow-2xs">+1 Year (12 Months)</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+
                         <!-- Plan Name -->
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1">Plan Name / प्लान का नाम <span class="text-rose-500">*</span></label>
@@ -423,16 +588,23 @@
                         <div>
                             <div class="flex items-center justify-between mb-2">
                                 <label class="block font-bold text-slate-900">
-                                    Select Active Modules / सक्रिय मॉड्यूल चुनें <span class="text-rose-500">*</span>
+                                    <span x-show="actionType === 'upgrade'">Select Additional Modules / नए मॉड्यूल चुनें</span>
+                                    <span x-show="actionType !== 'upgrade'">Active Modules / सक्रिय मॉड्यूल चुनें</span>
+                                    <span class="text-rose-500">*</span>
                                 </label>
-                                <span class="text-[11px] text-purple-700 font-bold" x-text="planData.modules.length + ' modules selected'"></span>
+                                <span class="text-[11px] text-purple-700 font-bold" x-text="planData.modules.length + ' modules in plan'"></span>
                             </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 <template x-for="m in modulesCatalog" :key="m.code">
                                     <div @click="toggleModule(m.code)" 
-                                         :class="planData.modules.includes(m.code) ? 'bg-purple-50/80 border-purple-400 text-purple-900 ring-1 ring-purple-400' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white'"
+                                         :class="{
+                                             'bg-emerald-50/90 border-emerald-300 text-emerald-900': actionType === 'upgrade' && existingModules.includes(m.code),
+                                             'bg-purple-50/80 border-purple-400 text-purple-900 ring-1 ring-purple-400': planData.modules.includes(m.code) && !(actionType === 'upgrade' && existingModules.includes(m.code)),
+                                             'bg-slate-50 border-slate-200 text-slate-700 hover:bg-white': !planData.modules.includes(m.code)
+                                         }"
                                          class="p-2.5 rounded-xl border flex items-center justify-between cursor-pointer transition select-none">
+                                        
                                         <div class="flex items-center gap-2">
                                             <input type="checkbox" 
                                                    name="modules[]" 
@@ -440,17 +612,64 @@
                                                    :checked="planData.modules.includes(m.code)"
                                                    class="rounded text-purple-600 focus:ring-purple-500 border-slate-300">
                                             <div>
-                                                <p class="font-bold text-xs" x-text="m.name"></p>
+                                                <div class="flex items-center gap-1.5">
+                                                    <p class="font-bold text-xs" x-text="m.name"></p>
+                                                    <template x-if="actionType === 'upgrade' && existingModules.includes(m.code)">
+                                                        <span class="text-[9px] px-1.5 py-0.2 rounded font-bold bg-emerald-100 text-emerald-800">
+                                                            Active (Paid)
+                                                        </span>
+                                                    </template>
+                                                    <template x-if="actionType === 'upgrade' && !existingModules.includes(m.code) && planData.modules.includes(m.code)">
+                                                        <span class="text-[9px] px-1.5 py-0.2 rounded font-bold bg-purple-100 text-purple-800">
+                                                            + New Add-on
+                                                        </span>
+                                                    </template>
+                                                </div>
                                                 <span class="text-[10px] text-slate-500" x-text="m.name_hi"></span>
                                             </div>
                                         </div>
-                                        <span class="text-[11px] font-bold text-purple-700 whitespace-nowrap ml-2" x-text="'₹' + parseFloat(m.monthly_price).toFixed(0) + '/mo'"></span>
+
+                                        <div class="text-right">
+                                            <span class="text-[11px] font-bold text-purple-700 whitespace-nowrap" x-text="'₹' + parseFloat(m.monthly_price).toFixed(0) + '/mo'"></span>
+                                        </div>
                                     </div>
                                 </template>
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                        <!-- Real-time Cost Calculation Box for UPGRADE -->
+                        <template x-if="actionType === 'upgrade' && activeSub">
+                            <div class="p-3.5 bg-slate-100/80 rounded-xl border border-slate-200 space-y-1.5">
+                                <div class="font-bold text-slate-900 text-xs flex items-center justify-between">
+                                    <span>Upgrade Pricing Breakdown:</span>
+                                    <span class="text-emerald-700 font-extrabold" x-text="'₹' + planData.total_amount"></span>
+                                </div>
+                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-600 pt-1">
+                                    <div class="bg-white p-2 rounded-lg border border-slate-200">
+                                        <p class="text-[10px] text-slate-400">Already Active</p>
+                                        <p class="font-bold text-emerald-700" x-text="existingModules.length + ' modules (Free)'"></p>
+                                    </div>
+                                    <div class="bg-white p-2 rounded-lg border border-slate-200">
+                                        <p class="text-[10px] text-slate-400">Newly Added</p>
+                                        <p class="font-bold text-purple-700" x-text="newModulesCount + ' modules'"></p>
+                                    </div>
+                                    <div class="bg-white p-2 rounded-lg border border-slate-200">
+                                        <p class="text-[10px] text-slate-400">Add-on Rate</p>
+                                        <p class="font-bold text-slate-800" x-text="'₹' + newModulesMonthlySum + '/mo'"></p>
+                                    </div>
+                                    <div class="bg-white p-2 rounded-lg border border-slate-200">
+                                        <p class="text-[10px] text-slate-400">Remaining Months</p>
+                                        <p class="font-bold text-slate-800" x-text="remainingMonths + ' months'"></p>
+                                    </div>
+                                </div>
+                                <p class="text-[10px] text-slate-500 italic pt-0.5">
+                                    * केवल नए जोड़े गए <strong x-text="newModulesCount"></strong> मॉड्यूल्स का शुल्क (<span x-text="'₹' + newModulesMonthlySum"></span> × <span x-text="remainingMonths"></span> माह) जोड़ा गया है।
+                                </p>
+                            </div>
+                        </template>
+
+                        <!-- Dates Row -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                             <!-- Start Date -->
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1">Start Date / प्रारंभ तिथि <span class="text-rose-500">*</span></label>
@@ -464,6 +683,7 @@
                             </div>
                         </div>
 
+                        <!-- Price & Payment Row -->
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <!-- Monthly Price -->
                             <div>
@@ -473,7 +693,11 @@
 
                             <!-- Total Amount -->
                             <div>
-                                <label class="block font-semibold text-slate-700 mb-1">Total Fee / कुल शुल्क (₹)</label>
+                                <label class="block font-semibold text-slate-700 mb-1">
+                                    <span x-show="actionType === 'upgrade'">Add-on Fee / केवल नए मॉड्यूल का शुल्क (₹)</span>
+                                    <span x-show="actionType === 'renew'">Renewal Fee / रिन्यू शुल्क (₹)</span>
+                                    <span x-show="actionType === 'fresh'">Total Fee / कुल शुल्क (₹)</span>
+                                </label>
                                 <input type="number" step="0.01" name="total_amount" x-model="planData.total_amount" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500 font-bold text-purple-700">
                             </div>
 
@@ -488,22 +712,54 @@
                             </div>
                         </div>
 
+                        <!-- Payment Method (shown if paid) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">Payment Mode / भुगतान माध्यम</label>
+                                <select name="payment_method" x-model="planData.payment_method" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
+                                    <option value="cash">Cash (नकद)</option>
+                                    <option value="upi">UPI / QR Code</option>
+                                    <option value="bank_transfer">Bank Transfer / IMPS</option>
+                                    <option value="cheque">Cheque</option>
+                                    <option value="online">Online Payment</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block font-semibold text-slate-700 mb-1">Transaction Ref / UTR / Cheque #</label>
+                                <input type="text" name="transaction_id" placeholder="Optional ref number..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
+                            </div>
+                        </div>
+
                         <!-- Notes -->
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1">Notes / विवरण</label>
-                            <textarea name="notes" x-model="planData.notes" rows="2" placeholder="e.g. 1 year advance subscription with POS and milk procurement modules..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500"></textarea>
+                            <textarea name="notes" x-model="planData.notes" rows="2" placeholder="e.g. Added POS and Delivery modules for remaining 6 months..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500"></textarea>
                         </div>
                     </div>
 
                     <!-- Modal Footer -->
-                    <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
-                        <button type="button" @click="assignModalOpen = false" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-100 transition">
-                            Cancel
-                        </button>
-                        <button type="submit" class="px-4 py-2 text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 rounded-xl transition shadow-xs">
-                            Save Subscription / असाइन करें
-                        </button>
+                    <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+                        <div class="text-[11px] text-slate-500 font-medium">
+                            <span x-show="actionType === 'upgrade'">Action: <strong>Add Modules (Upgrade)</strong></span>
+                            <span x-show="actionType === 'renew'">Action: <strong>Renewal</strong></span>
+                            <span x-show="actionType === 'fresh'">Action: <strong>Fresh Plan</strong></span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" @click="assignModalOpen = false" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-100 transition">
+                                Cancel
+                            </button>
+                            <button type="submit" class="px-5 py-2 text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 rounded-xl transition shadow-xs flex items-center gap-1.5">
+                                <i data-lucide="check" class="w-4 h-4"></i>
+                                <span x-show="actionType === 'upgrade'">Save & Unlock New Modules</span>
+                                <span x-show="actionType === 'renew'">Renew Subscription</span>
+                                <span x-show="actionType === 'fresh'">Save Subscription</span>
+                            </button>
+                        </div>
                     </div>
+                </form>
+            </div>
+        </div>
+    </div>
                 </form>
             </div>
         </div>

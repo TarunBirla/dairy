@@ -1042,49 +1042,7 @@
                     <span class="hidden md:inline">Install App</span>
                 </button>
                 
-                @if(auth()->check() && (auth()->user()->isSuperAdmin() || auth()->user()->isDairyAdmin()))
-                    <!-- Super Admin Quick Dairy Switcher -->
-                    <div class="relative" x-data="{ dairyOpen: false }">
-                        <button @click="dairyOpen = !dairyOpen" class="text-xs bg-purple-50 hover:bg-purple-100 text-purple-700 font-medium px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 border border-purple-200 transition">
-                            <i data-lucide="building-2" class="w-3.5 h-3.5 text-purple-600"></i>
-                            <span class="hidden sm:inline">Dairy:</span>
-                            <span class="font-bold text-purple-800 truncate max-w-[120px]">
-                                {{ session('impersonating_dairy_name', 'All Dairies') }}
-                            </span>
-                            <i data-lucide="chevron-down" class="w-3 h-3 text-purple-400"></i>
-                        </button>
-                        <div x-show="dairyOpen" @click.away="dairyOpen = false" x-cloak class="absolute right-0 mt-2 w-72 bg-white border border-slate-200 rounded-xl shadow-xl py-2 z-50 text-xs">
-                            <div class="px-3 py-1.5 border-b border-slate-100 flex items-center justify-between">
-                                <p class="text-[10px] uppercase font-bold text-slate-400">Switch Dairy Context</p>
-                                <a href="{{ route('superadmin.dairies.index') }}" class="text-[10px] text-purple-600 font-bold hover:underline">Manage All</a>
-                            </div>
-                            @if(session()->has('active_dairy_id'))
-                                <a href="{{ route('superadmin.dairies.stop-impersonate') }}" class="flex items-center gap-2 px-3 py-2 text-rose-600 hover:bg-rose-50 font-semibold border-b border-slate-100">
-                                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-                                    <span>Exit to Super Admin (All Dairies)</span>
-                                </a>
-                            @endif
-                            @php
-                                try {
-                                    $allDairiesList = \App\Models\Dairy::all();
-                                } catch (\Throwable $e) {
-                                    $allDairiesList = collect();
-                                }
-                            @endphp
-                            @foreach($allDairiesList as $d)
-                                <a href="{{ route('superadmin.dairies.impersonate', $d->id) }}" class="flex items-center justify-between px-3 py-2 hover:bg-purple-50 text-slate-700 hover:text-purple-900 {{ session('active_dairy_id') == $d->id ? 'bg-purple-50 font-bold text-purple-800' : '' }}">
-                                    <div class="truncate mr-2">
-                                        <p class="truncate">{{ $d->name }}</p>
-                                        <span class="text-[10px] text-slate-400">{{ $d->code }} • {{ $d->city ?: 'HQ' }}</span>
-                                    </div>
-                                    @if(session('active_dairy_id') == $d->id)
-                                        <span class="px-1.5 py-0.2 rounded text-[9px] bg-purple-600 text-white font-bold">Active</span>
-                                    @endif
-                                </a>
-                            @endforeach
-                        </div>
-                    </div>
-                @endif
+              
 
                 <!-- Quick Role Switcher (Convenient demo testing for all 13 roles) -->
                 <!-- <div class="relative" x-data="{ open: false }">
