@@ -663,10 +663,10 @@
             </div>
             @endif
 
-            @if(auth()->user()->canAccessModule('products') || auth()->user()->canAccessModule('expenses'))
-            <!-- PRODUCTS & FINANCE -->
+            @if(auth()->user()->canAccessModule('products'))
+            <!-- PRODUCTS & INVENTORY -->
             <div class="menu-group">
-                <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Products & Finance</p>
+                <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Products & Inventory</p>
                 <div class="space-y-0.5">
                     <!-- Product Dropdown -->
                     <div x-data="{ open: {{ (request()->routeIs('products.*') || request()->routeIs('purchases.*') || request()->routeIs('product-sales.*') || request()->routeIs('inventory.*') || request()->routeIs('pos.history')) ? 'true' : 'false' }} }" class="space-y-0.5">
@@ -747,7 +747,15 @@
                             </a>
                         </div>
                     </div>
+                </div>
+            </div>
+            @endif
 
+            @if(auth()->user()->canAccessModule('expenses'))
+            <!-- EXPENSES & FINANCE -->
+            <div class="menu-group">
+                <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Expenses & Finance</p>
+                <div class="space-y-0.5">
                     <a href="{{ route('expenses.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('expenses.index') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="credit-card" class="w-4 h-4 text-slate-400"></i>
                         <span>Expenses</span>

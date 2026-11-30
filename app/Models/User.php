@@ -123,27 +123,21 @@ class User extends Authenticatable
 
     public function canAccessModule(string $moduleCode): bool
     {
-        // 1. Super Admin:
-        // In platform portal mode (not impersonating any dairy), dairy modules are hidden
-        if ($this->isSuperAdmin()) {
-            if (!session()->has('active_dairy_id')) {
-                return false;
-            }
-            // When Super Admin impersonates a dairy, they have full access to that dairy's tools
-            return true;
+        // 1. Super Admin in platform portal mode (not managing/impersonating any dairy):
+        // All dairy operational modules are hidden from Super Admin main view
+        if ($this->isSuperAdmin() && !session()->has('active_dairy_id')) {
+            return false;
         }
 
-        // 2. Dairy Users: Check their dairy's active subscription
+        // 2. Determine active dairy context
         $dairyId = session('active_dairy_id') ?? $this->dairy_id ?? 1;
-        if ($dairyId == 1) {
-            return true; // Primary Dairy always has full access
-        }
 
         $dairy = Dairy::find($dairyId);
         if (!$dairy) {
             return false;
         }
 
+        // Strictly check if THIS dairy has subscribed to $moduleCode
         return $dairy->hasSubscribedModule($moduleCode);
     }
 

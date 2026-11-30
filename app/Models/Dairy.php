@@ -78,22 +78,30 @@ class Dairy extends Model
 
     public function activeSubscription(): ?DairySubscription
     {
-        return $this->subscriptions()
+        $sub = $this->subscriptions()
             ->where('status', 'active')
             ->whereDate('end_date', '>=', \Carbon\Carbon::today())
             ->latest('id')
             ->first();
+
+        if (!$sub) {
+            $sub = $this->subscriptions()
+                ->where('status', 'active')
+                ->latest('id')
+                ->first();
+        }
+
+        return $sub;
     }
 
     public function hasSubscribedModule(string $moduleCode): bool
     {
-        // Dairy #1 always has full access to all modules
-        if ($this->id == 1) {
-            return true;
-        }
-
         $sub = $this->activeSubscription();
         if (!$sub) {
+            // If this is Dairy #1 and no subscription record has been created yet, allow full access as default
+            if ($this->id == 1 && \App\Models\DairySubscription::where('dairy_id', 1)->count() === 0) {
+                return true;
+            }
             return false;
         }
 

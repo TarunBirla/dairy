@@ -27,9 +27,12 @@ class SubscriptionController extends Controller
         $activeSubscription = $dairy->activeSubscription();
         $modules = SubscriptionModule::where('status', 'active')->orderBy('id')->get();
         $subscribedCodes = $activeSubscription ? ($activeSubscription->modules ?? []) : [];
+        if (is_string($subscribedCodes)) {
+            $subscribedCodes = json_decode($subscribedCodes, true) ?: [];
+        }
 
-        // Dairy #1 has full access to all
-        if ($dairy->id == 1) {
+        // If Dairy #1 has no subscription in DB yet, fallback to all
+        if ($dairy->id == 1 && !$activeSubscription) {
             $subscribedCodes = $modules->pluck('code')->toArray();
         }
 

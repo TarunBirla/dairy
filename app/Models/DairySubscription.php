@@ -47,7 +47,19 @@ class DairySubscription extends Model
     public function hasModule(string $moduleCode): bool
     {
         $modules = $this->modules ?? [];
-        return in_array($moduleCode, $modules);
+        if (is_string($modules)) {
+            $modules = json_decode($modules, true) ?: [];
+        }
+        if (!is_array($modules)) {
+            return false;
+        }
+        $target = strtolower(trim($moduleCode));
+        foreach ($modules as $m) {
+            if (strtolower(trim((string)$m)) === $target) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
