@@ -566,20 +566,19 @@
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Procurement & Farmers</p>
                 <div class="space-y-0.5">
-                    <!-- <a href="{{ route('collections.index', ['open_create' => 1]) }}" 
-                       @if(request()->routeIs('collections.index')) @click.prevent="window.dispatchEvent(new CustomEvent('open-collection-modal'))" @endif
-                       class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ (request('open_create') || request()->routeIs('collections.create')) ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i>
-                        <span>New Milk Collection</span>
-                    </a> -->
+                    @if(auth()->user()->hasSubPermission('collections', 'view'))
                     <a href="{{ route('collections.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('collections.index*') && !request()->routeIs('collections.create') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="milk" class="w-4 h-4 text-slate-400"></i>
                         <span>Collection</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('farmers', 'view'))
                     <a href="{{ route('farmers.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('farmers.*') && !request()->routeIs('farmers.settlements*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="users" class="w-4 h-4 text-slate-400"></i>
                         <span>Farmers Master</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('mobile_dairy', 'view'))
                     <a href="{{ route('mobile-dairy.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('mobile-dairy.*') ? 'bg-emerald-50 text-emerald-700 font-bold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <div class="flex items-center gap-2.5">
                             <i data-lucide="smartphone" class="w-4 h-4 {{ request()->routeIs('mobile-dairy.*') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
@@ -587,34 +586,49 @@
                         </div>
                         <span class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold uppercase bg-emerald-600 text-white tracking-wider">8-in-1</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('rates', 'view'))
                     <a href="{{ route('rates.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('rates.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="calculator" class="w-4 h-4 text-slate-400"></i>
                         <span>Rate Charts (Fat/SNF)</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('settlements', 'view'))
                     <a href="{{ route('settlements.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('settlements.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="receipt" class="w-4 h-4 text-slate-400"></i>
                         <span>Farmer Settlements</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('advances', 'view'))
                     <a href="{{ route('advances.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('advances.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="hand-coins" class="w-4 h-4 {{ request()->routeIs('advances.*') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Advance & Loans</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('deductions', 'view'))
                     <a href="{{ route('deductions.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('deductions.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="minus-circle" class="w-4 h-4 {{ request()->routeIs('deductions.*') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Deductions</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('deduction_categories', 'view'))
                     <a href="{{ route('deduction-categories.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('deduction-categories.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="tag" class="w-4 h-4 {{ request()->routeIs('deduction-categories.*') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Deductions Category</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('wallets', 'view'))
                     <a href="{{ route('wallets.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('wallets.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="wallet" class="w-4 h-4 {{ request()->routeIs('wallets.*') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Deduction Wallet</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('farmer_invoices', 'view'))
                     <a href="{{ route('farmer-invoices.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('farmer-invoices.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="file-text" class="w-4 h-4 {{ request()->routeIs('farmer-invoices.*') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Farmer Invoices</span>
                     </a>
+                    @endif
                 </div>
             </div>
             @endif
@@ -624,26 +638,37 @@
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Milk Sales & Buyers</p>
                 <div class="space-y-0.5">
+                    @if(auth()->user()->hasSubPermission('milk_sales_entry', 'view'))
                     <a href="{{ route('milk-sales.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ (request()->routeIs('milk-sales.index') || request()->routeIs('milk-sales.slip')) ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="shopping-cart" class="w-4 h-4 {{ (request()->routeIs('milk-sales.index') || request()->routeIs('milk-sales.slip')) ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Milk Sale</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('buyers', 'view'))
                     <a href="{{ route('buyers.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('buyers.index') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="users-round" class="w-4 h-4 {{ request()->routeIs('buyers.index') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Buyer</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('buyers_khata', 'view'))
                     <a href="{{ route('buyers.khata') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('buyers.khata*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="book-open" class="w-4 h-4 {{ request()->routeIs('buyers.khata*') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Buyer Khata</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('buyer_invoices', 'view'))
                     <a href="{{ route('buyer-invoices.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ (request()->routeIs('buyer-invoices.*') || request()->routeIs('milk-sales.invoices*')) ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="receipt" class="w-4 h-4 {{ (request()->routeIs('buyer-invoices.*') || request()->routeIs('milk-sales.invoices*')) ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Customer Bill</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('milk_sales_rates', 'view'))
                     <a href="{{ route('milk-sales.rate-chart') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('milk-sales.rate-chart*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="table-properties" class="w-4 h-4 {{ request()->routeIs('milk-sales.rate-chart*') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Rate Chart</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('milk_sales_reports', 'view'))
                     <!-- Sales Details Report (Direct Sidebar Link) -->
                     <a href="{{ route('reports.milk-sales.date-wise') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('reports.milk-sales.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <div class="flex items-center gap-2.5">
@@ -652,6 +677,7 @@
                         </div>
                         <span class="text-[9px] px-1.5 py-0.5 bg-emerald-100 text-emerald-800 font-bold rounded">New</span>
                     </a>
+                    @endif
                 </div>
             </div>
             @endif
@@ -661,18 +687,24 @@
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Driver / Vehicles</p>
                 <div class="space-y-0.5">
+                    @if(auth()->user()->hasSubPermission('drivers', 'view'))
                     <a href="{{ route('drivers.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('drivers.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="user-check" class="w-4 h-4 {{ request()->routeIs('drivers.*') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Add Driver</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('vehicles', 'view'))
                     <a href="{{ route('vehicles.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('vehicles.index') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="truck" class="w-4 h-4 {{ request()->routeIs('vehicles.index') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Add Vehicle</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('vehicle_advances', 'view'))
                     <a href="{{ route('vehicles.advances.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('vehicles.advances.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="hand-coins" class="w-4 h-4 {{ request()->routeIs('vehicles.advances.*') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Vehicle Advance</span>
                     </a>
+                    @endif
                 </div>
             </div>
             @endif
@@ -682,6 +714,14 @@
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Products & Inventory</p>
                 <div class="space-y-0.5">
+                    @php
+                        $canAnyProductSub = auth()->user()->hasSubPermission('products_list', 'view')
+                            || auth()->user()->hasSubPermission('product_categories', 'view')
+                            || auth()->user()->hasSubPermission('purchases', 'view')
+                            || auth()->user()->hasSubPermission('product_sales', 'view')
+                            || auth()->user()->hasSubPermission('inventory', 'view');
+                    @endphp
+                    @if($canAnyProductSub)
                     <!-- Product Dropdown -->
                     <div x-data="{ open: {{ (request()->routeIs('products.*') || request()->routeIs('purchases.*') || request()->routeIs('product-sales.*') || request()->routeIs('inventory.*') || request()->routeIs('pos.history')) ? 'true' : 'false' }} }" class="space-y-0.5">
                         <button type="button" @click="open = !open" class="w-full flex items-center justify-between px-3 py-2 rounded-lg transition {{ (request()->routeIs('products.*') || request()->routeIs('purchases.*') || request()->routeIs('product-sales.*') || request()->routeIs('inventory.*')) ? 'bg-emerald-50/70 text-emerald-800 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
@@ -693,37 +733,48 @@
                         </button>
                         
                         <div x-show="open" x-cloak class="pl-7 pr-1 py-1 space-y-0.5 border-l-2 border-emerald-100 ml-3">
+                            @if(auth()->user()->hasSubPermission('products_list', 'view'))
                             <!-- All Products / List -->
                             <a href="{{ route('products.index') }}" class="flex items-center justify-between px-2.5 py-1.5 rounded-md transition text-[11px] {{ request()->routeIs('products.index') ? 'text-emerald-700 font-bold bg-emerald-50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50' }}">
                                 <span>All Products</span>
                                 <span class="text-[10px] px-1.5 py-0.2 bg-slate-100 rounded text-slate-500 font-normal">Catalog</span>
                             </a>
+                            @endif
 
+                            @if(auth()->user()->hasSubPermission('products_list', 'create'))
                             <!-- Add New Product -->
                             <a href="{{ route('products.index', ['open_create' => 1]) }}" 
                                @if(request()->routeIs('products.index')) @click.prevent="window.dispatchEvent(new CustomEvent('open-add-product'))" @endif
                                class="flex items-center justify-between px-2.5 py-1.5 rounded-md transition text-[11px] {{ (request()->routeIs('products.create') || request('open_create')) ? 'text-emerald-700 font-bold bg-emerald-50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50' }}">
                                 <span>+ Add Product</span>
                             </a>
+                            @endif
 
+                            @if(auth()->user()->hasSubPermission('product_categories', 'view'))
                             <!-- Categories Master -->
                             <a href="{{ route('products.categories.index') }}" class="flex items-center justify-between px-2.5 py-1.5 rounded-md transition text-[11px] {{ request()->routeIs('products.categories.*') ? 'text-emerald-700 font-bold bg-emerald-50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50' }}">
                                 <span>Categories</span>
                                 <span class="text-[10px] px-1.5 py-0.2 bg-slate-100 rounded text-slate-500 font-normal">Master</span>
                             </a>
+                            @endif
 
+                            @if(auth()->user()->hasSubPermission('purchases', 'view'))
                             <!-- Buy Product (Purchase / Stock Inward) -->
                             <a href="{{ route('purchases.index') }}" class="flex items-center justify-between px-2.5 py-1.5 rounded-md transition text-[11px] {{ request()->routeIs('purchases.*') ? 'text-emerald-700 font-bold bg-emerald-50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50' }}">
                                 <span>Buy Product</span>
                                 <span class="text-[9px] px-1.5 py-0.2 bg-emerald-50 text-emerald-600 font-semibold rounded">Purchase</span>
                             </a>
+                            @endif
 
+                            @if(auth()->user()->hasSubPermission('product_sales', 'view'))
                             <!-- Sales Product (Sales to Farmers & Outward) -->
                             <a href="{{ route('product-sales.index') }}" class="flex items-center justify-between px-2.5 py-1.5 rounded-md transition text-[11px] {{ request()->routeIs('product-sales.*') ? 'text-emerald-700 font-bold bg-emerald-50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50' }}">
                                 <span>Sales Product</span>
                                 <span class="text-[9px] px-1.5 py-0.2 bg-sky-50 text-sky-600 font-semibold rounded">Outward</span>
                             </a>
+                            @endif
 
+                            @if(auth()->user()->hasSubPermission('inventory', 'view'))
                             <!-- Product Stock (Full Inventory Ledger) -->
                             <a href="{{ route('inventory.index') }}" class="flex items-center justify-between px-2.5 py-1.5 rounded-md transition text-[11px] {{ (request()->routeIs('inventory.index') && !request()->filled('type')) ? 'text-emerald-700 font-bold bg-emerald-50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50' }}">
                                 <span>Product Stock</span>
@@ -734,9 +785,12 @@
                             <a href="{{ route('inventory.bottles') }}" class="flex items-center justify-between px-2.5 py-1.5 rounded-md transition text-[11px] {{ request()->routeIs('inventory.bottles') ? 'text-emerald-700 font-bold bg-emerald-50' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50' }}">
                                 <span>Bottle Tracking</span>
                             </a>
+                            @endif
                         </div>
                     </div>
+                    @endif
 
+                    @if(auth()->user()->hasSubPermission('dealers', 'view'))
                     <!-- Product Dealer Dropdown (Dealers & Dealers Payment) -->
                     <div x-data="{ open: {{ (request()->routeIs('dealers.*') || request()->routeIs('dealer-payments.*')) ? 'true' : 'false' }} }" class="space-y-0.5">
                         <button type="button" @click="open = !open" class="w-full flex items-center justify-between px-3 py-2 rounded-lg transition {{ (request()->routeIs('dealers.*') || request()->routeIs('dealer-payments.*')) ? 'bg-emerald-50/70 text-emerald-800 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
@@ -761,6 +815,7 @@
                             </a>
                         </div>
                     </div>
+                    @endif
                 </div>
             </div>
             @endif
@@ -770,14 +825,18 @@
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Expenses & Finance</p>
                 <div class="space-y-0.5">
+                    @if(auth()->user()->hasSubPermission('expenses_list', 'view'))
                     <a href="{{ route('expenses.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('expenses.index') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="credit-card" class="w-4 h-4 text-slate-400"></i>
                         <span>Expenses</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('profit_loss', 'view'))
                     <a href="{{ route('expenses.profit-loss') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('expenses.profit-loss') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="trending-up" class="w-4 h-4 text-slate-400"></i>
                         <span>Profit & Loss</span>
                     </a>
+                    @endif
                 </div>
             </div>
             @endif
@@ -787,26 +846,36 @@
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">POS Billing & Retail</p>
                 <div class="space-y-0.5">
+                    @if(auth()->user()->hasSubPermission('pos_terminal', 'view'))
                     <a href="{{ route('pos.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ (request()->routeIs('pos.index') || request()->routeIs('pos.hub') || request()->routeIs('pos.terminal') || request()->routeIs('pos.reports')) ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="store" class="w-4 h-4 text-emerald-600"></i>
                         <span>POS Counter Billing</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('pos_cashbook', 'view'))
                     <a href="{{ route('pos.cashbook') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('pos.cashbook') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="wallet" class="w-4 h-4 text-slate-400"></i>
                         <span>Counter Cashbook</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('customers', 'view'))
                     <a href="{{ route('customers.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('customers.index') || request()->routeIs('customers.show') || request()->routeIs('customers.edit') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="user-check" class="w-4 h-4 text-slate-400"></i>
                         <span>Customers List</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('invoices', 'view'))
                     <a href="{{ route('invoices.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('invoices.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="file-text" class="w-4 h-4 text-slate-400"></i>
                         <span>Invoices</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('payments', 'view'))
                     <a href="{{ route('payments.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('payments.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="banknote" class="w-4 h-4 text-slate-400"></i>
                         <span>Payments Received</span>
                     </a>
+                    @endif
                 </div>
             </div>
             @endif
@@ -816,16 +885,21 @@
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Delivery & Dispatch</p>
                 <div class="space-y-0.5">
+                    @if(auth()->user()->hasSubPermission('vacations', 'view'))
                     <!-- Customer Vacations (Leave) -->
                     <a href="{{ route('vacations.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('vacations.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="palmtree" class="w-4 h-4 text-emerald-600"></i>
                         <span>Customer Vacations (leave)</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('bookings', 'view'))
                     <!-- Product Pre-order Booking -->
                     <a href="{{ route('bookings.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('bookings.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="calendar-check" class="w-4 h-4 text-slate-400"></i>
                         <span>Product Booking</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('load_unload', 'view'))
                     <!-- Load / Unload (Counter Sale & Delivery Sale) -->
                     <div x-data="{ open: {{ request()->routeIs('load-unload.*') ? 'true' : 'false' }} }" class="space-y-0.5">
                         <button type="button" @click="open = !open" 
@@ -852,25 +926,34 @@
                             </a>
                         </div>
                     </div>
+                    @endif
 
+                    @if(auth()->user()->hasSubPermission('dispatch', 'view'))
                     <!-- Milk Dispatched -->
                     <a href="{{ route('dispatch.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('dispatch.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="truck" class="w-4 h-4 text-emerald-600"></i>
                         <span>Milk Dispatched</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('delivery_board', 'view'))
                     <a href="{{ route('delivery.board') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('delivery.board') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="clipboard-list" class="w-4 h-4 text-emerald-600"></i>
                         <span>Delivery Entries</span>
                         <span class="ml-auto text-[9px] px-1.5 py-0.2 bg-emerald-100 text-emerald-800 font-bold rounded">Live</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('delivery_boy_app', 'view'))
                     <a href="{{ route('delivery.boy-app') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('delivery.boy-app') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="bike" class="w-4 h-4 text-emerald-600"></i>
                         <span>Delivery Boy App</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('delivery_routes', 'view'))
                     <a href="{{ route('delivery.routes') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('delivery.routes') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="map-pin" class="w-4 h-4 text-slate-400"></i>
                         <span>Delivery Routes</span>
                     </a>
+                    @endif
                 </div>
             </div>
             @endif
@@ -880,22 +963,30 @@
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Staff & HR Management</p>
                 <div class="space-y-0.5">
+                    @if(auth()->user()->hasSubPermission('staff_members', 'view'))
                     <a href="{{ route('staff.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('staff.index') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="users" class="w-4 h-4 text-slate-400"></i>
                         <span>Staff Members</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('staff_attendance', 'view'))
                     <a href="{{ route('staff.attendance') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('staff.attendance') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="user-check" class="w-4 h-4 text-slate-400"></i>
                         <span>Staff Attendance</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('staff_advances', 'view'))
                     <a href="{{ route('staff.advances') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('staff.advances') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="badge-indian-rupee" class="w-4 h-4 text-amber-500"></i>
                         <span>Staff Advances</span>
                     </a>
+                    @endif
+                    @if(auth()->user()->hasSubPermission('staff_salaries', 'view'))
                     <a href="{{ route('staff.salaries') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('staff.salaries') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="wallet-2" class="w-4 h-4 text-emerald-600"></i>
                         <span>Staff Salary List</span>
                     </a>
+                    @endif
                 </div>
             </div>
             @endif
@@ -905,11 +996,14 @@
             <div class="menu-group">
                 <p class="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-slate-400">Reports & Settings</p>
                 <div class="space-y-0.5">
+                    @if(auth()->user()->hasSubPermission('reports_analytics', 'view'))
                     <a href="{{ route('reports.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('reports.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="bar-chart-3" class="w-4 h-4 text-slate-400"></i>
                         <span>Reports & Analytics</span>
                     </a>
+                    @endif
 
+                    @if(auth()->user()->hasSubPermission('settings', 'view'))
                     <!-- Dairy Settings & Center Information -->
                     <div x-data="{ open: {{ request()->routeIs('settings.*') ? 'true' : 'false' }} }" class="space-y-0.5">
                         <button type="button" @click="open = !open" 
@@ -934,6 +1028,7 @@
                             </a>
                         </div>
                     </div>
+                    @endif
                 </div>
             </div>
             @endif
@@ -1083,14 +1178,38 @@
                 </a>
 
                 <!-- Header Action Slot (e.g. + Add Product green button) -->
+                @php
+                    $permCtx = auth()->user()->resolveRoutePermissionContext();
+                    $showHeaderActionSlot = !($permCtx && !auth()->user()->isSuperAdmin() && !auth()->user()->isDairyAdmin() && empty($permCtx['create']));
+                @endphp
+                @if($showHeaderActionSlot)
                 <div>
                     @yield('header_action')
                 </div>
+                @endif
             </div>
         </header>
 
         <!-- Flash Messages -->
         <main class="flex-1 p-3 sm:p-5 lg:p-6 min-w-0 max-w-full overflow-x-hidden">
+            @if($permCtx && !auth()->user()->isSuperAdmin() && !auth()->user()->isDairyAdmin() && (!$permCtx['create'] || !$permCtx['edit'] || !$permCtx['delete']))
+                <div class="mb-4 bg-sky-50 border border-sky-200 text-sky-900 text-xs px-4 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+                    <div class="flex items-center gap-2 font-semibold">
+                        <i data-lucide="eye" class="w-4 h-4 text-sky-600 shrink-0"></i>
+                        <span>
+                            @if(!empty($permCtx['read_only']))
+                                View-Only Access ({{ $permCtx['label'] }}) — आप केवल इस डेयरी का डेटा देख सकते हैं, बदलाव या एंट्री की अनुमति नहीं है।
+                            @else
+                                Limited Permissions ({{ $permCtx['label'] }}):
+                                View {{ $permCtx['view'] ? '✓' : '✕' }} ·
+                                Create {{ $permCtx['create'] ? '✓' : '✕' }} ·
+                                Edit {{ $permCtx['edit'] ? '✓' : '✕' }} ·
+                                Delete {{ $permCtx['delete'] ? '✓' : '✕' }}
+                            @endif
+                        </span>
+                    </div>
+                </div>
+            @endif
             @if(session('success'))
                 <div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium px-4 py-3 rounded-xl flex items-center justify-between shadow-sm">
                     <div class="flex items-center space-x-2">
@@ -1565,6 +1684,79 @@
             </div>
         </div>
     </div>
+
+    @if($permCtx && !auth()->user()->isSuperAdmin() && !auth()->user()->isDairyAdmin() && (!$permCtx['create'] || !$permCtx['edit'] || !$permCtx['delete']))
+    <script>
+        (function () {
+            const perms = @json($permCtx);
+            const mainEl = document.querySelector('main');
+            if (!mainEl) return;
+
+            const isActionMatch = (el, regex) => {
+                const txt = ((el.innerText || el.textContent || '') + ' ' + (el.getAttribute('title') || '') + ' ' + (el.getAttribute('aria-label') || '')).trim();
+                return regex.test(txt);
+            };
+
+            function enforceDomPermissions() {
+                if (!perms.create) {
+                    mainEl.querySelectorAll('form').forEach(form => {
+                        const method = (form.getAttribute('method') || 'GET').toUpperCase();
+                        const override = (form.querySelector('input[name="_method"]')?.value || '').toUpperCase();
+                        const action = (form.getAttribute('action') || '').toLowerCase();
+                        if (method === 'POST' && !override && !action.includes('logout') && !action.includes('filter')) {
+                            form.style.display = 'none';
+                        }
+                    });
+                    mainEl.querySelectorAll('a, button').forEach(el => {
+                        if (el.closest('nav') || el.closest('.pagination') || isActionMatch(el, /\b(print|export|pdf|excel|csv|filter|search|reset|back|close|cancel|refresh|view|show|passbook|ledger|slip)\b/i)) {
+                            return;
+                        }
+                        const href = (el.getAttribute('href') || '').toLowerCase();
+                        const clickAttr = (el.getAttribute('onclick') || el.getAttribute('@click') || '').toLowerCase();
+                        if (href.includes('/create') || clickAttr.includes('openadd') || clickAttr.includes('open_create') || clickAttr.includes('createmodal') || isActionMatch(el, /^(\+|add\b|new\b|create\b|import\b|generate\b|quick intake\b|record\b|save\b|submit\b|mark\b)/i)) {
+                            el.style.display = 'none';
+                        }
+                    });
+                }
+
+                if (!perms.edit) {
+                    mainEl.querySelectorAll('form').forEach(form => {
+                        const override = (form.querySelector('input[name="_method"]')?.value || '').toUpperCase();
+                        if (override === 'PUT' || override === 'PATCH') {
+                            form.style.display = 'none';
+                        }
+                    });
+                    mainEl.querySelectorAll('a, button').forEach(el => {
+                        if (isActionMatch(el, /\b(print|export|filter|search|view|show|passbook)\b/i)) return;
+                        const href = (el.getAttribute('href') || '').toLowerCase();
+                        const clickAttr = (el.getAttribute('onclick') || el.getAttribute('@click') || '').toLowerCase();
+                        if (href.includes('/edit') || clickAttr.includes('edit') || clickAttr.includes('toggle') || isActionMatch(el, /\b(edit|update|modify)\b/i)) {
+                            el.style.display = 'none';
+                        }
+                    });
+                }
+
+                if (!perms.delete) {
+                    mainEl.querySelectorAll('form').forEach(form => {
+                        const override = (form.querySelector('input[name="_method"]')?.value || '').toUpperCase();
+                        if (override === 'DELETE') {
+                            form.style.display = 'none';
+                        }
+                    });
+                    mainEl.querySelectorAll('a, button').forEach(el => {
+                        const clickAttr = (el.getAttribute('onclick') || el.getAttribute('@click') || '').toLowerCase();
+                        if (clickAttr.includes('delete') || clickAttr.includes('remove') || isActionMatch(el, /\b(delete|remove)\b/i)) {
+                            el.style.display = 'none';
+                        }
+                    });
+                }
+            }
+
+            document.addEventListener('DOMContentLoaded', enforceDomPermissions);
+            if (document.readyState !== 'loading') enforceDomPermissions();
+        })();
+    </script>
+    @endif
 
     @stack('scripts')
 </body>

@@ -463,6 +463,54 @@ Route::match(['get', 'post'], '/clear-cache', function () {
 HTML);
 })->name('clear-cache');
 
+// Dedicated 1-Click Staff & Sub-Module Permissions Migration Route
+Route::match(['get', 'post'], '/migrate-staff-permissions', function () {
+    try {
+        $result = \App\Models\StaffAttendance::ensureStaffTables();
+        foreach (['config:clear', 'cache:clear', 'view:clear', 'route:clear'] as $cmd) {
+            try {
+                \Illuminate\Support\Facades\Artisan::call($cmd);
+            } catch (\Throwable $e) {
+                // ignore
+            }
+        }
+        $logsHtml = implode('', array_map(fn ($r) => '<div class="py-1 font-mono text-xs text-slate-700">• ' . htmlspecialchars($r) . '</div>', $result['logs'] ?? []));
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Permissions Setup | SmartDairyWala</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex items-center justify-center">
+    <div class="max-w-xl w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-5">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black text-lg">✓</div>
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-900">Staff Permissions & Dairy Scoping Updated!</h1>
+                <p class="text-xs text-slate-500">dairy_id & sub-module permissions schema verify aur update ho gaya hai.</p>
+            </div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-1">{$logsHtml}</div>
+        <div class="flex gap-3">
+            <a href="/staff" class="flex-1 py-2.5 px-4 text-center rounded-xl bg-[#002e79] text-white text-xs font-bold">Open Staff Management</a>
+            <a href="/dashboard" class="flex-1 py-2.5 px-4 text-center rounded-xl bg-slate-800 text-white text-xs font-bold">Go to Dashboard</a>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+        return response($html);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+})->name('migrate-staff-permissions');
+
 
 // Dedicated 1-Click Database Migration Route
 Route::match(['get', 'post'], '/migrate', function (\Illuminate\Http\Request $request) {
@@ -569,6 +617,16 @@ Route::match(['get', 'post'], '/migrate', function (\Illuminate\Http\Request $re
             $notifSetup = \App\Models\Notification::ensureNotificationTable();
             if (!empty($notifSetup['logs'])) {
                 $logs = array_merge($logs, $notifSetup['logs']);
+            }
+        } catch (\Throwable $e) {
+            // ignore
+        }
+
+        // Also ensure Staff tables dairy_id & users.permissions schema is upgraded
+        try {
+            $staffSetup = \App\Models\StaffAttendance::ensureStaffTables();
+            if (!empty($staffSetup['logs'])) {
+                $logs = array_merge($logs, $staffSetup['logs']);
             }
         } catch (\Throwable $e) {
             // ignore
@@ -954,7 +1012,7 @@ Route::get('/clear-cache', function () {
 
 
 // Authenticated Application Routes
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'sub.permission'])->group(function () {
     // Dashboard & Profile
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('profile', [AuthController::class, 'profile'])->name('profile');
@@ -1490,12 +1548,15 @@ Route::middleware('auth')->group(function () {
     // Staff Management
     Route::prefix('staff')->name('staff.')->group(function () {
         Route::get('/', [StaffController::class, 'index'])->name('index');
+        Route::post('/', [StaffController::class, 'store'])->name('store');
         Route::get('/attendance', [StaffController::class, 'attendance'])->name('attendance');
         Route::post('/attendance', [StaffController::class, 'saveAttendance'])->name('attendance.save');
         Route::get('/advances', [StaffController::class, 'advances'])->name('advances');
         Route::post('/advances', [StaffController::class, 'storeAdvance'])->name('advances.store');
         Route::get('/salaries', [StaffController::class, 'salaries'])->name('salaries');
         Route::post('/salaries/generate', [StaffController::class, 'generateSalary'])->name('salaries.generate');
+        Route::put('/{user}', [StaffController::class, 'update'])->whereNumber('user')->name('update');
+        Route::delete('/{user}', [StaffController::class, 'destroy'])->whereNumber('user')->name('destroy');
     });
 
     // Website CMS (Super Admin)

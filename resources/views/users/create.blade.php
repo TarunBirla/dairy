@@ -36,10 +36,10 @@
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Role Assigned *</label>
                 <select name="role" required class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg">
-                    <option value="super_admin">Super Admin</option>
-                    <option value="dairy_admin">Dairy Owner / Admin</option>
                     <option value="branch_manager">Branch Manager</option>
+                    <option value="collection_manager">Collection Manager</option>
                     <option value="collection_operator">Collection Operator</option>
+                    <option value="delivery_manager">Delivery Manager</option>
                     <option value="delivery_boy">Delivery Boy</option>
                     <option value="sales_operator">POS / Counter Sales</option>
                     <option value="accountant">Accountant</option>

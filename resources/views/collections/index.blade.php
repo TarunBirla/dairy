@@ -4,19 +4,30 @@
 @section('breadcrumb', 'Collection')
 @section('header_title', 'Procurement / Milk Collections')
 
+@php
+    $colCanCreate = auth()->user()->hasSubPermission('collections', 'create');
+    $colCanEdit = auth()->user()->hasSubPermission('collections', 'edit');
+    $colCanDelete = auth()->user()->hasSubPermission('collections', 'delete');
+    $canSeeMilkSalesTab = auth()->user()->hasSubPermission('milk_sales_entry', 'view');
+    $canSeeProductSalesTab = auth()->user()->hasSubPermission('product_sales', 'view');
+    $canSeeDeductionsTab = auth()->user()->hasSubPermission('deductions', 'view');
+@endphp
+
 @section('header_action')
+    @if($colCanCreate)
     <button type="button" 
             onclick="document.getElementById('collection-entry-section').scrollIntoView({behavior: 'smooth'}); setTimeout(function() { const qIn = document.getElementById('quick_farmer_code_input'); if (qIn) { qIn.focus(); qIn.select(); } else { const sIn = document.getElementById('farmer_search_input'); if (sIn) sIn.focus(); } }, 200);" 
             class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-2xs transition">
         <i data-lucide="plus" class="w-3.5 h-3.5"></i>
         <span>Quick Intake</span>
     </button>
+    @endif
 @endsection
 
 @section('content')
 <div class="space-y-3 w-full max-w-full" x-data="{ currentTopTab: '{{ $activeTab ?? 'collections' }}' }">
 
-    <!-- Top 3 Navigation Tabs: Collections, Milk Sale, Product Sale -->
+    <!-- Top Navigation Tabs: Collections, Milk Sale, Product Sale, Deductions (Filtered by Sub-Module View Permission) -->
     <div class="flex items-center gap-1.5 p-1 bg-slate-100 rounded-2xl w-fit border border-slate-200/80 shadow-2xs">
         <button type="button" 
                 @click="currentTopTab = 'collections'" 
@@ -26,6 +37,7 @@
             <span>Collections</span>
         </button>
 
+        @if($canSeeMilkSalesTab)
         <button type="button" 
                 @click="currentTopTab = 'milk_sales'" 
                 :class="currentTopTab === 'milk_sales' ? 'bg-white text-emerald-800 shadow-xs font-bold border border-slate-200/60' : 'text-slate-600 hover:text-slate-900 font-semibold'"
@@ -33,7 +45,9 @@
             <i data-lucide="shopping-cart" class="w-4 h-4 text-emerald-600"></i>
             <span>Milk Sale</span>
         </button>
+        @endif
 
+        @if($canSeeProductSalesTab)
         <button type="button" 
                 @click="currentTopTab = 'product_sales'" 
                 :class="currentTopTab === 'product_sales' ? 'bg-white text-emerald-800 shadow-xs font-bold border border-slate-200/60' : 'text-slate-600 hover:text-slate-900 font-semibold'"
@@ -41,7 +55,9 @@
             <i data-lucide="package" class="w-4 h-4 text-indigo-600"></i>
             <span>Product Sale</span>
         </button>
+        @endif
 
+        @if($canSeeDeductionsTab)
         <button type="button" 
                 @click="currentTopTab = 'deductions'" 
                 :class="currentTopTab === 'deductions' ? 'bg-white text-emerald-800 shadow-xs font-bold border border-slate-200/60' : 'text-slate-600 hover:text-slate-900 font-semibold'"
@@ -49,6 +65,7 @@
             <i data-lucide="receipt" class="w-4 h-4 text-rose-600"></i>
             <span>Deductions</span>
         </button>
+        @endif
     </div>
 
     <!-- TAB 1: COLLECTIONS -->
@@ -87,8 +104,10 @@
     <!-- ========================================================================= -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-2 items-stretch">
 
+        @if($colCanCreate || $colCanEdit)
         <!-- LEFT COLUMN (8 cols): COMPACT MILK COLLECTION ENTRY CARD -->
         <div id="collection-entry-section" 
+             @if(!$colCanCreate && $colCanEdit) x-show="isEditMode" x-cloak @endif
              class="lg:col-span-8 bg-white rounded-xl border shadow-xs overflow-visible transition-all duration-200 flex flex-col justify-between"
              :class="isEditMode ? 'border-amber-400 ring-2 ring-amber-400/20' : 'border-slate-200/80'">
 
@@ -579,9 +598,10 @@
             </div>
             @endif
         </div>
+        @endif
 
-        <!-- RIGHT COLUMN (4 cols): UNIFIED SHIFT SUMMARY + ACTIVE RATE CHART CARD -->
-        <div class="lg:col-span-4 bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col justify-between">
+        <!-- RIGHT COLUMN (4 cols or 12 cols in View-Only mode): UNIFIED SHIFT SUMMARY + ACTIVE RATE CHART CARD -->
+        <div class="{{ ($colCanCreate || $colCanEdit) ? 'lg:col-span-4' : 'lg:col-span-12' }} bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col justify-between">
             <div>
                 <div class="px-2.5 py-1 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
                     <h4 class="text-[11px] font-bold text-slate-900" x-text="'Shift Summary (' + shiftSummary.date_label + ')'">
@@ -865,6 +885,7 @@
                                         <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                                     </a>
 
+                                    @if($colCanEdit)
                                     <!-- Edit Collection Button -->
                                     <button type="button" 
                                             @click="startEditCollection({
@@ -892,7 +913,9 @@
                                             class="w-6 h-6 flex items-center justify-center rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition">
                                         <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
                                     </button>
+                                    @endif
 
+                                    @if($colCanDelete)
                                     <!-- Delete Button -->
                                     <button type="button" 
                                             @click="deleteCollection({{ $col->id }}, '{{ $col->receipt_number }}')"
@@ -900,6 +923,7 @@
                                             class="w-6 h-6 flex items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 transition">
                                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                                     </button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -1026,11 +1050,13 @@
                     All Rate Charts
                 </a>
                 <div class="flex items-center gap-2">
+                    @if(auth()->user()->hasSubPermission('rates', 'edit'))
                     <template x-if="activeChartId">
                         <a :href="'/rates/' + activeChartId + '/edit'" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition">
                             Edit Rate Chart
                         </a>
                     </template>
+                    @endif
                     <button type="button" @click="rateChartModalOpen = false" class="px-3.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded-lg transition">
                         Close
                     </button>
@@ -1169,20 +1195,26 @@
     </div>
     <!-- END TAB 1 -->
 
+    @if($canSeeMilkSalesTab)
     <!-- TAB 2: MILK SALE -->
     <div x-show="currentTopTab === 'milk_sales'" x-cloak class="space-y-4 w-full">
         @include('collections.partials.milk_sales_tab')
     </div>
+    @endif
 
+    @if($canSeeProductSalesTab)
     <!-- TAB 3: PRODUCT SALE -->
     <div x-show="currentTopTab === 'product_sales'" x-cloak class="space-y-4 w-full">
         @include('collections.partials.product_sales_tab')
     </div>
+    @endif
 
+    @if($canSeeDeductionsTab)
     <!-- TAB 4: DEDUCTIONS -->
     <div x-show="currentTopTab === 'deductions'" x-cloak class="space-y-4 w-full">
         @include('collections.partials.deductions_tab')
     </div>
+    @endif
 
 </div>
 
@@ -2117,18 +2149,18 @@ function milkCollectionManager() {
                         <a href="/collections/slip/${col.id}" target="_blank" title="View / Print Slip" class="w-6 h-6 flex items-center justify-center rounded-lg bg-sky-50 text-sky-600 hover:bg-sky-100 border border-sky-200 transition">
                             <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                         </a>
-                        <button type="button" 
+                        ${@json($colCanEdit) ? `<button type="button" 
                                 onclick='Alpine.$data(document.querySelector("[x-data]")).startEditCollection(${safeDataJson})'
                                 title="Edit Collection"
                                 class="w-6 h-6 flex items-center justify-center rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition">
                             <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-                        </button>
-                        <button type="button" 
+                        </button>` : ''}
+                        ${@json($colCanDelete) ? `<button type="button" 
                                 onclick='Alpine.$data(document.querySelector("[x-data]")).deleteCollection(${col.id}, "${col.receipt_number}")'
                                 title="Delete Collection" 
                                 class="w-6 h-6 flex items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 transition">
                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                        </button>
+                        </button>` : ''}
                     </div>
                 </td>
             `;

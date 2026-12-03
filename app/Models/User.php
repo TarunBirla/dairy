@@ -123,16 +123,38 @@ class User extends Authenticatable
 
     public function canAccessModule(string $moduleCode): bool
     {
+        if (!$this->isDairySubscribedTo($moduleCode)) {
+            return false;
+        }
+
+        // Super Admin (impersonating) & Dairy Admin get full access to all subscribed modules
+        if ($this->isDairyAdmin()) {
+            return true;
+        }
+
+        // Staff users: module is visible in sidebar ONLY if at least 1 sub-module under it is granted
+        $catalog = config("permissions.modules.{$moduleCode}.submodules", []);
+        foreach (array_keys($catalog) as $subCode) {
+            if ($this->hasSubPermission($subCode, 'view')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Check strictly whether the active dairy has subscribed to $moduleCode
+     */
+    public function isDairySubscribedTo(string $moduleCode): bool
+    {
         $headerDairyId = request()?->header('X-Active-Dairy-Id');
         $activeDairyId = session('active_dairy_id') ?? ($this->isSuperAdmin() && is_numeric($headerDairyId) ? (int) $headerDairyId : null);
 
-        // 1. Super Admin in platform portal mode (not managing/impersonating any dairy):
-        // All dairy operational modules are hidden from Super Admin main view
         if ($this->isSuperAdmin() && !$activeDairyId) {
             return false;
         }
 
-        // 2. Determine active dairy context
         $dairyId = $activeDairyId ?? $this->dairy_id ?? 1;
 
         $dairy = Dairy::find($dairyId);
@@ -140,8 +162,146 @@ class User extends Authenticatable
             return false;
         }
 
-        // Strictly check if THIS dairy has subscribed to $moduleCode
         return $dairy->hasSubscribedModule($moduleCode);
+    }
+
+    /**
+     * Normalize stored permissions JSON to associative array
+     */
+    public function getNormalizedPermissions(): array
+    {
+        $perms = $this->permissions;
+        if (is_string($perms)) {
+            $perms = json_decode($perms, true) ?: [];
+        }
+        return is_array($perms) ? $perms : [];
+    }
+
+    /**
+     * Find parent module code for a given sub-module code
+     */
+    public static function findParentModuleForSub(string $subCode): ?string
+    {
+        $modules = config('permissions.modules', []);
+        foreach ($modules as $modCode => $modMeta) {
+            if (isset($modMeta['submodules'][$subCode])) {
+                return $modCode;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Granular check for a specific sub-module and action (view, create, edit, delete)
+     */
+    public function hasSubPermission(string $subCode, string $action = 'view'): bool
+    {
+        $parentModule = self::findParentModuleForSub($subCode);
+        if (!$parentModule || !$this->isDairySubscribedTo($parentModule)) {
+            return false;
+        }
+
+        if ($this->isDairyAdmin()) {
+            return true;
+        }
+
+        $perms = $this->getNormalizedPermissions();
+        $entry = $perms[$subCode] ?? [];
+        if (!is_array($entry)) {
+            return false;
+        }
+
+        if ($action === 'view') {
+            return !empty($entry['view']) || !empty($entry['create']) || !empty($entry['edit']) || !empty($entry['delete']);
+        }
+
+        return !empty($entry[$action]);
+    }
+
+    /**
+     * Check if staff has ONLY view access on a sub-module
+     */
+    public function isReadOnlyOnSubModule(string $subCode): bool
+    {
+        if ($this->isDairyAdmin()) {
+            return false;
+        }
+        return $this->hasSubPermission($subCode, 'view')
+            && !$this->hasSubPermission($subCode, 'create')
+            && !$this->hasSubPermission($subCode, 'edit')
+            && !$this->hasSubPermission($subCode, 'delete');
+    }
+
+    /**
+     * Resolve sub-module permission context for the active HTTP route
+     */
+    public function resolveRoutePermissionContext(?string $routeName = null): ?array
+    {
+        $routeName = $routeName ?? request()->route()?->getName();
+        if (!$routeName) {
+            return null;
+        }
+
+        $modules = config('permissions.modules', []);
+        foreach ($modules as $modCode => $modMeta) {
+            foreach (($modMeta['submodules'] ?? []) as $subCode => $subMeta) {
+                foreach (($subMeta['routes'] ?? []) as $pattern) {
+                    if (\Illuminate\Support\Str::is($pattern, $routeName)) {
+                        $canView = $this->hasSubPermission($subCode, 'view');
+                        $canCreate = $this->hasSubPermission($subCode, 'create');
+                        $canEdit = $this->hasSubPermission($subCode, 'edit');
+                        $canDelete = $this->hasSubPermission($subCode, 'delete');
+
+                        return [
+                            'module' => $modCode,
+                            'sub_module' => $subCode,
+                            'label' => $subMeta['label'] ?? $subCode,
+                            'view' => $canView,
+                            'create' => $canCreate,
+                            'edit' => $canEdit,
+                            'delete' => $canDelete,
+                            'read_only' => !$this->isDairyAdmin() && $canView && !$canCreate && !$canEdit && !$canDelete,
+                        ];
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Human-readable summary of staff permissions for table display
+     */
+    public function getPermissionsSummary(): string
+    {
+        if ($this->isDairyAdmin()) {
+            return 'Full Dairy Access';
+        }
+        $perms = $this->getNormalizedPermissions();
+        $granted = [];
+        $modules = config('permissions.modules', []);
+        foreach ($modules as $modMeta) {
+            foreach (($modMeta['submodules'] ?? []) as $subCode => $subMeta) {
+                $entry = $perms[$subCode] ?? [];
+                if (!empty($entry['view']) || !empty($entry['create']) || !empty($entry['edit']) || !empty($entry['delete'])) {
+                    $actions = [];
+                    if (!empty($entry['view'])) $actions[] = 'V';
+                    if (!empty($entry['create'])) $actions[] = 'C';
+                    if (!empty($entry['edit'])) $actions[] = 'E';
+                    if (!empty($entry['delete'])) $actions[] = 'D';
+                    $granted[] = ($subMeta['label'] ?? $subCode) . ' [' . implode('/', $actions) . ']';
+                }
+            }
+        }
+
+        if (empty($granted)) {
+            return 'No Modules Assigned';
+        }
+        if (count($granted) <= 2) {
+            return implode(', ', $granted);
+        }
+        return $granted[0] . ', ' . $granted[1] . ' +' . (count($granted) - 2) . ' more';
     }
 
     public function getRoleBadgeClassAttribute(): string
