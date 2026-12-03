@@ -192,7 +192,7 @@
 
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address <span class="text-slate-400 font-normal">(Optional)</span></label>
-                            <input type="email" x-model="dbForm.email" placeholder="ramesh@simpledairy.com (auto-generated if empty)" class="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition">
+                            <input type="email" x-model="dbForm.email" placeholder="ramesh@smartdairywala.com (auto-generated if empty)" class="w-full px-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition">
                         </div>
 
                         <p x-show="dbError" x-text="dbError" class="text-rose-600 text-xs mt-1 font-medium"></p>

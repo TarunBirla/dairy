@@ -191,7 +191,7 @@ class AuthApiController extends Controller
 
         $email = !empty($validated['email'])
             ? $validated['email']
-            : ('dairy.' . preg_replace('/[^0-9]/', '', $validated['phone']) . '@simpledairy.com');
+            : ('dairy.' . preg_replace('/[^0-9]/', '', $validated['phone']) . '@smartdairywala.com');
 
         if (User::where('email', $email)->exists()) {
             return response()->json([

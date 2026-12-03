@@ -712,7 +712,7 @@ class AdminReportsApiController extends Controller
             'status' => $validated['status'] ?? 'active',
         ]);
 
-        $loginEmail = !empty($validated['email']) ? $validated['email'] : (strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $validated['code'])) . '@simpledairy.com');
+        $loginEmail = !empty($validated['email']) ? $validated['email'] : (strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $validated['code'])) . '@smartdairywala.com');
         if (!User::where('email', $loginEmail)->exists()) {
             User::create([
                 'name' => $validated['owner_name'] ?: ($validated['name'] . ' Admin'),

@@ -1,6 +1,6 @@
 @extends('layouts.frontend')
 
-@section('title', 'About Us | Gopal Dairy Enterprise')
+@section('title', 'About Us | SmartDairyWala Enterprise')
 
 @section('content')
 <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-16">

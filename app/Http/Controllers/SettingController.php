@@ -83,8 +83,8 @@ class SettingController extends Controller
         $centerDetailsRaw = json_decode($settings['center_details'] ?? '{}', true) ?: [];
         $centerDetails = array_merge([
             'unique_id' => $center->code ?? 'JC4217',
-            'name_mother_tongue' => 'श्री गोपाल दूध डेयरी बेड़िया',
-            'name_english' => $center->name ?? 'Shree Gopal Dudh Dairy Bediya',
+            'name_mother_tongue' => 'स्मार्ट डेयरी वाला',
+            'name_english' => $center->name ?? 'SmartDairyWala',
             'village' => 'Bediya',
             'taluka' => 'Bediya',
             'district' => 'khargone',
@@ -99,7 +99,7 @@ class SettingController extends Controller
 
         $billingInfoRaw = json_decode($settings['center_billing_info'] ?? '{}', true) ?: [];
         $billingInfo = array_merge([
-            'name' => 'SHREE GOPAL DUDH DAIRY',
+            'name' => 'SMARTDAIRYWALA',
             'address' => '265, BHAIJI BHAWAN, BUS STAND, BEDIYA, Khargone,Madhya Pradesh, 451113',
             'pincode' => '451113',
             'phone' => '9753672436',

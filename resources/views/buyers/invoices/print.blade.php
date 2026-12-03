@@ -48,7 +48,7 @@
     @php
         $settings = \App\Models\SystemSetting::all()->pluck('value', 'key');
         $billingInfoRaw = json_decode($settings['center_billing_info'] ?? '{}', true) ?: [];
-        $dairyName = $billingInfoRaw['name'] ?? 'SHREE GOPAL DUDH DAIRY';
+        $dairyName = $billingInfoRaw['name'] ?? (\App\Models\Dairy::current()?->name ?? 'SMARTDAIRYWALA');
         $dairyAddress = $billingInfoRaw['address'] ?? '265, BHAIJI BHAWAN, BUS STAND, BEDIYA, Khargone, Madhya Pradesh 451113';
         $dairyPhone = $billingInfoRaw['phone'] ?? '9753672436';
         $dairyEmail = $billingInfoRaw['email'] ?? 'drk.malviya@gmail.com';

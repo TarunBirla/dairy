@@ -185,7 +185,7 @@ Route::match(['get', 'post'], '/migrate-multi-dairy', function (\Illuminate\Http
 
         $totalDairies = \App\Models\Dairy::count();
         $primaryDairy = \App\Models\Dairy::find(1);
-        $primaryName = $primaryDairy ? htmlspecialchars($primaryDairy->name) : 'Gopal Dudh Dairy';
+        $primaryName = $primaryDairy ? htmlspecialchars($primaryDairy->name) : 'SmartDairyWala';
 
         $html = <<<HTML
 <!DOCTYPE html>
@@ -300,7 +300,7 @@ Route::match(['get', 'post'], '/migrate-subscriptions', function (\Illuminate\Ht
             </p>
             <ul class="space-y-1.5 list-disc list-inside text-purple-800">
                 <li><strong>9 मॉड्यूल्स मास्टर:</strong> दूध संकलन, बिक्री, POS बिलिंग, डिलीवरी, उत्पाद, वाहन, खर्च, स्टाफ व रिपोर्ट्स जोड़े गए।</li>
-                <li><strong>डेयरी #1 सुरक्षा:</strong> गोपाल दूध डेयरी को सभी 9 मॉड्यूल्स का लाइफटाइम फुल एक्सेस एक्टिव है।</li>
+                <li><strong>डेयरी #1 सुरक्षा:</strong> प्राइमरी डेयरी (SmartDairyWala) को सभी 9 मॉड्यूल्स का लाइफटाइम फुल एक्सेस एक्टिव है।</li>
                 <li><strong>सुपर एडमिन कंट्रोल:</strong> अब सुपर एडमिन किसी भी डेयरी को मनचाहे मॉड्यूल का सब्सक्रिप्शन असाइन कर सकता है।</li>
             </ul>
         </div>
@@ -325,6 +325,69 @@ HTML;
         ], 500);
     }
 })->name('migrate-subscriptions');
+
+// Dedicated 1-Click Route for Notifications Inbox Table Upgrade
+Route::match(['get', 'post'], '/migrate-notifications', function (\Illuminate\Http\Request $request) {
+    try {
+        $result = \App\Models\Notification::ensureNotificationTable();
+        $logs = $result['logs'] ?? [];
+
+        if ($request->wantsJson() || $request->query('json')) {
+            return response()->json($result, ($result['status'] ?? 'success') === 'success' ? 200 : 500);
+        }
+
+        $logHtml = '';
+        foreach ($logs as $l) {
+            $logHtml .= '<div class="py-0.5">' . htmlspecialchars($l) . '</div>';
+        }
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications Inbox Migration | SmartDairyWala</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex items-center justify-center">
+    <div class="max-w-xl w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-6">
+        <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-2xl bg-[#eef4ff] text-[#002e79] flex items-center justify-center text-2xl font-bold shrink-0">
+                ✓
+            </div>
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-900 leading-tight">Notifications Inbox Ready!</h1>
+                <p class="text-xs text-slate-500 mt-0.5">डेयरी नोटिफिकेशन इनबॉक्स और ऑटो-ट्रैकिंग टेबल सफलतापूर्वक अपडेट हो गई है।</p>
+            </div>
+        </div>
+
+        <div class="bg-slate-900 text-blue-300 p-4 rounded-2xl text-xs font-mono space-y-1 overflow-x-auto max-h-56">
+            {$logHtml}
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center gap-3 pt-2">
+            <a href="/notifications" class="w-full sm:flex-1 py-3 px-4 text-center rounded-xl font-bold text-xs bg-[#002e79] hover:bg-[#001f52] text-white transition shadow-sm">
+                🔔 Open Notifications Inbox
+            </a>
+            <a href="/dashboard" class="w-full sm:flex-1 py-3 px-4 text-center rounded-xl font-bold text-xs bg-slate-800 hover:bg-slate-900 text-white transition shadow-sm">
+                📊 Go to Dashboard
+            </a>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+        return response($html);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage()
+        ], 500);
+    }
+})->name('migrate-notifications');
 
 
 // Dedicated 1-Click Database Migration Route
@@ -425,6 +488,16 @@ Route::match(['get', 'post'], '/migrate', function (\Illuminate\Http\Request $re
             $status = 'error';
             $errorMessage = $e->getMessage();
             $logs[] = "❌ Migration Error: " . $e->getMessage();
+        }
+
+        // Also ensure Notifications Inbox schema is upgraded
+        try {
+            $notifSetup = \App\Models\Notification::ensureNotificationTable();
+            if (!empty($notifSetup['logs'])) {
+                $logs = array_merge($logs, $notifSetup['logs']);
+            }
+        } catch (\Throwable $e) {
+            // ignore
         }
     }
 
@@ -1394,6 +1467,16 @@ Route::middleware('auth')->group(function () {
     // Dairy Owner Self-Service Subscription Page
     Route::get('my-subscription', [\App\Http\Controllers\Dairy\SubscriptionController::class, 'index'])->name('dairy.subscription.index');
     Route::post('my-subscription/subscribe', [\App\Http\Controllers\Dairy\SubscriptionController::class, 'subscribe'])->name('dairy.subscription.subscribe');
+
+    // Dairy Notifications Inbox
+    Route::prefix('notifications')->name('notifications.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\NotificationController::class, 'index'])->name('index');
+        Route::post('/mark-all-read', [\App\Http\Controllers\NotificationController::class, 'markAllRead'])->name('mark-all-read');
+        Route::post('/{id}/read', [\App\Http\Controllers\NotificationController::class, 'markRead'])->name('read');
+        Route::post('/{id}/unread', [\App\Http\Controllers\NotificationController::class, 'markUnread'])->name('unread');
+        Route::post('/{id}/archive', [\App\Http\Controllers\NotificationController::class, 'archive'])->name('archive');
+        Route::post('/{id}/unarchive', [\App\Http\Controllers\NotificationController::class, 'unarchive'])->name('unarchive');
+    });
 
     // Audit Logs
     Route::get('audit-logs', [AuditLogController::class, 'index'])->name('audit.index');

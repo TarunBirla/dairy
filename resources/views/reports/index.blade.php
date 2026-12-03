@@ -15,7 +15,7 @@
                 <h2 class="text-xl font-black tracking-tight">Reports & Analytical Statements</h2>
             </div>
             <p class="text-xs text-emerald-100/80 mt-1 max-w-2xl">
-                Comprehensive operational, accounting, dairy procurement, cattle feed, advance ledgers, and sales reports for Gopal Dudh Dairy.
+                Comprehensive operational, accounting, dairy procurement, cattle feed, advance ledgers, and sales reports for SmartDairyWala.
             </p>
         </div>
         <div class="flex items-center gap-2">

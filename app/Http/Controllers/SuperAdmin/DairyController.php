@@ -101,7 +101,7 @@ class DairyController extends Controller
         // Create Dairy Admin User for this dairy if email or phone provided
         $loginEmail = !empty($validated['email'])
             ? $validated['email']
-            : (strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $validated['code'])) . '@simpledairy.com');
+            : (strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $validated['code'])) . '@smartdairywala.com');
 
         $userExists = User::where('email', $loginEmail)->exists();
         if (!$userExists) {

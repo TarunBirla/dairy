@@ -2,8 +2,9 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\ServiceProvider;
+use App\Observers\DairyActivityObserver;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -21,5 +22,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useTailwind();
+
+        // Register automatic add/update/delete activity tracking across dairy models
+        foreach (array_keys(DairyActivityObserver::trackedModels()) as $modelClass) {
+            if (class_exists($modelClass)) {
+                $modelClass::observe(DairyActivityObserver::class);
+            }
+        }
     }
 }

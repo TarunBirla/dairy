@@ -15,7 +15,7 @@
 
         <form action="{{ route('sms.send') }}" method="POST" class="space-y-5" x-data="{ 
             recipientType: 'group',
-            msgText: 'Namaste! Your fresh milk delivery for tomorrow morning has been scheduled. Thank you - Simple Dairy.'
+            msgText: 'Namaste! Your fresh milk delivery for tomorrow morning has been scheduled. Thank you - SmartDairyWala.'
         }">
             @csrf
 
@@ -61,9 +61,9 @@
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">SMS Template / Type *</label>
                 <select name="template_type" @change="
-                    if ($event.target.value === 'bill') msgText = 'Dear Customer, your monthly dairy milk bill is ₹1,450. Please pay via UPI to keep service active. Simple Dairy';
-                    if ($event.target.value === 'delivery') msgText = 'Namaste! Morning milk delivery is out for dispatch with delivery boy Suresh. Simple Dairy';
-                    if ($event.target.value === 'holiday') msgText = 'Dear Customer, tomorrow on festival occasion, morning milk delivery will happen at 6:30 AM. Simple Dairy';
+                    if ($event.target.value === 'bill') msgText = 'Dear Customer, your monthly dairy milk bill is ₹1,450. Please pay via UPI to keep service active. SmartDairyWala';
+                    if ($event.target.value === 'delivery') msgText = 'Namaste! Morning milk delivery is out for dispatch with delivery boy Suresh. SmartDairyWala';
+                    if ($event.target.value === 'holiday') msgText = 'Dear Customer, tomorrow on festival occasion, morning milk delivery will happen at 6:30 AM. SmartDairyWala';
                 " class="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl bg-white">
                     <option value="delivery">Daily Delivery Out For Dispatch</option>
                     <option value="bill">Monthly Bill & Dues Reminder</option>

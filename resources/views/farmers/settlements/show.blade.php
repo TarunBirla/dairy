@@ -27,7 +27,7 @@
         <!-- Header -->
         <div class="border-b border-slate-200 pb-4 mb-4 flex justify-between items-start">
             <div>
-                <h1 class="text-lg font-black text-slate-900 uppercase">{{ \App\Models\SystemSetting::get('dairy_name', 'SIMPLE DAIRY') }}</h1>
+                <h1 class="text-lg font-black text-slate-900 uppercase">{{ \App\Models\SystemSetting::get('dairy_name', 'SMARTDAIRYWALA') }}</h1>
                 <p class="text-[11px] text-slate-400">Farmer Milk Procurement Payout Voucher</p>
                 <p class="text-[11px] text-slate-500 mt-1">{{ \App\Models\SystemSetting::get('address') }}</p>
             </div>

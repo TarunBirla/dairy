@@ -1,6 +1,6 @@
 @extends('layouts.frontend')
 
-@section('title', 'Contact Support & Inquiries | Gopal Dairy')
+@section('title', 'Contact Support & Inquiries | SmartDairyWala')
 
 @section('content')
 <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14 space-y-12">
@@ -35,7 +35,7 @@
                 </div>
                 <div>
                     <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Email Support</h4>
-                    <p class="text-base font-black text-slate-900 mt-0.5">info@gopaldairy.com</p>
+                    <p class="text-base font-black text-slate-900 mt-0.5">info@smartdairywala.com</p>
                     <span class="text-xs text-slate-500">Prompt responses within 2 business hours</span>
                 </div>
             </div>

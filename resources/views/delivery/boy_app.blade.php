@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Delivery Mobile App | Simple Dairy')
+@section('title', 'Delivery Mobile App | SmartDairyWala')
 @section('breadcrumb', 'Delivery App')
 @section('header_title', 'Delivery App (Doorstep Run)')
 

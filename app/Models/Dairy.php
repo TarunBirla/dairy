@@ -175,10 +175,10 @@ class Dairy extends Model
             $dairy1 = self::withTrashed()->find(1);
             if (!$dairy1) {
                 // Get existing dairy name from SystemSetting if available
-                $dairyName = 'Gopal Dudh Dairy';
+                $dairyName = 'SmartDairyWala';
                 $ownerName = 'Narendra Malviya';
                 $phone = '9000000002';
-                $email = 'admin@simpledairy.com';
+                $email = 'admin@smartdairywala.com';
                 $address = 'Plot 42, Dairy Processing Zone, Industrial Area';
 
                 try {
@@ -194,7 +194,7 @@ class Dairy extends Model
                 DB::table('dairies')->insert([
                     'id' => 1,
                     'name' => $dairyName,
-                    'code' => 'GOPAL-01',
+                    'code' => 'SMART-01',
                     'owner_name' => $ownerName,
                     'phone' => $phone,
                     'email' => $email,

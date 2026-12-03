@@ -5,7 +5,7 @@
 @section('header_title')
 <div class="flex items-center gap-2">
     <span class="text-xs font-semibold px-2 py-0.5 rounded bg-blue-100 text-[#002e79] font-mono">[{{ $center->code ?? 'JC4217' }}]</span>
-    <span>{{ $center->name ?? \App\Models\SystemSetting::get('dairy_name', 'Shree Gopal Dudh Dairy Bediya') }}</span>
+    <span>{{ $center->name ?? \App\Models\SystemSetting::get('dairy_name', 'SmartDairyWala') }}</span>
 </div>
 @endsection
 
@@ -16,7 +16,7 @@
         <div class="flex items-center gap-1.5">
             <span>Center Information</span>
             <span>-&gt;</span>
-            <span class="text-slate-800 font-bold">{{ $center->name ?? \App\Models\SystemSetting::get('dairy_name', 'Shree Gopal Dudh Dairy Bediya') }}</span>
+            <span class="text-slate-800 font-bold">{{ $center->name ?? \App\Models\SystemSetting::get('dairy_name', 'SmartDairyWala') }}</span>
         </div>
     </div>
 
@@ -1658,7 +1658,7 @@
             <div class="p-5 space-y-3 text-xs">
                 <div>
                     <label class="block text-slate-700 font-semibold mb-1">Name <span class="text-rose-500">*</span></label>
-                    <input type="text" x-model="customCenterNameInSms" class="w-full px-3 py-1.5 border border-slate-200 rounded text-xs font-bold" placeholder="e.g. SHREE GOPAL DAIRY">
+                    <input type="text" x-model="customCenterNameInSms" class="w-full px-3 py-1.5 border border-slate-200 rounded text-xs font-bold" placeholder="e.g. SMARTDAIRYWALA">
                 </div>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
@@ -1830,7 +1830,7 @@
 
                         <div class="grid grid-cols-2 items-center gap-2">
                             <span class="font-semibold text-slate-700">Plant Name</span>
-                            <input type="text" x-model="invoicePrintData.plant_name" class="w-full px-2.5 py-1 border border-slate-200 rounded text-xs" placeholder="e.g. Gopal Dairy">
+                            <input type="text" x-model="invoicePrintData.plant_name" class="w-full px-2.5 py-1 border border-slate-200 rounded text-xs" placeholder="e.g. SmartDairyWala">
                         </div>
                     </div>
 
@@ -3268,8 +3268,8 @@ function centerInformationApp() {
         sendSmsFor: {!! json_encode($settings["send_sms_for"] ?? "Collection , Feed , Invoice Payment , Loan , Loan Installment , Milk Sale , Milk Receive , Milk Dispatch") !!},
         farmerAppLinkInSms: {!! json_encode($settings["farmer_app_link_in_sms"] ?? "On") !!},
         totalInCollectionSms: {!! json_encode($settings["total_in_collection_sms"] ?? "On") !!},
-        centerNameInSms: {!! json_encode($settings["center_name_in_sms"] ?? "SHRE GOPAL DAIR") !!},
-        customCenterNameInSms: {!! json_encode($settings["center_name_in_sms"] ?? "SHRE GOPAL DAIR") !!},
+        centerNameInSms: {!! json_encode($settings["center_name_in_sms"] ?? "SMARTDAIRYWALA") !!},
+        customCenterNameInSms: {!! json_encode($settings["center_name_in_sms"] ?? "SMARTDAIRYWALA") !!},
 
         selectedSmsTypes: (({!! json_encode($settings["sms_type"] ?? "Farmer App , SIM Card , Server SMS Pack") !!}) || '').split(',').map(s => s.trim()).filter(Boolean),
         selectedSendSmsFor: (({!! json_encode($settings["send_sms_for"] ?? "Collection , Feed , Invoice Payment , Loan , Loan Installment , Milk Sale , Milk Receive , Milk Dispatch") !!}) || '').split(',').map(s => s.trim()).filter(Boolean),
@@ -3313,7 +3313,7 @@ function centerInformationApp() {
             food_details: {!! json_encode($invoicePrintSetting["food_details"] ?? "On") !!},
             advance_details: {!! json_encode($invoicePrintSetting["advance_details"] ?? "On") !!},
             average_in_invoice: {!! json_encode($invoicePrintSetting["average_in_invoice"] ?? "On") !!},
-            plant_name: {!! json_encode($invoicePrintSetting["plant_name"] ?? "Gopal Dairy") !!},
+            plant_name: {!! json_encode($invoicePrintSetting["plant_name"] ?? "SmartDairyWala") !!},
             separate_cow_buff: {!! json_encode($invoicePrintSetting["separate_cow_buff"] ?? "On") !!},
             number_in_language: {!! json_encode($invoicePrintSetting["number_in_language"] ?? "On") !!},
             printer: {!! json_encode($invoicePrintSetting["printer"] ?? "Laser") !!},

@@ -18,7 +18,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Dairy Business Name</label>
-                        <input type="text" name="dairy_name" value="{{ $settings['dairy_name'] ?? 'Simple Dairy' }}" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg">
+                        <input type="text" name="dairy_name" value="{{ $settings['dairy_name'] ?? 'SmartDairyWala' }}" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Owner Name</label>
@@ -33,7 +33,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Official Email</label>
-                        <input type="email" name="email" value="{{ $settings['email'] ?? 'contact@simpledairy.com' }}" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg">
+                        <input type="email" name="email" value="{{ $settings['email'] ?? 'contact@smartdairywala.com' }}" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg">
                     </div>
                 </div>
 
@@ -93,7 +93,7 @@
                     </div>
                     <div>
                         <label class="block text-[11px] font-semibold text-slate-600 mb-1">Message Content</label>
-                        <textarea name="message" rows="2" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg">Your milk bill of INR 1440.00 for September is generated. Pay via UPI: simpledairy@upi</textarea>
+                        <textarea name="message" rows="2" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg">Your milk bill of INR 1440.00 for September is generated. Pay via UPI: smartdairywala@upi</textarea>
                     </div>
                     <button type="submit" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs">
                         Simulate & Send Notification

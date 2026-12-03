@@ -1,7 +1,7 @@
 {
     "id": "/",
-    "name": "Gopal Dudh Dairy - Smart Dairy ERP",
-    "short_name": "Gopal Dairy",
+    "name": "SmartDairyWala - Smart Dairy ERP",
+    "short_name": "SmartDairyWala",
     "description": "Smart Dairy Management, Milk Collection, Farmer Billing & POS Platform",
     "start_url": "/dashboard",
     "scope": "/",

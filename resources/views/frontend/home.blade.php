@@ -1,6 +1,6 @@
 @extends('layouts.frontend')
 
-@section('title', 'Every Litre Counted. Every Farmer Paid on Time | Gopal Dairy')
+@section('title', 'Every Litre Counted. Every Farmer Paid on Time | SmartDairyWala')
 
 @section('content')
 <div class="space-y-24 pb-20">
@@ -67,7 +67,7 @@
                                 <span class="w-3 h-3 rounded-full bg-red-500"></span>
                                 <span class="w-3 h-3 rounded-full bg-amber-500"></span>
                                 <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
-                                <span class="ml-2 font-mono text-[11px] text-slate-400">Gopal Dairy OS v2.4</span>
+                                <span class="ml-2 font-mono text-[11px] text-slate-400">SmartDairyWala OS v2.4</span>
                             </div>
                             <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-[10px]">● Live Sync</span>
                         </div>
@@ -479,7 +479,7 @@
                     <div class="bg-white rounded-[32px] p-4 text-slate-900 min-h-[460px] flex flex-col justify-between">
                         <div>
                             <div class="flex justify-between items-center pb-3 border-b border-slate-100 text-xs">
-                                <span class="font-bold text-[#002e79]">Gopal Dairy App</span>
+                                <span class="font-bold text-[#002e79]">SmartDairyWala App</span>
                                 <span class="text-emerald-600 font-bold">Active</span>
                             </div>
 
@@ -542,7 +542,7 @@
                             <div class="w-9 h-9 rounded-xl bg-orange-100 text-[#c25e16] flex items-center justify-center font-bold">
                                 <i class="fa-solid fa-envelope"></i>
                             </div>
-                            <span class="font-bold">support@gopaldairy.com</span>
+                            <span class="font-bold">support@smartdairywala.com</span>
                         </div>
                     </div>
                 </div>

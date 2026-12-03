@@ -71,7 +71,7 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Support Email</label>
-                    <input type="email" name="contact_email" value="{{ $settings['contact_email'] ?? 'support@simpledairy.com' }}" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl">
+                    <input type="email" name="contact_email" value="{{ $settings['contact_email'] ?? 'support@smartdairywala.com' }}" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl">
                 </div>
             </div>
             <div class="flex justify-end pt-2">

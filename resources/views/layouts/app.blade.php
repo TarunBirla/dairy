@@ -8,11 +8,11 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="Gopal Dairy">
+    <meta name="apple-mobile-web-app-title" content="SmartDairyWala">
     <link rel="manifest" href="{{ asset('manifest.json') }}">
     <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('icons/icon-192x192.png') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('icons/apple-touch-icon.png') }}">
-    <title>@yield('title', 'DairyMaster') | {{ \App\Models\SystemSetting::get('dairy_name', 'Simple Dairy') }}</title>
+    <title>@yield('title', 'SmartDairyWala') | {{ \App\Models\SystemSetting::get('dairy_name', 'SmartDairyWala') }}</title>
     
     <!-- Google Fonts: Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -424,7 +424,7 @@
         <!-- Brand / User Header matching screenshot -->
         <div class="sidebar-header p-3.5 border-b border-slate-100 flex items-center justify-between gap-1">
             <a href="{{ route('dashboard') }}" class="sidebar-brand-link flex items-center space-x-2.5 min-w-0">
-                <img src="{{ asset('logo.PNG') }}" alt="Gopal Dairy" class="h-9 w-auto object-contain max-w-[130px] shrink-0">
+                <img src="{{ asset('logo.PNG') }}" alt="SmartDairyWala" class="h-9 w-auto object-contain max-w-[130px] shrink-0">
                 <div class="truncate">
                     <span class="text-[10px] text-[#002e79] font-black block uppercase tracking-wider truncate">
                         {{ auth()->user()->role ? ucfirst(str_replace('_', ' ', auth()->user()->role)) : 'Owner' }}
@@ -485,6 +485,20 @@
                     <span>Dashboard</span>
                 </a>
                 @if(!auth()->user()->isSuperAdmin() || session()->has('active_dairy_id'))
+                    @php
+                        $sidebarUnreadNotifs = \App\Models\Notification::unreadCountForCurrentContext();
+                    @endphp
+                    <a href="{{ route('notifications.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('notifications.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <div class="flex items-center gap-2.5">
+                            <i data-lucide="bell" class="w-4 h-4 {{ request()->routeIs('notifications.*') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
+                            <span>Notifications</span>
+                        </div>
+                        @if($sidebarUnreadNotifs > 0)
+                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white leading-none">
+                                {{ $sidebarUnreadNotifs > 99 ? '99+' : $sidebarUnreadNotifs }}
+                            </span>
+                        @endif
+                    </a>
                     <!-- Dairy Subscription Menu -->
                     <a href="{{ route('dairy.subscription.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('dairy.subscription.*') ? 'bg-amber-50 text-amber-800 font-bold border border-amber-200' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <div class="flex items-center gap-2.5">
@@ -961,8 +975,8 @@
          class="flex-1 lg:pl-64 flex flex-col min-w-0 max-w-full min-h-screen overflow-x-hidden transition-[padding] duration-200"
          :class="isSidebarExpanded ? 'lg:pl-64' : 'lg:pl-[72px]'">
         
-        @if(auth()->check() && (auth()->user()->isSuperAdmin() || auth()->user()->isDairyAdmin()) && session()->has('active_dairy_id'))
-            <!-- Super Admin Impersonation Sticky Banner -->
+        @if(auth()->check() && auth()->user()->isSuperAdmin() && session()->has('active_dairy_id'))
+            <!-- Super Admin Impersonation Sticky Banner (Super Admin Only) -->
             <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-4 py-2 text-xs flex flex-wrap items-center justify-between shadow-md sticky top-0 z-40 border-b border-orange-400">
                 <div class="flex items-center space-x-2">
                     <span class="px-2 py-0.5 rounded-full bg-black/25 font-bold uppercase tracking-wider text-[10px] flex items-center gap-1">
@@ -1006,7 +1020,7 @@
                 <button type="button"
                         id="pwa-install-btn"
                         onclick="window.triggerPwaInstall()"
-                        title="Install Gopal Dairy as Desktop / Mobile App"
+                        title="Install SmartDairyWala as Desktop / Mobile App"
                         class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-[#002e79] border border-emerald-200 transition shadow-2xs cursor-pointer">
                     <i data-lucide="download" class="w-3.5 h-3.5 text-[#002e79]"></i>
                     <span class="hidden md:inline">Install App</span>
@@ -1045,10 +1059,19 @@
                     </div>
                 </div> -->
 
-                <!-- Notifications icon with 99+ badge -->
-                <a href="{{ route('settings.index') }}" title="Notifications" class="relative text-slate-400 hover:text-slate-600 p-1.5">
+                <!-- Notifications Bell Icon with Live Unread Count -->
+                @php
+                    $navUnreadCount = $sidebarUnreadNotifs ?? \App\Models\Notification::unreadCountForCurrentContext();
+                @endphp
+                <a href="{{ route('notifications.index') }}"
+                   title="Notifications Inbox"
+                   class="relative p-1.5 rounded-lg transition {{ request()->routeIs('notifications.*') ? 'bg-[#eef4ff] text-[#002e79]' : 'text-slate-500 hover:text-[#002e79] hover:bg-slate-100' }}">
                     <i data-lucide="bell" class="w-4 h-4"></i>
-                    <span class="absolute top-0 right-0 bg-rose-500 text-white text-[9px] font-bold px-1 rounded-full leading-tight">99+</span>
+                    @if($navUnreadCount > 0)
+                        <span class="absolute -top-0.5 -right-0.5 bg-rose-500 text-white text-[9px] font-bold px-1 min-w-[16px] text-center rounded-full leading-tight">
+                            {{ $navUnreadCount > 99 ? '99+' : $navUnreadCount }}
+                        </span>
+                    @endif
                 </a>
 
                 <!-- User profile badge pill matching screenshot -->
@@ -1499,9 +1522,9 @@
         <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
             <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
-                    <img src="{{ asset('icons/icon-192x192.png') }}" alt="Gopal Dairy" class="w-7 h-7 rounded-lg border border-slate-200 object-contain bg-white">
+                    <img src="{{ asset('icons/icon-192x192.png') }}" alt="SmartDairyWala" class="w-7 h-7 rounded-lg border border-slate-200 object-contain bg-white">
                     <div>
-                        <h3 class="text-sm font-bold text-slate-900 leading-tight">Install Gopal Dairy App</h3>
+                        <h3 class="text-sm font-bold text-slate-900 leading-tight">Install SmartDairyWala App</h3>
                         <p class="text-[10px] text-slate-500">Use as a standalone desktop or mobile app</p>
                     </div>
                 </div>

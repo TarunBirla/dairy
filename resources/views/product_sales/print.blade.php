@@ -29,7 +29,7 @@
         
         <!-- Header -->
         <div class="text-center border-b border-slate-200 pb-4">
-            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">GOPAL DUDH DAIRY</h1>
+            <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight uppercase">{{ \App\Models\Dairy::current()?->name ?? \App\Models\SystemSetting::get('dairy_name', 'SMARTDAIRYWALA') }}</h1>
             <p class="text-xs text-slate-500 mt-0.5">Milk Collection Center & Cattle Feed Suppliers</p>
             <div class="mt-2 inline-block px-3 py-0.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold rounded-full uppercase tracking-wider">
                 PRODUCT SALE RECEIPT / SLIP

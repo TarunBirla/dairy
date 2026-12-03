@@ -29,7 +29,7 @@
         <!-- Brand & Title -->
         <div class="border-b border-slate-200 pb-5 mb-5 flex justify-between items-start">
             <div>
-                <h1 class="text-xl font-black text-slate-900 uppercase tracking-tight">{{ \App\Models\SystemSetting::get('dairy_name', 'SIMPLE DAIRY') }}</h1>
+                <h1 class="text-xl font-black text-slate-900 uppercase tracking-tight">{{ \App\Models\SystemSetting::get('dairy_name', 'SMARTDAIRYWALA') }}</h1>
                 <p class="text-xs text-slate-500 mt-0.5">{{ \App\Models\SystemSetting::get('tagline', 'Fresh, Pure & Natural Dairy Products') }}</p>
                 <p class="text-[11px] text-slate-400 mt-1">{{ \App\Models\SystemSetting::get('address') }}</p>
                 <p class="text-[11px] text-slate-400">Phone: {{ \App\Models\SystemSetting::get('phone') }}</p>

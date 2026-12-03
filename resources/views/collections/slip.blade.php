@@ -40,7 +40,7 @@
         <!-- Header -->
         <div class="text-center pb-3 border-b border-dashed border-slate-300">
             <h1 class="text-base font-black uppercase text-slate-900 tracking-wider">
-                {{ \App\Models\SystemSetting::get('dairy_name', 'SIMPLE DAIRY') }}
+                {{ \App\Models\SystemSetting::get('dairy_name', 'SMARTDAIRYWALA') }}
             </h1>
             <p class="text-[10px] text-slate-500">{{ \App\Models\SystemSetting::get('address', 'Dairy Processing Zone, Indore') }}</p>
             <p class="text-[10px] text-slate-500">Ph: {{ \App\Models\SystemSetting::get('phone', '+91 98765 43210') }}</p>

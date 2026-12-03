@@ -232,7 +232,7 @@ class DairySubscription extends Model
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-                $logs[] = "✅ Dairy #1 (Gopal Dudh Dairy) assigned Full Lifetime Subscription for all 9 modules.";
+                $logs[] = "✅ Dairy #1 (SmartDairyWala) assigned Full Lifetime Subscription for all 9 modules.";
             }
 
             // 3. Subscription Payments Table

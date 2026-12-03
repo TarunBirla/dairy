@@ -83,7 +83,7 @@
     <div class="bg-[#002e79] text-white text-[12px] py-2 px-4 sm:px-8 flex justify-between items-center border-b border-blue-900/40">
         <div class="flex items-center gap-6">
             <span class="flex items-center gap-1.5"><i class="fa-solid fa-phone text-amber-400 text-xs"></i> +91 98765 43210</span>
-            <span class="hidden sm:flex items-center gap-1.5"><i class="fa-solid fa-envelope text-amber-400 text-xs"></i> info@gopaldairy.com</span>
+            <span class="hidden sm:flex items-center gap-1.5"><i class="fa-solid fa-envelope text-amber-400 text-xs"></i> info@smartdairywala.com</span>
             <span class="hidden md:flex items-center gap-1.5"><i class="fa-solid fa-clock text-amber-400 text-xs"></i> Fresh Morning Dispatch: 5:00 AM - 8:30 AM</span>
         </div>
         <div class="flex items-center gap-4 text-xs font-semibold">
@@ -99,7 +99,7 @@
             
             <!-- Logo Section with User's logo.PNG -->
             <a href="{{ route('home') }}" class="flex items-center gap-3 group">
-                <img src="{{ asset('logo.PNG') }}" alt="Gopal Dairy Logo" class="h-20 w-auto object-contain max-w-[180px] drop-shadow-xs group-hover:scale-102 transition">
+                <img src="{{ asset('logo.PNG') }}" alt="SmartDairyWala Logo" class="h-20 w-auto object-contain max-w-[180px] drop-shadow-xs group-hover:scale-102 transition">
             </a>
 
             <!-- Nav Links -->
@@ -139,7 +139,7 @@
                 <!-- Col 1: Brand & Logo -->
                 <div class="md:col-span-2 space-y-4">
                     <div class="bg-white/95 p-3 rounded-2xl inline-block max-w-[220px]">
-                        <img src="{{ asset('logo.PNG') }}" alt="Gopal Dairy Logo" class="h-10 w-auto object-contain">
+                        <img src="{{ asset('logo.PNG') }}" alt="SmartDairyWala Logo" class="h-10 w-auto object-contain">
                     </div>
                     <p class="text-xs text-stone-400 leading-relaxed pr-6">
                         Complete dairy enterprise management & smart doorstep milk delivery solution. Empowering farmers with instant computerized FAT/SNF payouts and delivering pure, hygienic dairy to thousands of families.
@@ -190,7 +190,7 @@
                         </p>
                         <p class="flex items-center gap-2">
                             <i class="fa-solid fa-envelope text-amber-500"></i>
-                            <span>info@gopaldairy.com</span>
+                            <span>info@smartdairywala.com</span>
                         </p>
                     </div>
 
@@ -209,7 +209,7 @@
 
             <!-- Bottom Copyright -->
             <div class="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-stone-500">
-                <p>&copy; {{ date('Y') }} Gopal Dairy Management. All Rights Reserved.</p>
+                <p>&copy; {{ date('Y') }} SmartDairyWala Management. All Rights Reserved.</p>
                 <p class="mt-2 sm:mt-0 font-medium">Enterprise Dairy Management Platform</p>
             </div>
         </div>

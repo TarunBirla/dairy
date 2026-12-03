@@ -7,11 +7,11 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="Gopal Dairy">
+    <meta name="apple-mobile-web-app-title" content="SmartDairyWala">
     <link rel="manifest" href="{{ asset('manifest.json') }}">
     <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('icons/icon-192x192.png') }}">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('icons/apple-touch-icon.png') }}">
-    <title>Portal Sign In | {{ \App\Models\SystemSetting::get('dairy_name', 'Gopal Dudh Dairy') }}</title>
+    <title>Portal Sign In | {{ \App\Models\SystemSetting::get('dairy_name', 'SmartDairyWala') }}</title>
     
     <!-- Google Font: Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -72,7 +72,7 @@
                 <!-- Brand Header -->
                 <div class="flex items-center justify-between mb-6">
                     <a href="{{ route('home') }}" class="inline-block transition hover:opacity-90">
-                        <img src="{{ asset('logo.PNG') }}" alt="Gopal Dairy" class="h-11 sm:h-12 w-auto object-contain">
+                        <img src="{{ asset('logo.PNG') }}" alt="SmartDairyWala" class="h-11 sm:h-12 w-auto object-contain">
                     </a>
                     <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-[#002e79] border border-blue-200">
                         Enterprise Portal
@@ -146,7 +146,7 @@
                                 name="login" 
                                 required 
                                 x-model="loginValue"
-                                placeholder="e.g. admin@simpledairy.com or 9876543210" 
+                                placeholder="e.g. admin@smartdairywala.com or 9876543210" 
                                 class="w-full pl-10 pr-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#002e79]/20 focus:border-[#002e79] focus:outline-none transition font-medium"
                             >
                         </div>
@@ -213,7 +213,7 @@
                     <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-600"></i>
                     <span>256-Bit SSL Encrypted</span>
                 </span>
-                <span>&copy; {{ date('Y') }} Gopal Dairy Management</span>
+                <span>&copy; {{ date('Y') }} SmartDairyWala Management</span>
             </div>
         </div>
 

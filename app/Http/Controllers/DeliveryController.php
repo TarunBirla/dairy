@@ -58,7 +58,7 @@ class DeliveryController extends Controller
 
         $email = !empty($validated['email']) 
             ? $validated['email'] 
-            : 'delivery.' . preg_replace('/[^0-9]/', '', $validated['phone']) . '@simpledairy.com';
+            : 'delivery.' . preg_replace('/[^0-9]/', '', $validated['phone']) . '@smartdairywala.com';
 
         $user = User::create([
             'name' => $validated['name'],

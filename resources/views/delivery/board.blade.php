@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Delivery Entries | Simple Dairy')
+@section('title', 'Delivery Entries | SmartDairyWala')
 @section('breadcrumb', 'Delivery Entries')
 @section('header_title', 'Delivery entries')
 
@@ -384,7 +384,7 @@
                                     </a>
                                 </template>
                                 <template x-if="c.phone">
-                                    <a :href="'https://wa.me/91' + c.phone.replace(/[^0-9]/g, '') + '?text=Namaste ' + encodeURIComponent(c.name) + ', Gopal Dudh Dairy se aapka doodh deliver ho gaya hai.'" target="_blank"
+                                    <a :href="'https://wa.me/91' + c.phone.replace(/[^0-9]/g, '') + '?text=Namaste ' + encodeURIComponent(c.name) + ', SmartDairyWala se aapka doodh deliver ho gaya hai.'" target="_blank"
                                        class="w-full text-left px-3 py-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 flex items-center gap-2">
                                         <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
                                         <span>WhatsApp Note</span>
