@@ -1468,6 +1468,46 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{payment}', [\App\Http\Controllers\SuperAdmin\PaymentController::class, 'destroy'])->name('destroy');
     });
 
+    // Super Admin SMTP Mail Diagnostic & Test Route
+    Route::get('superadmin/test-mail', function (\Illuminate\Http\Request $request) {
+        if (!auth()->user()->isSuperAdmin()) {
+            abort(403, 'Super Admin only');
+        }
+        $to = $request->query('to');
+        $diag = [
+            'mail_mailer' => config('mail.default'),
+            'smtp_host' => config('mail.mailers.smtp.host'),
+            'smtp_port' => config('mail.mailers.smtp.port'),
+            'smtp_encryption' => config('mail.mailers.smtp.encryption'),
+            'smtp_username' => config('mail.mailers.smtp.username'),
+            'smtp_password_length' => strlen((string) config('mail.mailers.smtp.password')),
+            'from_address' => config('mail.from.address'),
+            'from_name' => config('mail.from.name'),
+        ];
+
+        $sendResult = null;
+        if ($to) {
+            if (in_array(config('mail.default'), ['log', 'array', null, ''], true)) {
+                $sendResult = ['status' => 'warning', 'message' => "MAIL_MAILER is currently '" . config('mail.default') . "'. Update .env MAIL_MAILER=smtp and run php artisan config:clear."];
+            } else {
+                try {
+                    \Illuminate\Support\Facades\Mail::raw("SmartDairyWala SMTP Test Email at " . now(), function ($msg) use ($to) {
+                        $msg->to($to)->subject('SMTP Test | SmartDairyWala');
+                    });
+                    $sendResult = ['status' => 'success', 'message' => "Test email sent cleanly via " . config('mail.mailers.smtp.host') . ":" . config('mail.mailers.smtp.port') . " to {$to}."];
+                } catch (\Throwable $e) {
+                    $sendResult = ['status' => 'error', 'message' => $e->getMessage()];
+                }
+            }
+        }
+
+        return response()->json([
+            'config' => $diag,
+            'send_test' => $sendResult,
+            'usage' => url('/superadmin/test-mail?to=tbirla120@gmail.com'),
+        ], 200, [], JSON_PRETTY_PRINT);
+    })->name('superadmin.test-mail');
+
     // Dairy Owner Self-Service Subscription Page
     Route::get('my-subscription', [\App\Http\Controllers\Dairy\SubscriptionController::class, 'index'])->name('dairy.subscription.index');
     Route::post('my-subscription/subscribe', [\App\Http\Controllers\Dairy\SubscriptionController::class, 'subscribe'])->name('dairy.subscription.subscribe');

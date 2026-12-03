@@ -288,6 +288,12 @@ class AuthController extends Controller
             'email' => $user->email,
         ]);
 
+        if (in_array(config('mail.default'), ['log', 'array', null, ''], true)) {
+            return back()
+                ->withInput()
+                ->withErrors(['login' => "सर्वर पर MAIL_MAILER='" . (config('mail.default') ?: 'null') . "' सेट है, इसलिए ईमेल केवल लॉग फाइल में सेव हो रहा है। कृपया लाइव सर्वर की .env फाइल में MAIL_MAILER=smtp और MAIL_HOST=nimadtech.in सेट करके php artisan config:clear चलाएं।"]);
+        }
+
         try {
             Mail::send('emails.password_reset', [
                 'user' => $user,
@@ -303,7 +309,7 @@ class AuthController extends Controller
         } catch (\Throwable $e) {
             return back()
                 ->withInput()
-                ->withErrors(['login' => 'ईमेल भेजने में त्रुटि आई: ' . $e->getMessage()]);
+                ->withErrors(['login' => 'SMTP ईमेल भेजने में त्रुटि आई: ' . $e->getMessage()]);
         }
     }
 
