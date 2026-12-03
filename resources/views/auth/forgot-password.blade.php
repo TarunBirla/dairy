@@ -34,16 +34,27 @@
         </div>
 
         @if(session('success'))
-            <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-3.5 rounded-xl flex items-start gap-2.5">
-                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
-                <span class="font-semibold">{{ session('success') }}</span>
+            <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-3.5 rounded-xl space-y-2">
+                <div class="flex items-start gap-2.5">
+                    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+                    <span class="font-semibold">{{ session('success') }}</span>
+                </div>
+                @if(session('mail_delivery_proof'))
+                    @php $proof = session('mail_delivery_proof'); @endphp
+                    <div class="bg-white/80 border border-emerald-200/80 rounded-lg p-2.5 text-[11px] font-mono text-slate-700 space-y-1">
+                        <div class="font-bold text-emerald-800 font-sans">✅ Server Delivery Confirmation:</div>
+                        <div>• Mailer: <strong>{{ $proof['host'] }}</strong></div>
+                        <div>• From: {{ $proof['from'] }} &rarr; To: {{ $proof['to'] }}</div>
+                        <div class="break-all text-emerald-700">• Server Response: <strong>{{ $proof['ack'] }}</strong></div>
+                    </div>
+                @endif
             </div>
         @endif
 
         @if($errors->any())
-            <div class="bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3.5 rounded-xl flex items-start gap-2.5">
+            <div class="bg-rose-50 border border-rose-200 text-rose-700 text-xs p-3.5 rounded-xl flex items-start gap-2.5 break-words">
                 <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>
-                <span>{{ $errors->first() }}</span>
+                <span class="leading-relaxed">{{ $errors->first() }}</span>
             </div>
         @endif
 

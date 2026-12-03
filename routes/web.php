@@ -393,6 +393,76 @@ HTML;
     }
 })->name('migrate-notifications');
 
+// Dedicated 1-Click Cache Clear Route (helpful on shared cPanel without SSH)
+Route::match(['get', 'post'], '/clear-cache', function () {
+    $wasCached = app()->configurationIsCached();
+    $results = [];
+    foreach (['config:clear', 'cache:clear', 'view:clear', 'route:clear'] as $cmd) {
+        try {
+            \Illuminate\Support\Facades\Artisan::call($cmd);
+            $results[] = "✅ {$cmd}: " . trim(\Illuminate\Support\Facades\Artisan::output() ?: 'Cleared');
+        } catch (\Throwable $e) {
+            $results[] = "⚠️ {$cmd}: " . $e->getMessage();
+        }
+    }
+
+    // Parse live .env mail settings (masking password, showing only length)
+    $envMail = [];
+    $envPath = base_path('.env');
+    if (is_file($envPath)) {
+        foreach (file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+            $line = trim($line);
+            if ($line === '' || str_starts_with($line, '#')) continue;
+            if (preg_match('/^(MAIL_[A-Z0-9_]+)=(.*)$/', $line, $m)) {
+                $k = $m[1];
+                $v = trim($m[2]);
+                if ($k === 'MAIL_PASSWORD') {
+                    $clean = trim($v, "\"'");
+                    $envMail[$k] = 'Length=' . strlen($clean) . (str_contains($v, '#') && !str_starts_with($v, '"') && !str_starts_with($v, "'") ? ' (⚠️ Warning: unquoted # may truncate password!)' : ' (OK)');
+                } else {
+                    $envMail[$k] = $v;
+                }
+            }
+        }
+    }
+
+    $logHtml = implode('', array_map(fn ($r) => '<div class="py-0.5">' . htmlspecialchars($r) . '</div>', $results));
+    $envHtml = '';
+    foreach ($envMail as $k => $v) {
+        $envHtml .= '<tr class="border-b border-slate-100"><td class="py-1.5 px-3 font-mono font-bold text-slate-700">' . htmlspecialchars($k) . '</td><td class="py-1.5 px-3 font-mono text-slate-900">' . htmlspecialchars($v) . '</td></tr>';
+    }
+    $cacheNotice = $wasCached
+        ? '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold">⚠️ Config cache पहले सक्रिय था और अभी साफ कर दिया गया है! अब .env की नई सेटिंग्स लागू हो गई हैं।</div>'
+        : '<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">✅ सभी कैश साफ कर दिए गए हैं।</div>';
+
+    return response(<<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cache Cleared | SmartDairyWala</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex items-center justify-center">
+    <div class="max-w-xl w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-5">
+        <h1 class="text-xl font-extrabold text-slate-900">Server Cache & Live .env Mail Status</h1>
+        {$cacheNotice}
+        <div class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-xs font-mono space-y-1">{$logHtml}</div>
+        <div class="border border-slate-200 rounded-2xl overflow-hidden text-xs">
+            <div class="bg-slate-50 px-3 py-2 font-bold text-slate-700 border-b border-slate-200">Live Server .env Mail Configuration:</div>
+            <table class="w-full text-left">{$envHtml}</table>
+        </div>
+        <div class="flex gap-3">
+            <a href="/forgot-password" class="flex-1 py-2.5 px-4 text-center rounded-xl bg-[#002e79] text-white text-xs font-bold">Test Forgot Password</a>
+            <a href="/login" class="flex-1 py-2.5 px-4 text-center rounded-xl bg-slate-800 text-white text-xs font-bold">Go to Login</a>
+        </div>
+    </div>
+</body>
+</html>
+HTML);
+})->name('clear-cache');
+
 
 // Dedicated 1-Click Database Migration Route
 Route::match(['get', 'post'], '/migrate', function (\Illuminate\Http\Request $request) {
@@ -1468,13 +1538,14 @@ Route::middleware('auth')->group(function () {
         Route::delete('/{payment}', [\App\Http\Controllers\SuperAdmin\PaymentController::class, 'destroy'])->name('destroy');
     });
 
-    // Super Admin SMTP Mail Diagnostic & Test Route
+    // Super Admin SMTP Mail Diagnostic & Live Test Page
     Route::get('superadmin/test-mail', function (\Illuminate\Http\Request $request) {
         if (!auth()->user()->isSuperAdmin()) {
             abort(403, 'Super Admin only');
         }
-        $to = $request->query('to');
+        $to = trim((string) $request->query('to', ''));
         $diag = [
+            'config_cached' => app()->configurationIsCached() ? 'YES (Run /clear-cache!)' : 'No (Live .env active)',
             'mail_mailer' => config('mail.default'),
             'smtp_host' => config('mail.mailers.smtp.host'),
             'smtp_port' => config('mail.mailers.smtp.port'),
@@ -1486,26 +1557,99 @@ Route::middleware('auth')->group(function () {
         ];
 
         $sendResult = null;
-        if ($to) {
-            if (in_array(config('mail.default'), ['log', 'array', null, ''], true)) {
-                $sendResult = ['status' => 'warning', 'message' => "MAIL_MAILER is currently '" . config('mail.default') . "'. Update .env MAIL_MAILER=smtp and run php artisan config:clear."];
+        $smtpTranscript = '';
+        if ($to !== '') {
+            $activeMailer = config('mail.default') === 'failover' ? 'smtp' : config('mail.default');
+            if (in_array($activeMailer, ['log', 'array', null, ''], true)) {
+                $sendResult = ['status' => 'warning', 'message' => "MAIL_MAILER is currently '{$activeMailer}', so emails are NOT leaving the server. Set MAIL_MAILER=smtp in .env and visit /clear-cache."];
             } else {
                 try {
-                    \Illuminate\Support\Facades\Mail::raw("SmartDairyWala SMTP Test Email at " . now(), function ($msg) use ($to) {
-                        $msg->to($to)->subject('SMTP Test | SmartDairyWala');
-                    });
-                    $sendResult = ['status' => 'success', 'message' => "Test email sent cleanly via " . config('mail.mailers.smtp.host') . ":" . config('mail.mailers.smtp.port') . " to {$to}."];
+                    $sent = \Illuminate\Support\Facades\Mail::mailer($activeMailer)->raw(
+                        "SmartDairyWala Live SMTP Test Email sent at " . now()->toDateTimeString() . "\nHost: " . config('mail.mailers.smtp.host'),
+                        function ($msg) use ($to) {
+                            $msg->to($to)->subject('Live SMTP Test | SmartDairyWala');
+                        }
+                    );
+                    $ack = '';
+                    if ($sent) {
+                        $rawDebug = (string) $sent->getSymfonySentMessage()->getDebug();
+                        // Remove base64 auth lines before displaying transcript
+                        $lines = array_filter(explode("\n", $rawDebug), function ($line) {
+                            return !preg_match('/^[>]\s*[A-Za-z0-9+\/=]{8,}$/', trim($line));
+                        });
+                        $smtpTranscript = trim(implode("\n", $lines));
+                        if (preg_match_all('/^<\s*(250\s+[^\r\n]+)/m', $rawDebug, $m) && !empty($m[1])) {
+                            $ack = trim((string) end($m[1]));
+                        }
+                    }
+                    $sendResult = ['status' => 'success', 'message' => "Email accepted by " . config('mail.mailers.smtp.host') . ":" . config('mail.mailers.smtp.port') . " for {$to}. Ack: " . ($ack ?: '250 OK')];
                 } catch (\Throwable $e) {
                     $sendResult = ['status' => 'error', 'message' => $e->getMessage()];
                 }
             }
         }
 
-        return response()->json([
-            'config' => $diag,
-            'send_test' => $sendResult,
-            'usage' => url('/superadmin/test-mail?to=tbirla120@gmail.com'),
-        ], 200, [], JSON_PRETTY_PRINT);
+        if ($request->wantsJson() || $request->query('json')) {
+            return response()->json([
+                'config' => $diag,
+                'send_test' => $sendResult,
+                'transcript' => $smtpTranscript,
+            ], 200, [], JSON_PRETTY_PRINT);
+        }
+
+        $rowsHtml = '';
+        foreach ($diag as $k => $v) {
+            $rowsHtml .= '<tr class="border-b border-slate-100"><td class="py-2 px-3 font-mono font-bold text-slate-600">' . htmlspecialchars($k) . '</td><td class="py-2 px-3 font-mono text-slate-900">' . htmlspecialchars((string) $v) . '</td></tr>';
+        }
+        $statusBanner = '';
+        if ($sendResult) {
+            $cls = match($sendResult['status']) {
+                'success' => 'bg-emerald-50 border-emerald-200 text-emerald-900',
+                'warning' => 'bg-amber-50 border-amber-200 text-amber-900',
+                default => 'bg-rose-50 border-rose-200 text-rose-900',
+            };
+            $statusBanner = '<div class="p-4 rounded-2xl border text-xs font-bold ' . $cls . '">' . htmlspecialchars($sendResult['message']) . '</div>';
+        }
+        $transcriptHtml = $smtpTranscript !== ''
+            ? '<div class="bg-slate-900 text-emerald-300 p-4 rounded-2xl text-[11px] font-mono whitespace-pre-wrap overflow-x-auto max-h-64">' . htmlspecialchars($smtpTranscript) . '</div>'
+            : '';
+        $safeTo = htmlspecialchars($to ?: 'tbirla120@gmail.com');
+
+        return response(<<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMTP Mail Diagnostics | SmartDairyWala</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen py-8 px-4 flex items-center justify-center">
+    <div class="max-w-2xl w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-5">
+        <div class="flex items-center justify-between">
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-900">SMTP Mail Live Diagnostics</h1>
+                <p class="text-xs text-slate-500">Verify live server mail settings & test real inbox delivery.</p>
+            </div>
+            <a href="/clear-cache" class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold border border-amber-200">Clear Cache</a>
+        </div>
+        {$statusBanner}
+        {$transcriptHtml}
+        <form method="GET" action="/superadmin/test-mail" class="flex gap-2">
+            <input type="email" name="to" value="{$safeTo}" required placeholder="Enter email to test..." class="flex-1 px-3 py-2 text-xs border border-slate-200 rounded-xl">
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#002e79] text-white text-xs font-bold">Send Test Email Now</button>
+        </form>
+        <div class="border border-slate-200 rounded-2xl overflow-hidden text-xs">
+            <table class="w-full text-left">{$rowsHtml}</table>
+        </div>
+        <div class="flex gap-3 text-xs font-bold">
+            <a href="/forgot-password" class="text-[#002e79] hover:underline">&larr; Test Forgot Password</a>
+            <a href="/dashboard" class="text-slate-600 hover:underline ml-auto">Dashboard &rarr;</a>
+        </div>
+    </div>
+</body>
+</html>
+HTML);
     })->name('superadmin.test-mail');
 
     // Dairy Owner Self-Service Subscription Page

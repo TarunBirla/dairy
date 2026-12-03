@@ -288,14 +288,20 @@ class AuthController extends Controller
             'email' => $user->email,
         ]);
 
-        if (in_array(config('mail.default'), ['log', 'array', null, ''], true)) {
+        $activeMailer = config('mail.default');
+        if ($activeMailer === 'failover') {
+            $activeMailer = 'smtp';
+        }
+
+        if (in_array($activeMailer, ['log', 'array', null, ''], true)) {
+            $cachedNote = app()->configurationIsCached() ? ' (ध्यान दें: सर्वर पर config cache सक्रिय है — पहले /clear-cache चलाएं!)' : '';
             return back()
                 ->withInput()
-                ->withErrors(['login' => "सर्वर पर MAIL_MAILER='" . (config('mail.default') ?: 'null') . "' सेट है, इसलिए ईमेल केवल लॉग फाइल में सेव हो रहा है। कृपया लाइव सर्वर की .env फाइल में MAIL_MAILER=smtp और MAIL_HOST=nimadtech.in सेट करके php artisan config:clear चलाएं।"]);
+                ->withErrors(['login' => "ईमेल नहीं भेजा जा सका: सर्वर पर MAIL_MAILER='{$activeMailer}' सेट है{$cachedNote}। कृपया लाइव .env में MAIL_MAILER=smtp और MAIL_HOST=nimadtech.in सेट करके /clear-cache खोलें।"]);
         }
 
         try {
-            Mail::send('emails.password_reset', [
+            $sentMessage = Mail::mailer($activeMailer)->send('emails.password_reset', [
                 'user' => $user,
                 'resetUrl' => $resetUrl,
             ], function ($message) use ($user) {
@@ -303,13 +309,50 @@ class AuthController extends Controller
                         ->subject('Reset Your Password | SmartDairyWala');
             });
 
-            AuditLog::log('Password Reset Link Sent', 'User', $user->id, ['email' => $user->email]);
+            $messageId = '';
+            $smtpAck = '';
+            if ($sentMessage) {
+                try {
+                    $messageId = (string) $sentMessage->getMessageId();
+                    $rawDebug = (string) $sentMessage->getSymfonySentMessage()->getDebug();
+                    // Extract final SMTP 250 acceptance line (never expose auth base64)
+                    if (preg_match_all('/^<\s*(250\s+[^\r\n]+)/m', $rawDebug, $matches) && !empty($matches[1])) {
+                        $smtpAck = trim((string) end($matches[1]));
+                    }
+                } catch (\Throwable $ignored) {
+                    // ignore debug extraction errors
+                }
+            }
 
-            return back()->with('success', "पासवर्ड रीसेट लिंक आपके ईमेल ({$user->email}) पर भेज दिया गया है! कृपया अपना इनबॉक्स (या स्पैम फ़ोल्डर) जांचें।");
+            AuditLog::log('Password Reset Link Sent', 'User', $user->id, [
+                'email' => $user->email,
+                'mailer' => $activeMailer,
+                'host' => config('mail.mailers.smtp.host'),
+                'smtp_ack' => $smtpAck ?: $messageId,
+            ]);
+
+            return back()
+                ->with('success', "पासवर्ड रीसेट लिंक आपके ईमेल ({$user->email}) पर भेज दिया गया है! कृपया अपना इनबॉक्स (या स्पैम फ़ोल्डर) जांचें।")
+                ->with('mail_delivery_proof', [
+                    'mailer' => $activeMailer,
+                    'host' => $activeMailer === 'smtp' ? (config('mail.mailers.smtp.host') . ':' . config('mail.mailers.smtp.port') . ' (' . config('mail.mailers.smtp.encryption') . ')') : $activeMailer,
+                    'from' => config('mail.from.address'),
+                    'to' => $user->email,
+                    'ack' => $smtpAck ?: ($messageId ?: 'Accepted by mail server'),
+                    'time' => now()->format('d M Y, h:i A'),
+                ]);
         } catch (\Throwable $e) {
             return back()
                 ->withInput()
-                ->withErrors(['login' => 'SMTP ईमेल भेजने में त्रुटि आई: ' . $e->getMessage()]);
+                ->withErrors([
+                    'login' => 'SMTP ईमेल भेजने में त्रुटि आई: ' . $e->getMessage()
+                        . ' [Config: mailer=' . $activeMailer
+                        . ', host=' . config('mail.mailers.smtp.host')
+                        . ':' . config('mail.mailers.smtp.port')
+                        . ' (' . config('mail.mailers.smtp.encryption') . ')'
+                        . ', user=' . config('mail.mailers.smtp.username')
+                        . ', pass_len=' . strlen((string) config('mail.mailers.smtp.password')) . ']'
+                ]);
         }
     }
 
