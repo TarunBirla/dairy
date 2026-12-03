@@ -6,7 +6,7 @@
 
 @section('content')
 <div class="space-y-6" x-data="{ 
-    addModalOpen: false, 
+    addModalOpen: {{ ($errors->any() && old('_form_mode') === 'add') ? 'true' : 'false' }}, 
     editModalOpen: false,
     editDairy: {
         id: null,
@@ -31,7 +31,7 @@
             code: dairy.code || '',
             owner_name: dairy.owner_name || '',
             phone: dairy.phone || '',
-            email: dairy.email || '',
+            email: dairy.admin_email || dairy.email || '',
             password: '',
             address: dairy.address || '',
             city: dairy.city || '',
@@ -67,6 +67,22 @@
             <button type="button" @click="$el.parentElement.remove()" class="text-rose-500 hover:text-rose-700">
                 <i data-lucide="x" class="w-4 h-4"></i>
             </button>
+        </div>
+    @endif
+
+    @if($errors->any())
+        <div class="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl text-xs shadow-xs">
+            <div class="flex items-center justify-between font-bold mb-1">
+                <span class="flex items-center gap-2"><i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600"></i> कृपया नीचे दी गई त्रुटियां सुधारें:</span>
+                <button type="button" @click="$el.parentElement.parentElement.remove()" class="text-rose-500 hover:text-rose-700">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <ul class="list-disc list-inside space-y-0.5 pl-1">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
         </div>
     @endif
 
@@ -210,6 +226,13 @@
                     @forelse($dairies as $dairy)
                         @php
                             $isCurrentImpersonating = session('active_dairy_id') == $dairy->id;
+                            $linkedAdmin = $dairy->users->first();
+                            $displayEmail = $linkedAdmin?->email ?: $dairy->email;
+                            $displayPhone = $dairy->phone ?: $linkedAdmin?->phone;
+                            $dairyPayload = array_merge($dairy->toArray(), [
+                                'admin_email' => $displayEmail,
+                                'phone' => $displayPhone,
+                            ]);
                         @endphp
                         <tr class="hover:bg-slate-50/80 transition {{ $isCurrentImpersonating ? 'bg-amber-50/40' : '' }}">
                             <!-- ID & Code -->
@@ -246,12 +269,12 @@
                             <!-- Owner & Contact -->
                             <td class="py-3.5 px-4">
                                 <div class="font-semibold text-slate-800">{{ $dairy->owner_name ?: '—' }}</div>
-                                <div class="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
-                                    @if($dairy->phone)
-                                        <span class="flex items-center gap-1"><i data-lucide="phone" class="w-3 h-3 text-slate-400"></i> {{ $dairy->phone }}</span>
+                                <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
+                                    @if($displayPhone)
+                                        <span class="flex items-center gap-1"><i data-lucide="phone" class="w-3 h-3 text-slate-400"></i> {{ $displayPhone }}</span>
                                     @endif
-                                    @if($dairy->email)
-                                        <span class="flex items-center gap-1 text-slate-400">• {{ $dairy->email }}</span>
+                                    @if($displayEmail)
+                                        <span class="flex items-center gap-1 text-slate-500 font-medium">• {{ $displayEmail }}</span>
                                     @endif
                                 </div>
                             </td>
@@ -319,19 +342,19 @@
                                     <!-- Edit Button -->
                                     <button 
                                         type="button" 
-                                        @click="openEdit({{ json_encode($dairy) }})" 
+                                        @click='openEdit(@json($dairyPayload))' 
                                         title="Edit Dairy Details" 
-                                        class="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition"
+                                        class="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition cursor-pointer"
                                     >
                                         <i data-lucide="edit-3" class="w-4 h-4"></i>
                                     </button>
 
                                     <!-- Delete Button (Only for dairies other than #1) -->
                                     @if($dairy->id > 1)
-                                        <form method="POST" action="{{ route('superadmin.dairies.destroy', $dairy->id) }}" onsubmit="return confirm('क्या आप निश्चित रूप से डेयरी \'{{ $dairy->name }}\' को हटाना चाहते हैं?');" class="inline">
+                                        <form method="POST" action="/superadmin/dairies/{{ $dairy->id }}" onsubmit="return confirm('क्या आप निश्चित रूप से डेयरी ' + @js($dairy->name) + ' को हटाना चाहते हैं?');" class="inline">
                                             @csrf
                                             @method('DELETE')
-                                            <button type="submit" title="Delete Dairy" class="p-1.5 text-rose-400 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition">
+                                            <button type="submit" title="Delete Dairy" class="p-1.5 text-rose-400 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition cursor-pointer">
                                                 <i data-lucide="trash-2" class="w-4 h-4"></i>
                                             </button>
                                         </form>
@@ -383,8 +406,9 @@
                  x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" 
                  class="relative bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:max-w-2xl sm:w-full border border-slate-200">
                 
-                <form method="POST" action="{{ route('superadmin.dairies.store') }}">
+                <form method="POST" action="/superadmin/dairies">
                     @csrf
+                    <input type="hidden" name="_form_mode" value="add">
                     <!-- Modal Header -->
                     <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
                         <div class="flex items-center gap-2">
@@ -407,13 +431,13 @@
                             <!-- Dairy Name -->
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1">Dairy Name / डेयरी का नाम <span class="text-rose-500">*</span></label>
-                                <input type="text" name="name" required placeholder="e.g. Radhe Krishna Dudh Dairy" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
+                                <input type="text" name="name" value="{{ old('name') }}" required placeholder="e.g. Radhe Krishna Dudh Dairy" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
                             </div>
 
                             <!-- Dairy Code -->
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1">Dairy Code (Unique) <span class="text-rose-500">*</span></label>
-                                <input type="text" name="code" required placeholder="e.g. RKD-02" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500 uppercase">
+                                <input type="text" name="code" value="{{ old('code') }}" required placeholder="e.g. RKD-02" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500 uppercase">
                             </div>
                         </div>
 
@@ -421,13 +445,13 @@
                             <!-- Owner Name -->
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1">Owner Name / मालिक का नाम</label>
-                                <input type="text" name="owner_name" placeholder="e.g. Ramesh Patel" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
+                                <input type="text" name="owner_name" value="{{ old('owner_name') }}" placeholder="e.g. Ramesh Patel" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
                             </div>
 
                             <!-- Phone -->
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1">Phone / Mobile Number</label>
-                                <input type="text" name="phone" placeholder="e.g. 9826012345" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
+                                <input type="text" name="phone" value="{{ old('phone') }}" placeholder="e.g. 9826012345" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
                             </div>
                         </div>
 
@@ -435,8 +459,8 @@
                             <!-- Email -->
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1">Login Email / ईमेल</label>
-                                <input type="email" name="email" placeholder="e.g. admin@rkmdairy.com" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
-                                <span class="text-[10px] text-slate-400">Used for Dairy Admin login</span>
+                                <input type="email" name="email" value="{{ old('email') }}" placeholder="e.g. admin@rkmdairy.com" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
+                                <span class="text-[10px] text-slate-400">Used for Dairy Admin login & Forgot Password</span>
                             </div>
 
                             <!-- Initial Password -->
@@ -450,26 +474,26 @@
                         <!-- Address -->
                         <div>
                             <label class="block font-semibold text-slate-700 mb-1">Address / पता</label>
-                            <textarea name="address" rows="2" placeholder="Full address or village name..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500"></textarea>
+                            <textarea name="address" rows="2" placeholder="Full address or village name..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">{{ old('address') }}</textarea>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <!-- City -->
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1">City / शहर</label>
-                                <input type="text" name="city" placeholder="e.g. Indore" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
+                                <input type="text" name="city" value="{{ old('city') }}" placeholder="e.g. Indore" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
                             </div>
 
                             <!-- State -->
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1">State / राज्य</label>
-                                <input type="text" name="state" placeholder="e.g. Madhya Pradesh" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
+                                <input type="text" name="state" value="{{ old('state') }}" placeholder="e.g. Madhya Pradesh" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
                             </div>
 
                             <!-- Pincode -->
                             <div>
                                 <label class="block font-semibold text-slate-700 mb-1">Pincode</label>
-                                <input type="text" name="pincode" placeholder="e.g. 452001" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
+                                <input type="text" name="pincode" value="{{ old('pincode') }}" placeholder="e.g. 452001" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-purple-500">
                             </div>
                         </div>
 
@@ -536,7 +560,7 @@
                  x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" 
                  class="relative bg-white rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:max-w-2xl sm:w-full border border-slate-200">
                 
-                <form method="POST" :action="'{{ url('superadmin/dairies') }}/' + editDairy.id">
+                <form method="POST" :action="'/superadmin/dairies/' + editDairy.id">
                     @csrf
                     @method('PUT')
                     <!-- Modal Header -->

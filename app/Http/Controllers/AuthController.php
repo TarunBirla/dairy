@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use App\Models\Dairy;
 use App\Models\User;
 use App\Models\AuditLog;
 
@@ -36,41 +37,140 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
-        $credentials = $request->validate([
+        $request->validate([
             'login' => 'required|string',
             'password' => 'required|string',
         ]);
 
-        $field = filter_var($request->login, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
+        $loginInput = trim((string) $request->login);
+        $user = $this->resolveUserForAuth($loginInput);
 
-        if (Auth::attempt([$field => $request->login, 'password' => $request->password], $request->filled('remember'))) {
-            $request->session()->regenerate();
-            $user = Auth::user();
-
-            if ($user->status === 'blocked') {
-                Auth::logout();
-                return back()->withErrors(['login' => 'Your account is blocked. Please contact dairy admin.']);
-            }
-
-            // Reset any prior impersonation and set dairy context if applicable
-            $request->session()->forget(['active_dairy_id', 'impersonating_dairy_name', 'impersonating_dairy_code']);
-            if ($user->dairy_id) {
-                $dairy = $user->dairy;
-                if ($dairy) {
-                    $request->session()->put('active_dairy_id', $dairy->id);
-                    $request->session()->put('impersonating_dairy_name', $dairy->name);
-                    $request->session()->put('impersonating_dairy_code', $dairy->code);
-                }
-            }
-
-            AuditLog::log('User Logged In', 'User', $user->id, ['ip' => $request->ip()]);
-
-            return redirect()->intended(route('dashboard'))->with('success', 'Welcome back, ' . $user->name . '!');
+        if (!$user || !Hash::check($request->password, $user->password)) {
+            return back()->withErrors([
+                'login' => 'लॉगिन विवरण (ईमेल/मोबाइल या पासवर्ड) सही नहीं है। कृपया जांचें या Forgot Password का उपयोग करें।',
+            ])->withInput($request->only('login'));
         }
 
-        return back()->withErrors([
-            'login' => 'The provided credentials do not match our records.',
-        ])->withInput($request->only('login'));
+        if ($user->status === 'blocked' || $user->status === 'inactive') {
+            return back()->withErrors([
+                'login' => 'आपका खाता निष्क्रिय या ब्लॉक है। कृपया एडमिन से संपर्क करें।',
+            ])->withInput($request->only('login'));
+        }
+
+        // Verify tenant dairy status if user belongs to a dairy
+        if ($user->dairy_id) {
+            $dairy = Dairy::find($user->dairy_id);
+            if (!$dairy) {
+                return back()->withErrors([
+                    'login' => 'इस खाते से जुड़ी डेयरी उपलब्ध नहीं है या हटाई जा चुकी है।',
+                ])->withInput($request->only('login'));
+            }
+            if ($dairy->status !== 'active') {
+                return back()->withErrors([
+                    'login' => "आपकी डेयरी '{$dairy->name}' अभी {$dairy->status} है। कृपया सुपर एडमिन से संपर्क करें।",
+                ])->withInput($request->only('login'));
+            }
+        }
+
+        Auth::login($user, $request->filled('remember'));
+        $request->session()->regenerate();
+
+        // Reset any prior impersonation and set dairy context if applicable
+        $request->session()->forget(['active_dairy_id', 'impersonating_dairy_name', 'impersonating_dairy_code']);
+        if ($user->dairy_id && isset($dairy)) {
+            $request->session()->put('active_dairy_id', $dairy->id);
+            $request->session()->put('impersonating_dairy_name', $dairy->name);
+            $request->session()->put('impersonating_dairy_code', $dairy->code);
+        }
+
+        AuditLog::log('User Logged In', 'User', $user->id, ['ip' => $request->ip()]);
+
+        return redirect()->intended(route('dashboard'))->with('success', 'Welcome back, ' . $user->name . '!');
+    }
+
+    /**
+     * Resolve User by Email (case-insensitive), normalized Phone (+91 / 0 / 10-digit), or Dairy Code/Email/Phone
+     */
+    protected function resolveUserForAuth(string $input, bool $autoProvisionFromDairy = false): ?User
+    {
+        $input = trim($input);
+        if ($input === '') {
+            return null;
+        }
+
+        // 1. Direct email match (case-insensitive)
+        if (filter_var($input, FILTER_VALIDATE_EMAIL)) {
+            $user = User::whereRaw('LOWER(email) = ?', [strtolower($input)])->first();
+            if ($user) {
+                return $user;
+            }
+        }
+
+        // 2. Normalized phone candidates
+        $digits = preg_replace('/[^0-9]/', '', $input);
+        $phoneCandidates = array_values(array_unique(array_filter([$input, $digits])));
+        if (strlen($digits) >= 10) {
+            $last10 = substr($digits, -10);
+            $phoneCandidates = array_values(array_unique(array_merge($phoneCandidates, [
+                $last10,
+                '0' . $last10,
+                '91' . $last10,
+                '+91' . $last10,
+            ])));
+        }
+
+        if (!empty($digits)) {
+            $user = User::whereIn('phone', $phoneCandidates)->first();
+            if ($user) {
+                return $user;
+            }
+        }
+
+        // 3. Fallback: match by Dairy email, phone, or Dairy Code
+        $dairy = Dairy::query()
+            ->where(function ($q) use ($input, $phoneCandidates) {
+                if (filter_var($input, FILTER_VALIDATE_EMAIL)) {
+                    $q->whereRaw('LOWER(email) = ?', [strtolower($input)]);
+                } else {
+                    $q->whereRaw('UPPER(code) = ?', [strtoupper($input)]);
+                    if (!empty($phoneCandidates)) {
+                        $q->orWhereIn('phone', $phoneCandidates);
+                    }
+                }
+            })
+            ->first();
+
+        if ($dairy) {
+            $adminUser = User::where('dairy_id', $dairy->id)
+                ->where('role', User::ROLE_DAIRY_ADMIN)
+                ->orderBy('id')
+                ->first();
+
+            if ($adminUser) {
+                return $adminUser;
+            }
+
+            // If dairy exists without a linked Dairy Admin User yet (legacy/partial record), provision it on password reset
+            if ($autoProvisionFromDairy) {
+                $fallbackEmail = !empty($dairy->email)
+                    ? strtolower(trim($dairy->email))
+                    : (strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $dairy->code)) . '@smartdairywala.com');
+
+                if (!User::withTrashed()->whereRaw('LOWER(email) = ?', [$fallbackEmail])->exists()) {
+                    return User::create([
+                        'name' => $dairy->owner_name ?: ($dairy->name . ' Admin'),
+                        'email' => $fallbackEmail,
+                        'phone' => $dairy->phone ?: null,
+                        'password' => Hash::make('password123'),
+                        'role' => User::ROLE_DAIRY_ADMIN,
+                        'dairy_id' => $dairy->id,
+                        'status' => $dairy->status === 'active' ? 'active' : 'blocked',
+                    ]);
+                }
+            }
+        }
+
+        return null;
     }
 
     public function demoLogin(User $user)
@@ -149,10 +249,8 @@ class AuthController extends Controller
             'login.required' => 'कृपया अपना ईमेल या मोबाइल नंबर दर्ज करें।',
         ]);
 
-        $input = trim($request->login);
-        $user = filter_var($input, FILTER_VALIDATE_EMAIL)
-            ? User::where('email', $input)->first()
-            : User::where('phone', $input)->orWhere('email', $input)->first();
+        $input = trim((string) $request->login);
+        $user = $this->resolveUserForAuth($input, true);
 
         if (!$user) {
             return back()

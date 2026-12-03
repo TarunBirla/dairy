@@ -10,6 +10,7 @@ use App\Models\Farmer;
 use App\Models\MilkCollection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Carbon\Carbon;
 
 class DairyController extends Controller
@@ -19,13 +20,16 @@ class DairyController extends Controller
      */
     public function index(Request $request)
     {
-        // Resiliently ensure schema exists
         Dairy::ensureMultiDairySetup();
 
         $search = $request->query('search');
         $status = $request->query('status');
 
-        $query = Dairy::query()->withCount(['farmers', 'collections', 'users', 'products']);
+        $query = Dairy::query()
+            ->with(['users' => function ($q) {
+                $q->where('role', User::ROLE_DAIRY_ADMIN)->orderBy('id');
+            }])
+            ->withCount(['farmers', 'collections', 'users', 'products']);
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
@@ -33,6 +37,7 @@ class DairyController extends Controller
                   ->orWhere('code', 'like', "%{$search}%")
                   ->orWhere('owner_name', 'like', "%{$search}%")
                   ->orWhere('phone', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
                   ->orWhere('city', 'like', "%{$search}%");
             });
         }
@@ -43,7 +48,6 @@ class DairyController extends Controller
 
         $dairies = $query->orderBy('id', 'asc')->paginate(15)->withQueryString();
 
-        // System-wide statistics for top cards
         $totalDairies = Dairy::count();
         $activeDairies = Dairy::where('status', 'active')->count();
         $totalFarmers = Farmer::withoutGlobalScope('dairy_scope')->count();
@@ -63,13 +67,21 @@ class DairyController extends Controller
     }
 
     /**
-     * Store a newly created dairy and optionally its admin user.
+     * Store a newly created dairy and its admin user cleanly.
      */
     public function store(Request $request)
     {
+        Dairy::ensureMultiDairySetup();
+
+        $request->merge([
+            'code' => strtoupper(trim((string) $request->input('code'))),
+            'email' => $request->filled('email') ? strtolower(trim((string) $request->input('email'))) : null,
+            'phone' => $request->filled('phone') ? trim((string) $request->input('phone')) : null,
+        ]);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'code' => 'required|string|max:50|unique:dairies,code',
+            'code' => ['required', 'string', 'max:50', Rule::unique('dairies', 'code')->whereNull('deleted_at')],
             'owner_name' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
@@ -81,53 +93,104 @@ class DairyController extends Controller
             'morning_shift_time' => 'nullable|string|max:50',
             'evening_shift_time' => 'nullable|string|max:50',
             'status' => 'required|in:active,inactive,suspended',
+        ], [
+            'code.unique' => 'यह Dairy Code पहले से मौजूद है। कृपया दूसरा कोड दर्ज करें।',
         ]);
 
-        $dairy = Dairy::create([
-            'name' => $validated['name'],
-            'code' => strtoupper(trim($validated['code'])),
-            'owner_name' => $validated['owner_name'] ?? null,
-            'phone' => $validated['phone'] ?? null,
-            'email' => $validated['email'] ?? null,
-            'address' => $validated['address'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'state' => $validated['state'] ?? null,
-            'pincode' => $validated['pincode'] ?? null,
-            'morning_shift_time' => $validated['morning_shift_time'] ?: '06:00 - 09:30',
-            'evening_shift_time' => $validated['evening_shift_time'] ?: '17:00 - 20:30',
-            'status' => $validated['status'],
-        ]);
-
-        // Create Dairy Admin User for this dairy if email or phone provided
         $loginEmail = !empty($validated['email'])
             ? $validated['email']
             : (strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $validated['code'])) . '@smartdairywala.com');
 
-        $userExists = User::where('email', $loginEmail)->exists();
-        if (!$userExists) {
-            User::create([
-                'name' => $validated['owner_name'] ?: ($validated['name'] . ' Admin'),
-                'email' => $loginEmail,
-                'phone' => $validated['phone'] ?? null,
-                'password' => Hash::make($request->input('password', 'password123')),
-                'role' => User::ROLE_DAIRY_ADMIN,
-                'dairy_id' => $dairy->id,
-                'status' => 'active',
+        // Check if an active (non-deleted) user already has this email or phone
+        if (User::whereRaw('LOWER(email) = ?', [strtolower($loginEmail)])->exists()) {
+            return back()->withInput()->withErrors([
+                'email' => "लॉगिन ईमेल '{$loginEmail}' पहले से किसी अन्य खाते में उपयोग हो रहा है। कृपया दूसरा ईमेल दर्ज करें।",
             ]);
         }
 
-        return redirect()->route('superadmin.dairies.index')
-            ->with('success', "डेयरी '{$dairy->name}' ({$dairy->code}) सफलतापूर्वक जोड़ी गई!");
+        if (!empty($validated['phone']) && User::where('phone', $validated['phone'])->exists()) {
+            return back()->withInput()->withErrors([
+                'phone' => "मोबाइल नंबर '{$validated['phone']}' पहले से किसी अन्य यूजर खाते में पंजीकृत है।",
+            ]);
+        }
+
+        $rawPassword = !empty($validated['password']) ? $validated['password'] : 'password123';
+
+        try {
+            $result = DB::transaction(function () use ($validated, $loginEmail, $rawPassword) {
+                // Free up any soft-deleted dairy holding the same code to prevent DB unique constraint error
+                $trashedDairy = Dairy::onlyTrashed()->where('code', $validated['code'])->first();
+                if ($trashedDairy) {
+                    $trashedDairy->code = $trashedDairy->code . '_DEL_' . $trashedDairy->id . '_' . time();
+                    $trashedDairy->save();
+                }
+
+                // Free up any soft-deleted user holding the same email or phone
+                $trashedEmailUser = User::onlyTrashed()->whereRaw('LOWER(email) = ?', [strtolower($loginEmail)])->first();
+                if ($trashedEmailUser) {
+                    $trashedEmailUser->email = 'del_' . $trashedEmailUser->id . '_' . time() . '_' . $trashedEmailUser->email;
+                    $trashedEmailUser->save();
+                }
+
+                if (!empty($validated['phone'])) {
+                    $trashedPhoneUser = User::onlyTrashed()->where('phone', $validated['phone'])->first();
+                    if ($trashedPhoneUser) {
+                        $trashedPhoneUser->phone = null;
+                        $trashedPhoneUser->save();
+                    }
+                }
+
+                $dairy = Dairy::create([
+                    'name' => $validated['name'],
+                    'code' => $validated['code'],
+                    'owner_name' => $validated['owner_name'] ?? null,
+                    'phone' => $validated['phone'] ?? null,
+                    'email' => $loginEmail,
+                    'address' => $validated['address'] ?? null,
+                    'city' => $validated['city'] ?? null,
+                    'state' => $validated['state'] ?? null,
+                    'pincode' => $validated['pincode'] ?? null,
+                    'morning_shift_time' => $validated['morning_shift_time'] ?: '06:00 - 09:30',
+                    'evening_shift_time' => $validated['evening_shift_time'] ?: '17:00 - 20:30',
+                    'status' => $validated['status'],
+                ]);
+
+                $user = User::create([
+                    'name' => $validated['owner_name'] ?: ($validated['name'] . ' Admin'),
+                    'email' => $loginEmail,
+                    'phone' => $validated['phone'] ?? null,
+                    'password' => Hash::make($rawPassword),
+                    'role' => User::ROLE_DAIRY_ADMIN,
+                    'dairy_id' => $dairy->id,
+                    'status' => $validated['status'] === 'active' ? 'active' : 'blocked',
+                ]);
+
+                return [$dairy, $user];
+            });
+
+            [$dairy, $user] = $result;
+
+            return redirect()->route('superadmin.dairies.index')
+                ->with('success', "✅ डेयरी '{$dairy->name}' ({$dairy->code}) सफलतापूर्वक जुड़ गई! लॉगिन ईमेल: {$user->email} | मोबाइल: " . ($user->phone ?: 'N/A') . " | पासवर्ड: {$rawPassword}");
+        } catch (\Throwable $e) {
+            return back()->withInput()->with('error', 'डेयरी जोड़ने में समस्या आई: ' . $e->getMessage());
+        }
     }
 
     /**
-     * Update the specified dairy.
+     * Update the specified dairy and keep its Dairy Admin User in sync.
      */
     public function update(Request $request, Dairy $dairy)
     {
+        $request->merge([
+            'code' => strtoupper(trim((string) $request->input('code'))),
+            'email' => $request->filled('email') ? strtolower(trim((string) $request->input('email'))) : null,
+            'phone' => $request->filled('phone') ? trim((string) $request->input('phone')) : null,
+        ]);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'code' => 'required|string|max:50|unique:dairies,code,' . $dairy->id,
+            'code' => ['required', 'string', 'max:50', Rule::unique('dairies', 'code')->ignore($dairy->id)->whereNull('deleted_at')],
             'owner_name' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:20',
             'email' => 'nullable|email|max:255',
@@ -139,46 +202,126 @@ class DairyController extends Controller
             'morning_shift_time' => 'nullable|string|max:50',
             'evening_shift_time' => 'nullable|string|max:50',
             'status' => 'required|in:active,inactive,suspended',
+        ], [
+            'code.unique' => 'यह Dairy Code पहले से दूसरी डेयरी के पास है।',
         ]);
 
-        $dairy->update([
-            'name' => $validated['name'],
-            'code' => strtoupper(trim($validated['code'])),
-            'owner_name' => $validated['owner_name'] ?? null,
-            'phone' => $validated['phone'] ?? null,
-            'email' => $validated['email'] ?? null,
-            'address' => $validated['address'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'state' => $validated['state'] ?? null,
-            'pincode' => $validated['pincode'] ?? null,
-            'morning_shift_time' => $validated['morning_shift_time'] ?: '06:00 - 09:30',
-            'evening_shift_time' => $validated['evening_shift_time'] ?: '17:00 - 20:30',
-            'status' => $validated['status'],
-        ]);
+        $adminUser = User::withTrashed()
+            ->where('dairy_id', $dairy->id)
+            ->where('role', User::ROLE_DAIRY_ADMIN)
+            ->orderBy('id')
+            ->first();
 
-        // If password is provided, update dairy admin password
-        if (!empty($validated['password'])) {
-            $adminUser = User::where('dairy_id', $dairy->id)->where('role', User::ROLE_DAIRY_ADMIN)->first();
-            if ($adminUser) {
-                $adminUser->password = Hash::make($validated['password']);
-                $adminUser->save();
+        $targetEmail = !empty($validated['email'])
+            ? $validated['email']
+            : ($adminUser?->email ?: (strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $validated['code'])) . '@smartdairywala.com'));
+
+        // Check active email collision against other users
+        $emailConflict = User::whereRaw('LOWER(email) = ?', [strtolower($targetEmail)])
+            ->when($adminUser, fn ($q) => $q->where('id', '!=', $adminUser->id))
+            ->exists();
+        if ($emailConflict) {
+            return back()->with('error', "ईमेल '{$targetEmail}' पहले से किसी अन्य यूजर के पास पंजीकृत है। कृपया दूसरा ईमेल डालें।");
+        }
+
+        // Check active phone collision against other users
+        if (!empty($validated['phone'])) {
+            $phoneConflict = User::where('phone', $validated['phone'])
+                ->when($adminUser, fn ($q) => $q->where('id', '!=', $adminUser->id))
+                ->exists();
+            if ($phoneConflict) {
+                return back()->with('error', "मोबाइल नंबर '{$validated['phone']}' पहले से किसी अन्य यूजर के पास पंजीकृत है।");
             }
         }
 
-        // If currently impersonating this dairy, refresh session name
-        if (session('active_dairy_id') == $dairy->id) {
-            session([
-                'impersonating_dairy_name' => $dairy->name,
-                'impersonating_dairy_code' => $dairy->code,
-            ]);
-        }
+        try {
+            DB::transaction(function () use ($dairy, $validated, $adminUser, $targetEmail) {
+                $trashedDairy = Dairy::onlyTrashed()->where('code', $validated['code'])->where('id', '!=', $dairy->id)->first();
+                if ($trashedDairy) {
+                    $trashedDairy->code = $trashedDairy->code . '_DEL_' . $trashedDairy->id . '_' . time();
+                    $trashedDairy->save();
+                }
 
-        return redirect()->route('superadmin.dairies.index')
-            ->with('success', "डेयरी '{$dairy->name}' का विवरण सफलतापूर्वक अपडेट किया गया!");
+                $dairy->update([
+                    'name' => $validated['name'],
+                    'code' => $validated['code'],
+                    'owner_name' => $validated['owner_name'] ?? null,
+                    'phone' => $validated['phone'] ?? null,
+                    'email' => $targetEmail,
+                    'address' => $validated['address'] ?? null,
+                    'city' => $validated['city'] ?? null,
+                    'state' => $validated['state'] ?? null,
+                    'pincode' => $validated['pincode'] ?? null,
+                    'morning_shift_time' => $validated['morning_shift_time'] ?: '06:00 - 09:30',
+                    'evening_shift_time' => $validated['evening_shift_time'] ?: '17:00 - 20:30',
+                    'status' => $validated['status'],
+                ]);
+
+                // Free any soft-deleted user collisions
+                $trashedEmailUser = User::onlyTrashed()
+                    ->whereRaw('LOWER(email) = ?', [strtolower($targetEmail)])
+                    ->when($adminUser, fn ($q) => $q->where('id', '!=', $adminUser->id))
+                    ->first();
+                if ($trashedEmailUser) {
+                    $trashedEmailUser->email = 'del_' . $trashedEmailUser->id . '_' . time() . '_' . $trashedEmailUser->email;
+                    $trashedEmailUser->save();
+                }
+
+                if (!empty($validated['phone'])) {
+                    $trashedPhoneUser = User::onlyTrashed()
+                        ->where('phone', $validated['phone'])
+                        ->when($adminUser, fn ($q) => $q->where('id', '!=', $adminUser->id))
+                        ->first();
+                    if ($trashedPhoneUser) {
+                        $trashedPhoneUser->phone = null;
+                        $trashedPhoneUser->save();
+                    }
+                }
+
+                $userStatus = $validated['status'] === 'active' ? 'active' : 'blocked';
+
+                if ($adminUser) {
+                    if ($adminUser->trashed()) {
+                        $adminUser->restore();
+                    }
+                    $adminUser->name = $validated['owner_name'] ?: ($validated['name'] . ' Admin');
+                    $adminUser->email = $targetEmail;
+                    $adminUser->phone = $validated['phone'] ?? $adminUser->phone;
+                    $adminUser->status = $userStatus;
+                    if (!empty($validated['password'])) {
+                        $adminUser->password = Hash::make($validated['password']);
+                    }
+                    $adminUser->save();
+                } else {
+                    $rawPassword = !empty($validated['password']) ? $validated['password'] : 'password123';
+                    User::create([
+                        'name' => $validated['owner_name'] ?: ($validated['name'] . ' Admin'),
+                        'email' => $targetEmail,
+                        'phone' => $validated['phone'] ?? null,
+                        'password' => Hash::make($rawPassword),
+                        'role' => User::ROLE_DAIRY_ADMIN,
+                        'dairy_id' => $dairy->id,
+                        'status' => $userStatus,
+                    ]);
+                }
+            });
+
+            if (session('active_dairy_id') == $dairy->id) {
+                session([
+                    'impersonating_dairy_name' => $dairy->name,
+                    'impersonating_dairy_code' => $dairy->code,
+                ]);
+            }
+
+            return redirect()->route('superadmin.dairies.index')
+                ->with('success', "✅ डेयरी '{$dairy->name}' और उसका एडमिन लॉगिन ({$targetEmail}) सफलतापूर्वक अपडेट हो गया!");
+        } catch (\Throwable $e) {
+            return back()->with('error', 'डेयरी अपडेट करने में समस्या आई: ' . $e->getMessage());
+        }
     }
 
     /**
-     * Remove the specified dairy.
+     * Remove the specified dairy cleanly and free up its code/users for reuse.
      */
     public function destroy(Dairy $dairy)
     {
@@ -187,14 +330,41 @@ class DairyController extends Controller
                 ->with('error', 'प्राथमिक डेयरी (Dairy #1) को हटाया नहीं जा सकता है!');
         }
 
-        if (session('active_dairy_id') == $dairy->id) {
-            session()->forget(['active_dairy_id', 'impersonating_dairy_name', 'impersonating_dairy_code']);
+        try {
+            $dairyName = $dairy->name;
+
+            DB::transaction(function () use ($dairy) {
+                if (session('active_dairy_id') == $dairy->id) {
+                    session()->forget(['active_dairy_id', 'impersonating_dairy_name', 'impersonating_dairy_code']);
+                }
+
+                // Suffix code so deleted dairy doesn't block future dairies with the same code
+                $dairy->code = $dairy->code . '_DEL_' . $dairy->id . '_' . time();
+                $dairy->status = 'inactive';
+                $dairy->save();
+
+                // Soft-delete users belonging to this dairy & free unique email/phone
+                $users = User::where('dairy_id', $dairy->id)
+                    ->where('role', '!=', User::ROLE_SUPER_ADMIN)
+                    ->get();
+
+                foreach ($users as $u) {
+                    $u->status = 'blocked';
+                    $u->email = 'del_' . $u->id . '_' . time() . '_' . $u->email;
+                    $u->phone = null;
+                    $u->save();
+                    $u->delete();
+                }
+
+                $dairy->delete();
+            });
+
+            return redirect()->route('superadmin.dairies.index')
+                ->with('success', "🗑️ डेयरी '{$dairyName}' सफलतापूर्वक हटा दी गई है।");
+        } catch (\Throwable $e) {
+            return redirect()->route('superadmin.dairies.index')
+                ->with('error', 'डेयरी हटाने में समस्या आई: ' . $e->getMessage());
         }
-
-        $dairy->delete();
-
-        return redirect()->route('superadmin.dairies.index')
-            ->with('success', "डेयरी '{$dairy->name}' हटा दी गई है।");
     }
 
     /**
