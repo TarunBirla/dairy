@@ -85,6 +85,22 @@ class StaffController extends Controller
         return $clean;
     }
 
+    /**
+     * Base query returning ONLY staff accounts belonging to the active dairy
+     * (never super_admin, dairy_admin / dairy owner, customer, farmer, or self).
+     */
+    protected function scopedStaffQuery(int $dairyId)
+    {
+        return User::where('dairy_id', $dairyId)
+            ->whereNotIn('role', [
+                User::ROLE_SUPER_ADMIN,
+                User::ROLE_DAIRY_ADMIN,
+                User::ROLE_CUSTOMER,
+                User::ROLE_FARMER,
+            ])
+            ->when(auth()->check(), fn ($q) => $q->where('id', '!=', auth()->id()));
+    }
+
     public function index(Request $request)
     {
         StaffAttendance::ensureStaffTables();
@@ -95,8 +111,7 @@ class StaffController extends Controller
         $search = trim((string) $request->query('search', ''));
         $roleFilter = trim((string) $request->query('role', ''));
 
-        $baseStaffQuery = User::where('dairy_id', $dairyId)
-            ->whereNotIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_CUSTOMER, User::ROLE_FARMER]);
+        $baseStaffQuery = $this->scopedStaffQuery($dairyId);
 
         $query = (clone $baseStaffQuery)->with('branch')->latest('id');
 
@@ -113,9 +128,10 @@ class StaffController extends Controller
         }
 
         $staffMembers = $query->paginate(15)->withQueryString();
-        $totalStaff = (clone $baseStaffQuery)->count();
-        $todayPresent = StaffAttendance::whereDate('date', Carbon::today())->where('status', 'present')->count();
-        $pendingAdvances = StaffAdvance::where('status', 'pending')->sum('amount');
+        $staffIds = (clone $baseStaffQuery)->pluck('id');
+        $totalStaff = $staffIds->count();
+        $todayPresent = StaffAttendance::whereIn('user_id', $staffIds)->whereDate('date', Carbon::today())->where('status', 'present')->count();
+        $pendingAdvances = StaffAdvance::whereIn('user_id', $staffIds)->where('status', 'pending')->sum('amount');
 
         $branches = Branch::where('status', 'active')->get();
         $staffRoles = $this->staffRoles();
@@ -210,7 +226,7 @@ class StaffController extends Controller
         $dairyId = $this->activeDairyId();
         $dairy = Dairy::findOrFail($dairyId);
 
-        if ((int) $user->dairy_id !== $dairyId || $user->isSuperAdmin()) {
+        if ((int) $user->dairy_id !== $dairyId || $user->isSuperAdmin() || $user->role === User::ROLE_DAIRY_ADMIN || $user->id === auth()->id()) {
             abort(403, 'आप केवल अपनी डेयरी के स्टाफ को ही एडिट कर सकते हैं।');
         }
 
@@ -220,9 +236,6 @@ class StaffController extends Controller
         ]);
 
         $allowedRoles = array_keys($this->staffRoles());
-        if ($user->role === User::ROLE_DAIRY_ADMIN) {
-            $allowedRoles[] = User::ROLE_DAIRY_ADMIN;
-        }
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -296,9 +309,7 @@ class StaffController extends Controller
         $dairyId = $this->activeDairyId();
 
         $date = $request->get('date', Carbon::today()->format('Y-m-d'));
-        $staff = User::where('dairy_id', $dairyId)
-            ->whereNotIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_CUSTOMER, User::ROLE_FARMER])
-            ->get();
+        $staff = $this->scopedStaffQuery($dairyId)->get();
         $attendances = StaffAttendance::whereDate('date', $date)->get()->keyBy('user_id');
 
         return view('staff.attendance', compact('staff', 'attendances', 'date'));
@@ -312,10 +323,7 @@ class StaffController extends Controller
         $date = $request->input('date', Carbon::today()->format('Y-m-d'));
         $statuses = $request->input('status', []);
 
-        $allowedUserIds = User::where('dairy_id', $dairyId)
-            ->whereNotIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_CUSTOMER, User::ROLE_FARMER])
-            ->pluck('id')
-            ->toArray();
+        $allowedUserIds = $this->scopedStaffQuery($dairyId)->pluck('id')->toArray();
 
         foreach ($statuses as $userId => $status) {
             if (!in_array((int) $userId, $allowedUserIds, true)) {
@@ -338,9 +346,7 @@ class StaffController extends Controller
         $dairyId = $this->activeDairyId();
 
         $advances = StaffAdvance::with('user')->latest()->paginate(15);
-        $staff = User::where('dairy_id', $dairyId)
-            ->whereNotIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_CUSTOMER, User::ROLE_FARMER])
-            ->get();
+        $staff = $this->scopedStaffQuery($dairyId)->get();
         $totalAdvances = StaffAdvance::where('status', 'approved')->sum('amount');
 
         return view('staff.advances', compact('advances', 'staff', 'totalAdvances'));
@@ -354,7 +360,7 @@ class StaffController extends Controller
         $validated = $request->validate([
             'user_id' => [
                 'required',
-                Rule::exists('users', 'id')->where(fn ($q) => $q->where('dairy_id', $dairyId)),
+                Rule::exists('users', 'id')->where(fn ($q) => $q->where('dairy_id', $dairyId)->whereNotIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_DAIRY_ADMIN])),
             ],
             'amount' => 'required|numeric|min:10',
             'advance_date' => 'required|date',
@@ -376,9 +382,7 @@ class StaffController extends Controller
 
         $month = $request->get('month', Carbon::today()->format('Y-m'));
         $salaries = StaffSalary::with('user')->where('salary_month', $month)->get();
-        $staff = User::where('dairy_id', $dairyId)
-            ->whereNotIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_CUSTOMER, User::ROLE_FARMER])
-            ->get();
+        $staff = $this->scopedStaffQuery($dairyId)->get();
 
         return view('staff.salaries', compact('salaries', 'staff', 'month'));
     }
@@ -389,9 +393,7 @@ class StaffController extends Controller
         $dairyId = $this->activeDairyId();
 
         $month = $request->input('month', Carbon::today()->format('Y-m'));
-        $staff = User::where('dairy_id', $dairyId)
-            ->whereNotIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_CUSTOMER, User::ROLE_FARMER])
-            ->get();
+        $staff = $this->scopedStaffQuery($dairyId)->get();
 
         foreach ($staff as $st) {
             $base = 15000;

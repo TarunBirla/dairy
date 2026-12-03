@@ -178,16 +178,9 @@
                             </td>
                             <td class="py-3.5 px-4 font-mono text-slate-700">{{ $s->phone ?? '—' }}</td>
                             <td class="py-3.5 px-4 max-w-xs">
-                                @if($s->role === 'dairy_admin')
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
-                                        <i data-lucide="shield-check" class="w-3 h-3"></i>
-                                        Full Dairy Owner Access
-                                    </span>
-                                @else
-                                    <span class="inline-block px-2.5 py-1 rounded-lg bg-blue-50 text-[#002e79] border border-blue-200 text-[11px] font-semibold">
-                                        {{ $s->getPermissionsSummary() }}
-                                    </span>
-                                @endif
+                                <span class="inline-block px-2.5 py-1 rounded-lg bg-blue-50 text-[#002e79] border border-blue-200 text-[11px] font-semibold">
+                                    {{ $s->getPermissionsSummary() }}
+                                </span>
                             </td>
                             <td class="py-3.5 px-4 text-center">
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase {{ $s->status === 'active' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200' }}">

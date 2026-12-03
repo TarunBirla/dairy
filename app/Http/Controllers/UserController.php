@@ -22,7 +22,8 @@ class UserController extends Controller
         $dairyId = $this->activeDairyId();
 
         $query = User::where('dairy_id', $dairyId)
-            ->where('role', '!=', User::ROLE_SUPER_ADMIN)
+            ->whereNotIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_DAIRY_ADMIN, User::ROLE_CUSTOMER, User::ROLE_FARMER])
+            ->when(auth()->check(), fn ($q) => $q->where('id', '!=', auth()->id()))
             ->with('branch');
 
         if ($request->filled('role')) {
