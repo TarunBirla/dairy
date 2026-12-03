@@ -123,14 +123,17 @@ class User extends Authenticatable
 
     public function canAccessModule(string $moduleCode): bool
     {
+        $headerDairyId = request()?->header('X-Active-Dairy-Id');
+        $activeDairyId = session('active_dairy_id') ?? ($this->isSuperAdmin() && is_numeric($headerDairyId) ? (int) $headerDairyId : null);
+
         // 1. Super Admin in platform portal mode (not managing/impersonating any dairy):
         // All dairy operational modules are hidden from Super Admin main view
-        if ($this->isSuperAdmin() && !session()->has('active_dairy_id')) {
+        if ($this->isSuperAdmin() && !$activeDairyId) {
             return false;
         }
 
         // 2. Determine active dairy context
-        $dairyId = session('active_dairy_id') ?? $this->dairy_id ?? 1;
+        $dairyId = $activeDairyId ?? $this->dairy_id ?? 1;
 
         $dairy = Dairy::find($dairyId);
         if (!$dairy) {

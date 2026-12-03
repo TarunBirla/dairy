@@ -24,8 +24,9 @@ trait BelongsToDairy
 
         // 2. Global scope to automatically filter records by active dairy
         static::addGlobalScope('dairy_scope', function (Builder $builder) {
-            // If Super Admin is viewing all dairies (no dairy impersonation active in session), bypass scope
-            if (auth()->check() && auth()->user()->isSuperAdmin() && !session()->has('active_dairy_id')) {
+            $headerDairyId = request()?->header('X-Active-Dairy-Id');
+            // If Super Admin is viewing all dairies (no dairy impersonation active in session or header), bypass scope
+            if (auth()->check() && auth()->user()->isSuperAdmin() && !session()->has('active_dairy_id') && empty($headerDairyId)) {
                 return;
             }
 
@@ -51,9 +52,16 @@ trait BelongsToDairy
      */
     public static function resolveCurrentDairyId(): ?int
     {
-        // 1. Priority: Active impersonation in session (Super Admin clicked 'Login as Dairy')
+        // 1. Priority: Active impersonation in session (Super Admin clicked 'Login as Dairy') or API header
         if (session()->has('active_dairy_id')) {
             return (int) session('active_dairy_id');
+        }
+
+        $headerDairyId = request()?->header('X-Active-Dairy-Id');
+        if (!empty($headerDairyId) && is_numeric($headerDairyId)) {
+            if (!auth()->check() || auth()->user()->isSuperAdmin()) {
+                return (int) $headerDairyId;
+            }
         }
 
         // 2. Authenticated user's dairy_id

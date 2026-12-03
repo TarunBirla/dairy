@@ -114,8 +114,11 @@ class Dairy extends Model
     public static function current(): ?self
     {
         $id = null;
+        $headerDairyId = request()?->header('X-Active-Dairy-Id');
         if (session()->has('active_dairy_id')) {
             $id = (int) session('active_dairy_id');
+        } elseif (!empty($headerDairyId) && is_numeric($headerDairyId) && (!auth()->check() || auth()->user()->isSuperAdmin())) {
+            $id = (int) $headerDairyId;
         } elseif (auth()->check()) {
             $user = auth()->user();
             if ($user->dairy_id) {
