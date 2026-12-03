@@ -120,6 +120,13 @@
                     </div>
                 @endif
 
+                @if(session('success'))
+                    <div class="mb-4 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs p-3.5 rounded-xl flex items-center gap-2 shadow-2xs">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                        <span class="font-semibold">{{ session('success') }}</span>
+                    </div>
+                @endif
+
                 @if(session('info'))
                     <div class="mb-4 bg-blue-50 border border-blue-200 text-blue-700 text-xs p-3.5 rounded-xl flex items-center gap-2">
                         <i data-lucide="info" class="w-4 h-4 text-blue-600 shrink-0"></i>
@@ -158,7 +165,9 @@
                             <label for="password_input" class="block text-xs font-bold text-slate-700">
                                 Password / पासवर्ड
                             </label>
-                            <span class="text-[11px] text-slate-400 font-medium">Default: password</span>
+                            <a href="{{ route('password.request') }}" class="text-[11px] font-bold text-[#002e79] hover:underline">
+                                Forgot Password? / पासवर्ड भूल गए?
+                            </a>
                         </div>
                         <div class="relative">
                             <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">

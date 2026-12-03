@@ -135,17 +135,74 @@
         $grandAvgFat = $collections->count() > 0 ? (float) $collections->avg('fat') : 0.0;
         $grandAvgClr = $collections->count() > 0 ? (float) ($collections->avg('clr') ?: $collections->avg('snf')) : 0.0;
         $grandAvgRate = $grandQuantity > 0 ? ($grandAmount / $grandQuantity) : 0.0;
+
+        // Target WhatsApp mobile number from logged-in dairy user's profile (/profile), fallback to Dairy phone
+        $loggedUser = auth()->user();
+        $activeDairyObj = \App\Models\Dairy::current();
+        $dairyProfilePhone = ($loggedUser && !empty($loggedUser->phone))
+            ? $loggedUser->phone
+            : (($activeDairyObj && !empty($activeDairyObj->phone)) ? $activeDairyObj->phone : $dairyPhone);
+        $waPhoneDigits = ltrim(preg_replace('/[^0-9]/', '', (string) $dairyProfilePhone), '0');
+        if (strlen($waPhoneDigits) === 10) {
+            $waPhoneDigits = '91' . $waPhoneDigits;
+        }
+
+        $waLines = [
+            "*" . strtoupper($dairyName) . "*",
+            "🧾 *Farmer Milk Bill / किसान दूध बिल*",
+            "Bill No: *" . $invoice->invoice_number . "*",
+            "Farmer: " . $farmer->farmer_code . " - " . strtoupper($farmer->name),
+            "Period: " . $invoice->period_start->format('d/m/Y') . " to " . $invoice->period_end->format('d/m/Y'),
+            "------------------------",
+            "🥛 Total Milk: *" . number_format($grandQuantity, 2) . " Ltr*",
+            "📊 Avg FAT: " . number_format($grandAvgFat, 1) . "% | CLR/SNF: " . number_format($grandAvgClr, 1),
+            "💰 Milk Amount: ₹" . number_format($invoice->total_amount, 2),
+            "➖ Deductions: ₹" . number_format($invoice->total_deduction, 2),
+            "✅ *Net Payment: ₹" . number_format($invoice->net_payment, 2) . "*",
+            "📌 Current Balance: " . ($totalRemainingDebt > 0 ? "- ₹" . number_format($totalRemainingDebt, 2) : "₹0.00"),
+            "------------------------",
+            "🔗 View / Print Invoice: " . route('farmer-invoices.print', $invoice->id),
+        ];
+        $waTextEncoded = rawurlencode(implode("\n", $waLines));
+        $waShareUrl = !empty($waPhoneDigits)
+            ? "https://wa.me/{$waPhoneDigits}?text={$waTextEncoded}"
+            : "";
     @endphp
 
     <!-- Top Action Bar (hidden when printing) -->
-    <div class="max-w-[210mm] mx-auto mb-3 flex items-center justify-between no-print">
+    <div class="max-w-[210mm] mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 no-print">
         <a href="{{ route('farmer-invoices.show', $invoice->id) }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-black bg-white border border-slate-300 px-3 py-1.5 rounded-lg shadow-xs transition">
             ← Back to Invoice View
         </a>
-        <button onclick="window.print()" class="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-black hover:bg-slate-800 px-4 py-1.5 rounded-lg shadow-xs transition cursor-pointer">
-            🖨️ Print Receipt
-        </button>
+        <div class="flex items-center gap-2">
+            <button type="button"
+                    onclick="openWhatsAppInvoice()"
+                    title="Send invoice on WhatsApp to Dairy Profile ({{ $dairyProfilePhone ?: 'Not Set' }})"
+                    class="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#25D366] hover:bg-[#1ebe57] px-3.5 py-1.5 rounded-lg shadow-xs transition cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0">
+                    <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2ZM17.6 15.96C17.36 16.63 16.21 17.24 15.65 17.32C15.16 17.4 14.54 17.43 13.86 17.21C13.45 17.08 12.92 16.9 12.24 16.61C9.41 15.39 7.56 12.54 7.42 12.35C7.28 12.16 6.27 10.82 6.27 9.43C6.27 8.04 7 7.36 7.26 7.08C7.52 6.8 7.82 6.73 8 6.73C8.19 6.73 8.38 6.73 8.54 6.74C8.71 6.75 8.95 6.68 9.18 7.23C9.42 7.8 9.99 9.19 10.06 9.33C10.13 9.47 10.18 9.64 10.09 9.83C10 10.02 9.95 10.14 9.81 10.3C9.67 10.46 9.51 10.66 9.39 10.78C9.25 10.92 9.11 11.07 9.27 11.34C9.43 11.61 9.98 12.51 10.8 13.24C11.86 14.18 12.75 14.47 13.02 14.61C13.29 14.75 13.45 14.73 13.61 14.55C13.77 14.37 14.3 13.75 14.49 13.47C14.68 13.19 14.87 13.24 15.13 13.34C15.39 13.44 16.79 14.12 17.08 14.27C17.37 14.41 17.56 14.48 17.63 14.6C17.7 14.72 17.7 15.29 17.6 15.96Z"/>
+                </svg>
+                <span>WhatsApp ({{ $dairyProfilePhone ?: 'Dairy Phone' }})</span>
+            </button>
+            <button onclick="window.print()" class="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-black hover:bg-slate-800 px-4 py-1.5 rounded-lg shadow-xs transition cursor-pointer">
+                🖨️ Print Receipt
+            </button>
+        </div>
     </div>
+
+    <script>
+        function openWhatsAppInvoice() {
+            var directUrl = @json($waShareUrl);
+            if (!directUrl) {
+                var num = prompt('Dairy profile mobile number not found. Enter 10-digit WhatsApp number:');
+                if (!num) return;
+                num = num.replace(/[^0-9]/g, '').replace(/^0+/, '');
+                if (num.length === 10) num = '91' + num;
+                directUrl = 'https://wa.me/' + num + '?text={{ $waTextEncoded }}';
+            }
+            window.open(directUrl, '_blank', 'noopener,noreferrer');
+        }
+    </script>
 
     <!-- Main Printable Receipt Page (Matching reference media_1795106381953_1f928e0e.png) -->
     <div class="invoice-page max-w-[210mm] mx-auto bg-white p-5 rounded-xl border border-slate-300 shadow-sm text-black text-xs leading-normal">

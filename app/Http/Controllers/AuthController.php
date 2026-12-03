@@ -4,7 +4,13 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Str;
+use Carbon\Carbon;
 use App\Models\User;
 use App\Models\AuditLog;
 
@@ -119,5 +125,152 @@ class AuthController extends Controller
 
         AuditLog::log('Profile Updated', 'User', $user->id);
         return back()->with('success', 'Profile updated successfully.');
+    }
+
+    /**
+     * Show Forgot Password form
+     */
+    public function showForgotPassword()
+    {
+        if (Auth::check()) {
+            return redirect()->route('dashboard');
+        }
+        return view('auth.forgot-password');
+    }
+
+    /**
+     * Send password reset link to registered email via SMTP
+     */
+    public function sendResetLink(Request $request)
+    {
+        $request->validate([
+            'login' => 'required|string',
+        ], [
+            'login.required' => 'कृपया अपना ईमेल या मोबाइल नंबर दर्ज करें।',
+        ]);
+
+        $input = trim($request->login);
+        $user = filter_var($input, FILTER_VALIDATE_EMAIL)
+            ? User::where('email', $input)->first()
+            : User::where('phone', $input)->orWhere('email', $input)->first();
+
+        if (!$user) {
+            return back()
+                ->withInput()
+                ->withErrors(['login' => 'इस ईमेल या मोबाइल नंबर से कोई खाता नहीं मिला।']);
+        }
+
+        if (empty($user->email) || !filter_var($user->email, FILTER_VALIDATE_EMAIL)) {
+            return back()
+                ->withInput()
+                ->withErrors(['login' => 'इस खाते में मान्य ईमेल पता दर्ज नहीं है। कृपया एडमिन से संपर्क करें।']);
+        }
+
+        // Ensure password_reset_tokens table exists defensively
+        if (!Schema::hasTable('password_reset_tokens')) {
+            Schema::create('password_reset_tokens', function (Blueprint $table) {
+                $table->string('email')->primary();
+                $table->string('token');
+                $table->timestamp('created_at')->nullable();
+            });
+        }
+
+        $plainToken = Str::random(64);
+
+        DB::table('password_reset_tokens')->updateOrInsert(
+            ['email' => $user->email],
+            [
+                'token' => Hash::make($plainToken),
+                'created_at' => Carbon::now(),
+            ]
+        );
+
+        $resetUrl = route('password.reset', [
+            'token' => $plainToken,
+            'email' => $user->email,
+        ]);
+
+        try {
+            Mail::send('emails.password_reset', [
+                'user' => $user,
+                'resetUrl' => $resetUrl,
+            ], function ($message) use ($user) {
+                $message->to($user->email, $user->name)
+                        ->subject('Reset Your Password | SmartDairyWala');
+            });
+
+            AuditLog::log('Password Reset Link Sent', 'User', $user->id, ['email' => $user->email]);
+
+            return back()->with('success', "पासवर्ड रीसेट लिंक आपके ईमेल ({$user->email}) पर भेज दिया गया है! कृपया अपना इनबॉक्स (या स्पैम फ़ोल्डर) जांचें।");
+        } catch (\Throwable $e) {
+            return back()
+                ->withInput()
+                ->withErrors(['login' => 'ईमेल भेजने में त्रुटि आई: ' . $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Show Reset Password form from email link
+     */
+    public function showResetPassword(Request $request, string $token)
+    {
+        return view('auth.reset-password', [
+            'token' => $token,
+            'email' => $request->query('email', ''),
+        ]);
+    }
+
+    /**
+     * Process new password update
+     */
+    public function resetPassword(Request $request)
+    {
+        $request->validate([
+            'token' => 'required|string',
+            'email' => 'required|email',
+            'password' => 'required|string|min:6|confirmed',
+        ], [
+            'password.min' => 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',
+            'password.confirmed' => 'पासवर्ड और कन्फर्म पासवर्ड मेल नहीं खा रहे हैं।',
+        ]);
+
+        if (!Schema::hasTable('password_reset_tokens')) {
+            return back()->withErrors(['email' => 'रीसेट टोकन अमान्य है। कृपया दोबारा अनुरोध करें।']);
+        }
+
+        $record = DB::table('password_reset_tokens')
+            ->where('email', $request->email)
+            ->first();
+
+        if (!$record || !Hash::check($request->token, $record->token)) {
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => 'यह पासवर्ड रीसेट लिंक अमान्य है या पहले ही उपयोग किया जा चुका है।']);
+        }
+
+        if ($record->created_at && Carbon::parse($record->created_at)->addMinutes(60)->isPast()) {
+            DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => 'यह पासवर्ड रीसेट लिंक 60 मिनट बाद एक्सपायर हो चुका है। कृपया नया लिंक मंगाएं।']);
+        }
+
+        $user = User::where('email', $request->email)->first();
+        if (!$user) {
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => 'इस ईमेल से कोई यूजर नहीं मिला।']);
+        }
+
+        $user->password = Hash::make($request->password);
+        $user->setRememberToken(Str::random(60));
+        $user->save();
+
+        DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+
+        AuditLog::log('Password Reset Completed', 'User', $user->id, ['email' => $user->email]);
+
+        return redirect()->route('login')
+            ->with('success', '🎉 आपका पासवर्ड सफलतापूर्वक अपडेट हो गया है! अब नए पासवर्ड से लॉगिन करें।');
     }
 }

@@ -5,11 +5,40 @@
 @section('header_title', 'Invoice Details #' . $invoice->invoice_number)
 
 @section('header_action')
+    @php
+        $loggedProfileUser = auth()->user();
+        $activeDairyForWa = \App\Models\Dairy::current();
+        $profileWaPhone = ($loggedProfileUser && !empty($loggedProfileUser->phone))
+            ? $loggedProfileUser->phone
+            : (($activeDairyForWa && !empty($activeDairyForWa->phone)) ? $activeDairyForWa->phone : '');
+        $profileWaDigits = ltrim(preg_replace('/[^0-9]/', '', (string) $profileWaPhone), '0');
+        if (strlen($profileWaDigits) === 10) {
+            $profileWaDigits = '91' . $profileWaDigits;
+        }
+        $showWaMsg = rawurlencode(
+            "*" . strtoupper($activeDairyForWa->name ?? 'SmartDairyWala') . "*\n" .
+            "🧾 *Farmer Milk Bill*\n" .
+            "Bill No: *" . $invoice->invoice_number . "*\n" .
+            "Farmer: " . ($farmer->farmer_code ?? '') . " - " . strtoupper($farmer->name ?? '') . "\n" .
+            "Period: " . $invoice->period_start->format('d/m/Y') . " to " . $invoice->period_end->format('d/m/Y') . "\n" .
+            "Milk: " . number_format($invoice->total_quantity, 2) . " Ltr | Amount: ₹" . number_format($invoice->total_amount, 2) . "\n" .
+            "Deduction: ₹" . number_format($invoice->total_deduction, 2) . "\n" .
+            "✅ *Net Payment: ₹" . number_format($invoice->net_payment, 2) . "*\n" .
+            "Print Link: " . route('farmer-invoices.print', $invoice->id)
+        );
+        $showWaUrl = !empty($profileWaDigits) ? "https://wa.me/{$profileWaDigits}?text={$showWaMsg}" : "";
+    @endphp
     <div class="flex items-center gap-2">
         <a href="{{ route('farmer-invoices.index') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl shadow-xs transition">
             <i data-lucide="arrow-left" class="w-4 h-4 text-slate-500"></i>
             <span>Back to Invoices</span>
         </a>
+        @if(!empty($showWaUrl))
+            <a href="{{ $showWaUrl }}" target="_blank" rel="noopener noreferrer" title="Send invoice on WhatsApp to Dairy Profile ({{ $profileWaPhone }})" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#25D366] hover:bg-[#1ebe57] text-white text-xs font-semibold rounded-xl shadow-xs transition">
+                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                <span>WhatsApp</span>
+            </a>
+        @endif
         <a href="{{ route('farmer-invoices.print', $invoice->id) }}" target="_blank" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition">
             <i data-lucide="printer" class="w-4 h-4"></i>
             <span>Print Bill</span>
