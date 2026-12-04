@@ -7,13 +7,37 @@ use App\Models\SystemSetting;
 use App\Models\Branch;
 use App\Models\CollectionCenter;
 use App\Models\AuditLog;
+use App\Models\Dairy;
 use App\Models\Notification;
+use App\Models\User;
 
 class SettingController extends Controller
 {
+    protected function activeDairy(): ?Dairy
+    {
+        return Dairy::current();
+    }
+
+    protected function activeDairyId(): int
+    {
+        return (int) ($this->activeDairy()?->id ?? session('active_dairy_id') ?? auth()->user()?->dairy_id ?? 1);
+    }
+
+    protected function scopedSettings(int $dairyId)
+    {
+        if (SystemSetting::hasDairyScopeColumn()) {
+            return SystemSetting::withoutGlobalScope('dairy_scope')
+                ->where('dairy_id', $dairyId)
+                ->pluck('value', 'key');
+        }
+
+        return SystemSetting::pluck('value', 'key');
+    }
+
     public function index()
     {
-        $settings = SystemSetting::all()->pluck('value', 'key');
+        $dairyId = $this->activeDairyId();
+        $settings = $this->scopedSettings($dairyId);
         $branches = Branch::with('manager')->get();
         $centers = CollectionCenter::with('operator')->get();
         $notifications = Notification::latest()->take(20)->get();
@@ -23,8 +47,9 @@ class SettingController extends Controller
 
     public function update(Request $request)
     {
+        $dairyId = $this->activeDairyId();
         foreach ($request->except('_token') as $key => $value) {
-            SystemSetting::set($key, $value);
+            SystemSetting::set($key, $value, 'general', $dairyId);
         }
 
         AuditLog::log('Updated System Settings', 'SystemSetting');
@@ -52,21 +77,29 @@ class SettingController extends Controller
 
     public function centerInformation(Request $request)
     {
-        $settings = SystemSetting::all()->pluck('value', 'key');
+        $dairy = $this->activeDairy();
+        $dairyId = $this->activeDairyId();
+        $dairyMeta = is_array($dairy?->settings) ? $dairy->settings : [];
+        $activeSub = $dairy?->activeSubscription();
+
+        $settings = $this->scopedSettings($dairyId);
         $center = CollectionCenter::with('operator')->first();
         
-        // Fetch users who have roles in the center or system
-        $centerUsers = \App\Models\User::whereIn('role', [
-            \App\Models\User::ROLE_SUPER_ADMIN,
-            \App\Models\User::ROLE_DAIRY_ADMIN,
-            \App\Models\User::ROLE_BRANCH_MANAGER,
-            \App\Models\User::ROLE_COLLECTION_MANAGER,
-            \App\Models\User::ROLE_COLLECTION_OPERATOR,
-        ])->get();
+        // Fetch users belonging strictly to this active dairy
+        $centerUsers = User::where('dairy_id', $dairyId)
+            ->whereIn('role', [
+                User::ROLE_DAIRY_ADMIN,
+                User::ROLE_BRANCH_MANAGER,
+                User::ROLE_COLLECTION_MANAGER,
+                User::ROLE_COLLECTION_OPERATOR,
+            ])->get();
 
-        // If no center users found, fallback to active staff or users
+        // If no specific operator roles found, fallback to active staff of this dairy
         if ($centerUsers->isEmpty()) {
-            $centerUsers = \App\Models\User::take(10)->get();
+            $centerUsers = User::where('dairy_id', $dairyId)
+                ->whereNotIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_CUSTOMER, User::ROLE_FARMER])
+                ->take(10)
+                ->get();
         }
 
         // Active tab, defaults to 'collection'
@@ -79,19 +112,19 @@ class SettingController extends Controller
         $invoicePrintSetting = json_decode($settings['invoice_print_settings'] ?? '{}', true);
         $paymentRegisterSetting = json_decode($settings['payment_register_print_settings'] ?? '{}', true);
 
-        // Center Details (Mobile Dairy Parity)
+        // Center Details (Scoped cleanly to active Dairy defaults)
         $centerDetailsRaw = json_decode($settings['center_details'] ?? '{}', true) ?: [];
         $centerDetails = array_merge([
-            'unique_id' => $center->code ?? 'JC4217',
-            'name_mother_tongue' => 'स्मार्ट डेयरी वाला',
-            'name_english' => $center->name ?? 'SmartDairyWala',
-            'village' => 'Bediya',
-            'taluka' => 'Bediya',
-            'district' => 'khargone',
-            'state' => 'Madhya Pradesh',
-            'status' => 'Active',
-            'address_mother_tongue' => 'Bediya',
-            'address_english' => 'Bediya, Bediya, Madhya Pradesh',
+            'unique_id' => $center->code ?? $dairy?->code ?? 'SDW-01',
+            'name_mother_tongue' => $dairy?->name ?? 'SmartDairyWala',
+            'name_english' => $center->name ?? $dairy?->name ?? 'SmartDairyWala',
+            'village' => $dairyMeta['village'] ?? ($dairy?->city ?? '-'),
+            'taluka' => $dairyMeta['taluka'] ?? '-',
+            'district' => $dairyMeta['district'] ?? ($dairy?->city ?? '-'),
+            'state' => $dairyMeta['state'] ?? ($dairy?->state ?? '-'),
+            'status' => ucfirst($dairy?->status ?? 'active'),
+            'address_mother_tongue' => $dairy?->address ?? '-',
+            'address_english' => $dairy?->address ?? '-',
             'chilling_center' => '-',
             'vehicle_route' => '-',
             'block' => '-',
@@ -99,25 +132,28 @@ class SettingController extends Controller
 
         $billingInfoRaw = json_decode($settings['center_billing_info'] ?? '{}', true) ?: [];
         $billingInfo = array_merge([
-            'name' => 'SMARTDAIRYWALA',
-            'address' => '265, BHAIJI BHAWAN, BUS STAND, BEDIYA, Khargone,Madhya Pradesh, 451113',
-            'pincode' => '451113',
-            'phone' => '9753672436',
-            'email' => 'drk.malviya@gmail.com',
-            'gstin' => '23BAZPN5618R1ZN',
+            'name' => strtoupper((string) ($dairy?->name ?? 'SMARTDAIRYWALA')),
+            'address' => $dairy?->address ?? '-',
+            'pincode' => $dairy?->pincode ?? '-',
+            'phone' => $dairy?->phone ?? '-',
+            'email' => $dairy?->email ?? '-',
+            'gstin' => '-',
         ], $billingInfoRaw);
 
         $subscriptionInfoRaw = json_decode($settings['center_subscription_info'] ?? '{}', true) ?: [];
+        $subPeriod = $activeSub
+            ? ($activeSub->start_date?->format('d M Y') . ' To ' . $activeSub->end_date?->format('d M Y'))
+            : '-';
         $subscriptionInfo = array_merge([
-            'plan' => 'Advance Plan - One Year - 3200',
-            'period' => '05 Apr 2026 To Apr 5, 2027',
-            'status' => 'Active',
+            'plan' => $activeSub?->plan_name ?? '7 Days Free Trial',
+            'period' => $subPeriod,
+            'status' => ucfirst($activeSub?->status ?? 'active'),
         ], $subscriptionInfoRaw);
 
         $locationInfoRaw = json_decode($settings['center_location_info'] ?? '{}', true) ?: [];
         $locationInfo = array_merge([
-            'latitude' => '22.04613211165056',
-            'longitude' => '76.03453326970339',
+            'latitude' => '',
+            'longitude' => '',
         ], $locationInfoRaw);
 
         $additionTypes = json_decode($settings['center_addition_types'] ?? '[]', true);
@@ -125,8 +161,8 @@ class SettingController extends Controller
             $additionTypes = [
                 ['name' => 'Incentive', 'value' => 'Farmer Wise', 'farmer_type' => 'farmer_wise', 'amount' => '0', 'unit' => '/ltr'],
                 ['name' => 'Incentive Day', 'value' => '-', 'farmer_type' => 'all_farmers', 'amount' => '0', 'unit' => '-'],
-                ['name' => 'Subsidy', 'value' => '1.00/ltr', 'farmer_type' => 'all_farmers', 'amount' => '1.00', 'unit' => '/ltr'],
-                ['name' => 'Transport', 'value' => '1.00/ltr', 'farmer_type' => 'all_farmers', 'amount' => '1.00', 'unit' => '/ltr'],
+                ['name' => 'Subsidy', 'value' => '-', 'farmer_type' => 'all_farmers', 'amount' => '0', 'unit' => '/ltr'],
+                ['name' => 'Transport', 'value' => '-', 'farmer_type' => 'all_farmers', 'amount' => '0', 'unit' => '/ltr'],
                 ['name' => 'Other Payment Cr', 'value' => '-', 'farmer_type' => 'all_farmers', 'amount' => '0', 'unit' => '-'],
                 ['name' => 'Commission', 'value' => '0.00/ltr', 'farmer_type' => 'all_farmers', 'amount' => '0.00', 'unit' => '/ltr'],
             ];
@@ -189,20 +225,22 @@ class SettingController extends Controller
     public function saveCenterSetting(Request $request)
     {
         try {
+            $dairyId = $this->activeDairyId();
             $data = $request->except(['_token', 'setting_key']);
             $settingKey = $request->input('setting_key');
 
             if ($settingKey) {
                 // Save as json or single string based on request
                 if ($request->has('setting_value')) {
-                    SystemSetting::set($settingKey, $request->input('setting_value'), 'collection_setting');
+                    SystemSetting::set($settingKey, $request->input('setting_value'), 'collection_setting', $dairyId);
                 } else {
-                    SystemSetting::set($settingKey, json_encode($data), 'collection_setting');
+                    SystemSetting::set($settingKey, json_encode($data), 'collection_setting', $dairyId);
                     if ($settingKey === 'center_details' && !empty($data['vehicle_route']) && trim($data['vehicle_route']) !== '-') {
                         $rName = trim($data['vehicle_route']);
                         $exists = \App\Models\DeliveryRoute::where('name', $rName)->exists();
                         if (!$exists) {
                             \App\Models\DeliveryRoute::create([
+                                'dairy_id' => $dairyId,
                                 'name' => $rName,
                                 'code' => 'RT-' . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $rName), 0, 4)) . rand(10, 99),
                                 'area_name' => $data['address_english'] ?? 'Center Route',
@@ -215,9 +253,9 @@ class SettingController extends Controller
                 // Bulk key-value save
                 foreach ($request->except('_token') as $key => $val) {
                     if (is_array($val)) {
-                        SystemSetting::set($key, json_encode($val), 'collection_setting');
+                        SystemSetting::set($key, json_encode($val), 'collection_setting', $dairyId);
                     } else {
-                        SystemSetting::set($key, $val, 'collection_setting');
+                        SystemSetting::set($key, $val, 'collection_setting', $dairyId);
                     }
                 }
             }
@@ -251,7 +289,9 @@ class SettingController extends Controller
             'password' => 'nullable|string|min:4',
         ]);
 
-        $user = \App\Models\User::create([
+        $dairyId = $this->activeDairyId();
+        $user = User::create([
+            'dairy_id' => $dairyId,
             'name' => $validated['name'],
             'phone' => $validated['mobile'],
             'email' => $validated['email'] ?? strtolower(str_replace(' ', '', $validated['name'])) . rand(100, 999) . '@dairy.local',

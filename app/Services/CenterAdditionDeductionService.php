@@ -21,8 +21,8 @@ class CenterAdditionDeductionService
             $items = [
                 ['name' => 'Incentive', 'value' => 'Farmer Wise', 'farmer_type' => 'farmer_wise', 'amount' => '0', 'unit' => '/ltr'],
                 ['name' => 'Incentive Day', 'value' => '-', 'farmer_type' => 'all_farmers', 'amount' => '0', 'unit' => '-'],
-                ['name' => 'Subsidy', 'value' => '1.00/ltr', 'farmer_type' => 'all_farmers', 'amount' => '1.00', 'unit' => '/ltr'],
-                ['name' => 'Transport', 'value' => '1.00/ltr', 'farmer_type' => 'all_farmers', 'amount' => '1.00', 'unit' => '/ltr'],
+                ['name' => 'Subsidy', 'value' => '-', 'farmer_type' => 'all_farmers', 'amount' => '0', 'unit' => '/ltr'],
+                ['name' => 'Transport', 'value' => '-', 'farmer_type' => 'all_farmers', 'amount' => '0', 'unit' => '/ltr'],
                 ['name' => 'Other Payment Cr', 'value' => '-', 'farmer_type' => 'all_farmers', 'amount' => '0', 'unit' => '-'],
                 ['name' => 'Commission', 'value' => '0.00/ltr', 'farmer_type' => 'all_farmers', 'amount' => '0.00', 'unit' => '/ltr'],
             ];

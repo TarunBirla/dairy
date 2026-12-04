@@ -8,6 +8,7 @@ use App\Models\Dairy;
 use App\Models\User;
 use App\Models\Farmer;
 use App\Models\MilkCollection;
+use App\Models\SystemSetting;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -164,6 +165,14 @@ class DairyController extends Controller
                     'dairy_id' => $dairy->id,
                     'status' => $validated['status'] === 'active' ? 'active' : 'blocked',
                 ]);
+
+                // Initialize isolated settings for the newly created dairy
+                SystemSetting::ensureScopedSettingsSchema();
+                SystemSetting::set('dairy_name', $dairy->name, 'general', $dairy->id);
+                SystemSetting::set('owner_name', $user->name, 'general', $dairy->id);
+                SystemSetting::set('phone', $validated['phone'] ?? '', 'general', $dairy->id);
+                SystemSetting::set('email', $loginEmail, 'general', $dairy->id);
+                SystemSetting::set('address', $validated['address'] ?? '', 'general', $dairy->id);
 
                 return [$dairy, $user];
             });

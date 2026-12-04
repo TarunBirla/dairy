@@ -17,6 +17,7 @@ use App\Models\Dairy;
 use App\Models\DairySubscription;
 use App\Models\SubscriptionModule;
 use App\Models\SubscriptionPlan;
+use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\AuditLog;
 
@@ -814,6 +815,19 @@ class AuthController extends Controller
                     'status' => 'active',
                     'notes' => "Auto-activated {$trialDays} Days Free Trial during self-registration." . (!empty($validated['referral_code']) ? ' Referral: ' . $validated['referral_code'] : ''),
                 ]);
+
+                // Seed initial per-dairy settings cleanly scoped to this new dairy_id (never touches Dairy #1)
+                SystemSetting::ensureScopedSettingsSchema();
+                $milkSetting = $validated['milk_type'] === 'Cow + Buffalo' ? 'Cow, Buffalo' : $validated['milk_type'];
+                SystemSetting::set('dairy_name', $dairy->name, 'general', $dairy->id);
+                SystemSetting::set('owner_name', $ownerFullName, 'general', $dairy->id);
+                SystemSetting::set('phone', $mobile, 'general', $dairy->id);
+                SystemSetting::set('email', $email, 'general', $dairy->id);
+                SystemSetting::set('address', $fullAddress, 'general', $dairy->id);
+                SystemSetting::set('collection_type', $validated['collection_type'], 'collection_setting', $dairy->id);
+                SystemSetting::set('milk_type', $milkSetting, 'collection_setting', $dairy->id);
+                SystemSetting::set('collection_shift', $validated['collection_shift'], 'collection_setting', $dairy->id);
+                SystemSetting::set('payment_period', $validated['payment_period'], 'collection_setting', $dairy->id);
 
                 return [$dairy, $user];
             });

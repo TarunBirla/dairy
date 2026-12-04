@@ -257,6 +257,7 @@ class Dairy extends Model
                 'farmer_emergency_funds',
                 'farmer_wallets',
                 'deduction_categories',
+                'system_settings',
             ];
 
             $updatedTables = 0;

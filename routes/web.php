@@ -564,6 +564,54 @@ HTML;
     }
 })->name('migrate-plans');
 
+// Dedicated 1-Click Per-Dairy System Settings Isolation Route
+Route::match(['get', 'post'], '/migrate-settings-scope', function () {
+    try {
+        $result = \App\Models\SystemSetting::ensureScopedSettingsSchema();
+        foreach (['config:clear', 'cache:clear', 'view:clear', 'route:clear'] as $cmd) {
+            try {
+                \Illuminate\Support\Facades\Artisan::call($cmd);
+            } catch (\Throwable $e) {
+                // ignore
+            }
+        }
+        $logsHtml = implode('', array_map(fn ($r) => '<div class="py-1 font-mono text-xs text-slate-700">• ' . htmlspecialchars($r) . '</div>', $result['logs'] ?? []));
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Per-Dairy Settings Isolation | SmartDairyWala</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex items-center justify-center">
+    <div class="max-w-xl w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-5">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black text-lg">✓</div>
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-900">Per-Dairy Settings Isolation Complete!</h1>
+                <p class="text-xs text-slate-500">अब हर डेयरी की Center Information, Additions, Deductions व अन्य सेटिंग्स अलग-अलग रहेंगी।</p>
+            </div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-1">{$logsHtml}</div>
+        <div class="flex gap-3">
+            <a href="/settings/center-information" class="flex-1 py-2.5 px-4 text-center rounded-xl bg-[#002e79] text-white text-xs font-bold">Open Center Information</a>
+            <a href="/farmers/create" class="flex-1 py-2.5 px-4 text-center rounded-xl bg-emerald-600 text-white text-xs font-bold">Check Farmer Form</a>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+        return response($html);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+})->name('migrate-settings-scope');
+
 
 // Dedicated 1-Click Database Migration Route
 Route::match(['get', 'post'], '/migrate', function (\Illuminate\Http\Request $request) {
@@ -690,6 +738,16 @@ Route::match(['get', 'post'], '/migrate', function (\Illuminate\Http\Request $re
             $planSetup = \App\Models\SubscriptionPlan::ensurePlansTableAndSeed();
             if (!empty($planSetup['logs'])) {
                 $logs = array_merge($logs, $planSetup['logs']);
+            }
+        } catch (\Throwable $e) {
+            // ignore
+        }
+
+        // Also ensure SystemSetting per-dairy isolation (dairy_id + composite unique index)
+        try {
+            $settingsSetup = \App\Models\SystemSetting::ensureScopedSettingsSchema();
+            if (!empty($settingsSetup['logs'])) {
+                $logs = array_merge($logs, $settingsSetup['logs']);
             }
         } catch (\Throwable $e) {
             // ignore
