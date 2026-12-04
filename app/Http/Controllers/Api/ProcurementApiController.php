@@ -235,65 +235,149 @@ class ProcurementApiController extends Controller
             $rateStructure = $collectionType . ' • Custom Farmer Override';
         } else {
             $chart = null;
+            $allowed = true;
+            $rateError = null;
+            $detectedMilkType = $milkType;
+            $autoDetected = false;
+
             if ($config['rate_chart_status'] !== 'Off') {
-                if ($farmer && $farmer->rate_chart_id) {
-                    $assignedChart = RateChart::where('id', $farmer->rate_chart_id)->where('status', 'active')->first();
-                    if ($assignedChart && ($assignedChart->milk_type === $milkType || in_array($assignedChart->milk_type, ['mixed', 'both', 'all']))) {
-                        $chart = $assignedChart;
-                    }
-                }
-                if (!$chart && ($centerId || ($farmer && $farmer->collection_center_id))) {
-                    $cid = $centerId ?: $farmer->collection_center_id;
-                    $center = CollectionCenter::find($cid);
-                    if ($center && $center->rate_chart_id) {
-                        $chart = RateChart::where('id', $center->rate_chart_id)->where('milk_type', $milkType)->where('status', 'active')->first();
-                    }
-                }
-                if (!$chart) {
-                    $preferredFormat = match ($collectionType) {
-                        'FAT only' => 'fat_only',
-                        'FAT + CLR', 'CLR only' => 'fat_clr',
-                        'Liter Only' => 'fixed_rate',
-                        default => 'fat_snf',
-                    };
-                    $collectionChartsQuery = function () {
-                        return RateChart::where('status', 'active')
-                            ->where(function ($q) {
-                                $q->where('category', 'collection')
-                                    ->orWhereNull('category')
-                                    ->orWhere('category', '');
-                            });
-                    };
-                    $chart = $collectionChartsQuery()
-                        ->where('milk_type', $milkType)
-                        ->where('is_default', true)
-                        ->orderByRaw('CASE WHEN format = ? THEN 0 ELSE 1 END', [$preferredFormat])
-                        ->latest('id')
-                        ->first();
-                    if (!$chart) {
-                        $chart = $collectionChartsQuery()
-                            ->whereIn('milk_type', ['mixed', 'both', 'all'])
+                $preferredFormat = match ($collectionType) {
+                    'FAT only' => 'fat_only',
+                    'FAT + CLR', 'CLR only' => 'fat_clr',
+                    'Liter Only' => 'fixed_rate',
+                    default => 'fat_snf',
+                };
+                $collectionChartsQuery = function () {
+                    return RateChart::where('status', 'active')
+                        ->where(function ($q) {
+                            $q->where('category', 'collection')
+                                ->orWhereNull('category')
+                                ->orWhere('category', '');
+                        });
+                };
+
+                if (!$collectionChartsQuery()->exists()) {
+                    $allowed = false;
+                    $rate = 0.0;
+                    $chartName = 'No Rate Chart Saved';
+                    $chartId = null;
+                    $effectiveDate = date('d/m/Y');
+                    $rateStructure = 'Rate Chart Missing';
+                    $chartDetails = null;
+                    $rateError = 'इस डेयरी के लिए कोई Rate Chart सेव नहीं है। Collection Entry करने से पहले कृपया Rate Chart बनाएं।';
+                } else {
+                    $findChart = function (string $targetType) use ($collectionChartsQuery, $preferredFormat, $farmer, $centerId) {
+                        if ($farmer && $farmer->rate_chart_id) {
+                            $assignedChart = $collectionChartsQuery()
+                                ->where('id', $farmer->rate_chart_id)
+                                ->where('milk_type', $targetType)
+                                ->first();
+                            if ($assignedChart) return $assignedChart;
+                        }
+                        if ($centerId || ($farmer && $farmer->collection_center_id)) {
+                            $cid = $centerId ?: $farmer->collection_center_id;
+                            $center = CollectionCenter::find($cid);
+                            if ($center && $center->rate_chart_id) {
+                                $centerChart = $collectionChartsQuery()
+                                    ->where('id', $center->rate_chart_id)
+                                    ->where('milk_type', $targetType)
+                                    ->first();
+                                if ($centerChart) return $centerChart;
+                            }
+                        }
+                        return $collectionChartsQuery()
+                            ->where('milk_type', $targetType)
                             ->where('is_default', true)
                             ->orderByRaw('CASE WHEN format = ? THEN 0 ELSE 1 END', [$preferredFormat])
                             ->latest('id')
-                            ->first();
-                    }
-                    if (!$chart) {
-                        $chart = $collectionChartsQuery()
-                            ->where('milk_type', $milkType)
-                            ->where('format', $preferredFormat)
-                            ->latest('id')
-                            ->first();
-                    }
-                    if (!$chart) {
-                        $chart = $collectionChartsQuery()->where('milk_type', $milkType)->latest('id')->first()
-                            ?? $collectionChartsQuery()->whereIn('milk_type', [$milkType, 'mixed', 'both', 'all'])->latest('id')->first();
+                            ->first()
+                            ?? $collectionChartsQuery()
+                                ->where('milk_type', $targetType)
+                                ->where('format', $preferredFormat)
+                                ->latest('id')
+                                ->first()
+                            ?? $collectionChartsQuery()
+                                ->where('milk_type', $targetType)
+                                ->latest('id')
+                                ->first();
+                    };
+
+                    $cowChart = $findChart('cow');
+                    $buffaloChart = $findChart('buffalo');
+                    $mixedChart = $findChart('mixed');
+
+                    if ($collectionType !== 'Liter Only' && $fat > 0) {
+                        $cowMatches = $cowChart && $cowChart->supportsFat($fat);
+                        $buffaloMatches = $buffaloChart && $buffaloChart->supportsFat($fat);
+                        $mixedMatches = $mixedChart && $mixedChart->supportsFat($fat);
+
+                        if ($cowMatches && !$buffaloMatches) {
+                            $chart = $cowChart;
+                            $detectedMilkType = 'cow';
+                            $autoDetected = true;
+                        } elseif ($buffaloMatches && !$cowMatches) {
+                            $chart = $buffaloChart;
+                            $detectedMilkType = 'buffalo';
+                            $autoDetected = true;
+                        } elseif ($cowMatches && $buffaloMatches) {
+                            if ($milkType === 'buffalo') {
+                                $chart = $buffaloChart;
+                                $detectedMilkType = 'buffalo';
+                            } else {
+                                $chart = $cowChart;
+                                $detectedMilkType = 'cow';
+                            }
+                            $autoDetected = true;
+                        } elseif ($mixedMatches) {
+                            $chart = $mixedChart;
+                            $detectedMilkType = in_array($milkType, ['cow', 'buffalo']) ? $milkType : 'cow';
+                            $autoDetected = true;
+                        } else {
+                            $allowed = false;
+                            $rate = 0.0;
+                            $chart = null;
+                            $chartName = 'Fat Out of Range';
+                            $chartId = null;
+                            $effectiveDate = date('d/m/Y');
+                            $rateStructure = 'No Matching Rate Chart';
+                            $chartDetails = null;
+                            $ranges = [];
+                            if ($cowChart) {
+                                $r = $cowChart->getFatRange();
+                                $ranges[] = "Cow: {$r['min']}–{$r['max']}";
+                            }
+                            if ($buffaloChart) {
+                                $r = $buffaloChart->getFatRange();
+                                $ranges[] = "Buffalo: {$r['min']}–{$r['max']}";
+                            }
+                            $rangeText = !empty($ranges) ? ' (' . implode(', ', $ranges) . ')' : '';
+                            $rateError = "Fat {$fat}% इस डेयरी के किसी भी सक्रिय Rate Chart की निर्धारित Fat Range में नहीं है{$rangeText}।";
+                        }
+                    } else {
+                        $chart = ($milkType === 'buffalo' ? $buffaloChart : $cowChart) ?? $mixedChart;
+                        if (!$chart && $collectionType === 'Liter Only') {
+                            $allowed = false;
+                            $rate = 0.0;
+                            $chartName = ucfirst($milkType) . ' Rate Chart Missing';
+                            $chartId = null;
+                            $effectiveDate = date('d/m/Y');
+                            $rateStructure = 'Rate Chart Missing';
+                            $chartDetails = null;
+                            $rateError = ucfirst($milkType) . ' Milk के लिए इस डेयरी में कोई सक्रिय Rate Chart सेव नहीं है।';
+                        } elseif (!$chart) {
+                            $chart = $cowChart ?? $buffaloChart ?? $mixedChart;
+                            if ($chart && in_array($chart->milk_type, ['cow', 'buffalo'])) {
+                                $detectedMilkType = $chart->milk_type;
+                            }
+                        }
                     }
                 }
             }
 
-            if ($chart) {
-                $rate = $chart->calculateRate($fat, $snf, $clr, $collectionType);
+            if ($chart && $allowed) {
+                $rate = ($fat > 0 || $collectionType === 'Liter Only' || $chart->format === 'fixed_rate' || $chart->calculation_type === 'flat')
+                    ? $chart->calculateRate($fat, $snf, $clr, $collectionType)
+                    : 0.00;
                 $chartName = $chart->name;
                 $chartId = $chart->id;
                 $effectiveDate = $chart->effective_date ? $chart->effective_date->format('d/m/Y') : date('d/m/Y');
@@ -324,12 +408,13 @@ class ProcurementApiController extends Controller
                     'base_rate' => (float) ($chart->fixed_rate > 0 ? $chart->fixed_rate : ($chart->starting_amount > 0 ? $chart->starting_amount : $chart->base_rate)),
                     'fat_factor' => (float) ($chart->fat_factor ?: 6.5),
                     'snf_factor' => (float) ($chart->snf_factor ?: 4.2),
+                    'fat_range' => $chart->getFatRange(),
                     'fat_steps' => is_array($chart->fat_steps) ? $chart->fat_steps : (json_decode($chart->fat_steps ?? '[]', true) ?: []),
                     'snf_steps' => is_array($chart->snf_steps) ? $chart->snf_steps : (json_decode($chart->snf_steps ?? '[]', true) ?: []),
                     'fat_rules' => is_array($chart->fat_rules) ? $chart->fat_rules : (json_decode($chart->fat_rules ?? '[]', true) ?: []),
                     'snf_rules' => is_array($chart->snf_rules) ? $chart->snf_rules : (json_decode($chart->snf_rules ?? '[]', true) ?: []),
                 ];
-            } else {
+            } elseif ($allowed && $config['rate_chart_status'] === 'Off') {
                 if ($collectionType === 'Liter Only') {
                     $rate = ($milkType === 'buffalo') ? 55.00 : 38.00;
                 } elseif ($collectionType === 'FAT only') {
@@ -341,18 +426,34 @@ class ProcurementApiController extends Controller
                     $rate = ($milkType === 'buffalo') ? (($fat * 7.2) + ($effectiveSnf * 4.5)) : (($fat * 6.8) + ($effectiveSnf * 4.1));
                     $rate = round($rate, 2);
                 }
-                $chartName = ucfirst($milkType) . ' Collection Rate';
+                $chartName = ucfirst($milkType) . ' Standard Rate (Chart Off)';
+                $chartId = null;
+                $effectiveDate = date('d/m/Y');
+                $rateStructure = $collectionType . ' • Standard Rate';
+                $chartDetails = null;
             }
         }
 
+        if (!isset($allowed)) {
+            $allowed = true;
+            $rateError = null;
+            $detectedMilkType = $milkType;
+            $autoDetected = false;
+        }
+
         $shiftBonus = ($shift === 'evening') ? $config['shift_wise_evening'] : $config['shift_wise_morning'];
-        if ($shiftBonus != 0) {
+        if ($allowed && $rate > 0 && $shiftBonus != 0) {
             $rate = max(0.0, round($rate + $shiftBonus, 2));
             $sign = $shiftBonus > 0 ? '+' : '';
             $chartName .= " ({$sign}₹" . number_format($shiftBonus, 2) . " {$shift})";
         }
 
         return [
+            'allowed' => $allowed,
+            'rate_error' => $rateError,
+            'detected_milk_type' => $detectedMilkType,
+            'milk_type' => $detectedMilkType,
+            'auto_detected' => $autoDetected,
             'rate' => round($rate, 2),
             'pricing_type' => $pricingType,
             'fat' => $fat,
@@ -739,6 +840,12 @@ class ProcurementApiController extends Controller
         $snf = (float) ($request->input('snf') ?? $request->input('snf_percentage') ?? $item->snf ?? 0);
 
         $resolved = $this->resolveCollectionRateArray($fat, $snf, $clr, $validated['milk_type'], $newFarmer, $centerId, $newShift);
+        if (!($resolved['allowed'] ?? true)) {
+            return response()->json([
+                'success' => false,
+                'message' => $resolved['rate_error'] ?? 'इस डेयरी के लिए Rate Chart उपलब्ध नहीं है या Fat निर्धारित सीमा से बाहर है।',
+            ], 422);
+        }
         $calcRate = $resolved['rate'];
         $fat = $resolved['fat'];
         $snf = $resolved['snf'];
@@ -773,7 +880,7 @@ class ProcurementApiController extends Controller
             'rate_chart_id' => $resolved['chart_id'] ?? null,
             'collection_date' => $newDate,
             'shift' => $newShift,
-            'milk_type' => $validated['milk_type'],
+            'milk_type' => $resolved['milk_type'] ?? $validated['milk_type'],
             'quantity_liters' => $liters,
             'fat' => $fat,
             'clr' => $clr > 0 ? $clr : null,
@@ -998,6 +1105,12 @@ class ProcurementApiController extends Controller
         $snf = (float) ($request->input('snf') ?? $request->input('snf_percentage') ?? 0);
 
         $resolved = $this->resolveCollectionRateArray($fat, $snf, $clr, $validated['milk_type'], $farmer, $centerId, $validated['shift']);
+        if (!($resolved['allowed'] ?? true)) {
+            return response()->json([
+                'success' => false,
+                'message' => $resolved['rate_error'] ?? 'इस डेयरी के लिए Rate Chart उपलब्ध नहीं है या Fat निर्धारित सीमा से बाहर है।',
+            ], 422);
+        }
         $calcRate = $resolved['rate'];
         $fat = $resolved['fat'];
         $snf = $resolved['snf'];
@@ -1040,7 +1153,7 @@ class ProcurementApiController extends Controller
         $collection->rate_chart_id = $resolved['chart_id'] ?? null;
         $collection->collection_date = $validated['collection_date'];
         $collection->shift = $validated['shift'];
-        $collection->milk_type = $validated['milk_type'];
+        $collection->milk_type = $resolved['milk_type'] ?? $validated['milk_type'];
         $collection->quantity_liters = $liters;
         $collection->fat = $fat;
         $collection->clr = $clr > 0 ? $clr : null;

@@ -169,6 +169,19 @@
                 <!-- Main Form Body (Compact Vertical Spacing) -->
                 <form @submit.prevent="submitCollection(false)" class="px-3 py-2 space-y-1.5">
 
+                    <!-- Rate Chart Validation Alert Banner -->
+                    <div x-show="!rateChartSummary.has_any || (!rateAllowed && rateError)" x-cloak
+                         class="px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-[11px] flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 font-semibold">
+                            <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-rose-600 shrink-0"></i>
+                            <span x-text="rateError || 'इस डेयरी के लिए कोई Rate Chart सेव नहीं है। Collection Entry करने से पहले कृपया Rate Chart बनाएं।'"></span>
+                        </div>
+                        <a href="{{ route('rates.create') }}"
+                           class="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold shrink-0 transition">
+                            + Rate Chart बनाएं
+                        </a>
+                    </div>
+
                     <!-- ROW 1: COLLECTION DATE | SHIFT | MILK TYPE -->
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pb-1.5 border-b border-slate-100">
                         <!-- Collection Date -->
@@ -224,9 +237,12 @@
                             </div>
                         </div>
 
-                        <!-- Milk Type -->
+                        <!-- Milk Type (Auto-Detected from Fat Range) -->
                         <div>
-                            <label class="block text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Milk Type</label>
+                            <div class="flex items-center justify-between mb-0.5">
+                                <label class="block text-[9px] font-bold text-slate-500 uppercase tracking-wider">Milk Type</label>
+                                <span x-show="autoDetectedMilkType" x-cloak class="px-1.5 py-0 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[8px] font-bold uppercase tracking-wide">Auto-Detected</span>
+                            </div>
                             <div class="flex items-center h-7 rounded-md border border-slate-200 overflow-hidden bg-slate-50 p-0.5 gap-1">
                                 @if(in_array('cow', $collectionConfig['allowed_milk_types']))
                                 <button type="button" 
@@ -544,17 +560,17 @@
 
                             <button type="button" 
                                     @click="submitCollection(true)" 
-                                    :disabled="isSubmitting"
+                                    :disabled="isSubmitting || !rateAllowed || !rateChartSummary.has_any"
                                     title="Save & Print Slip"
-                                    class="h-7 px-3 text-[11px] font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 disabled:opacity-50 rounded-md transition flex items-center gap-1">
+                                    class="h-7 px-3 text-[11px] font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed rounded-md transition flex items-center gap-1">
                                 <i data-lucide="printer" class="w-3 h-3 text-emerald-600"></i>
                                 <span>Save & Print</span>
                             </button>
 
                             <button type="button" 
                                     @click="submitCollection(false)" 
-                                    :disabled="isSubmitting"
-                                    class="h-7 px-3.5 text-[11px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 rounded-md shadow-xs transition flex items-center gap-1">
+                                    :disabled="isSubmitting || !rateAllowed || !rateChartSummary.has_any"
+                                    class="h-7 px-3.5 text-[11px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-md shadow-xs transition flex items-center gap-1">
                                 <i data-lucide="check" class="w-3 h-3" x-show="!isSubmitting"></i>
                                 <span x-show="!isSubmitting" x-text="isEditMode ? 'Update Entry' : 'Save Entry'"></span>
                                 <span x-show="isSubmitting" x-cloak>Saving...</span>
@@ -1284,7 +1300,11 @@ function milkCollectionManager() {
             existing: []
         },
         activeChartId: @json($initialRateInfo['chart_id'] ?? null),
-        rateChartFeedback: '{{ addslashes($initialRateInfo['chart_name'] ?? 'Rate Chart') }} = ₹{{ number_format($initialRateInfo['rate'] ?? 42.50, 2) }}/L',
+        rateChartSummary: @json($rateChartSummary ?? ['has_any' => true]),
+        rateAllowed: @json($initialRateInfo['allowed'] ?? true),
+        rateError: @json($initialRateInfo['rate_error'] ?? null),
+        autoDetectedMilkType: false,
+        rateChartFeedback: '{{ addslashes($initialRateInfo['chart_name'] ?? 'Rate Chart') }} = ₹{{ number_format($initialRateInfo['rate'] ?? 0, 2) }}/L',
         config: @json($collectionConfig),
         sampleNo: {{ $liveStats['sample_no'] ?? 1 }},
         cans: [],
@@ -1819,10 +1839,16 @@ function milkCollectionManager() {
             .then(res => res.json())
             .then(data => {
                 if (data && typeof data.rate !== 'undefined') {
-                    this.form.applied_rate = parseFloat(data.rate);
+                    this.rateAllowed = (typeof data.allowed !== 'undefined') ? !!data.allowed : true;
+                    this.rateError = data.rate_error || null;
+                    this.autoDetectedMilkType = !!data.auto_detected;
+                    if (data.detected_milk_type) {
+                        this.form.milk_type = data.detected_milk_type;
+                    }
+                    this.form.applied_rate = this.rateAllowed ? parseFloat(data.rate) : 0;
                     this.activeChartId = data.chart_id || null;
                     this.activeChart = {
-                        name: data.chart_name || 'Standard Rate Chart',
+                        name: data.chart_name || 'Rate Chart',
                         effective_date: data.effective_date || '{{ date("d/m/Y") }}',
                         rate_structure: data.rate_structure || this.config.collection_type,
                         details: data.chart_details || null
@@ -1837,20 +1863,16 @@ function milkCollectionManager() {
                         this.form.bonus = parseFloat(data.suggested_bonus || 0);
                         this.form.deduction = parseFloat(data.suggested_deduction || 0);
                     }
-                    this.rateChartFeedback = (data.chart_name || 'Rate Chart') + ' = ₹' + Number(data.rate).toFixed(2) + '/L';
+                    this.rateChartFeedback = this.rateAllowed
+                        ? ((data.chart_name || 'Rate Chart') + ' = ₹' + Number(data.rate).toFixed(2) + '/L')
+                        : (data.rate_error || 'Rate Chart Unavailable');
                     this.applyLiveStatsResponse(data);
                 }
             })
             .catch(() => {
-                let fallbackRate = 38.0;
-                if (this.config.collection_type === 'FAT only') {
-                    fallbackRate = fat * (milkType === 'buffalo' ? 10.5 : 9.5);
-                } else if (this.config.collection_type === 'CLR only') {
-                    fallbackRate = clr * (milkType === 'buffalo' ? 1.85 : 1.45);
-                } else if (milkType === 'buffalo') {
-                    fallbackRate = 55.0;
-                }
-                this.form.applied_rate = parseFloat(fallbackRate.toFixed(2));
+                this.form.applied_rate = 0;
+                this.rateAllowed = false;
+                this.rateError = 'Rate calculate karne me samasya aayi. Kripya Rate Chart check karein.';
             });
         },
 
@@ -1963,6 +1985,10 @@ function milkCollectionManager() {
         },
 
         async submitCollection(printSlip = false, bypassDuplicateCheck = false) {
+            if (!this.rateChartSummary.has_any || !this.rateAllowed) {
+                this.showToast(this.rateError || 'इस डेयरी के लिए Rate Chart सेव नहीं है या Fat निर्धारित सीमा से बाहर है।', 'error');
+                return;
+            }
             if (!this.form.farmer_id) {
                 this.showToast('Please select or enter a Farmer Code first.', 'error');
                 const codeIn = document.getElementById('quick_farmer_code_input');

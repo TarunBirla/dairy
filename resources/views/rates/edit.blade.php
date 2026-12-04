@@ -200,6 +200,16 @@
 
                 </div>
 
+                <!-- Fat Range (Auto Milk Type Detection) -->
+                <div class="flex items-center justify-between text-xs font-medium gap-2">
+                    <label class="w-36 font-bold text-slate-700">Fat Range (%):</label>
+                    <div class="flex-1 flex items-center gap-2">
+                        <input type="number" step="0.01" min="0" max="20" name="min_fat" id="field_min_fat" value="{{ old('min_fat', $chart->min_fat ?? '2.00') }}" placeholder="Min Fat (e.g. 2.00)" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#388e7e] outline-none font-medium text-slate-800">
+                        <span class="text-slate-400 font-bold">–</span>
+                        <input type="number" step="0.01" min="0" max="20" name="max_fat" id="field_max_fat" value="{{ old('max_fat', $chart->max_fat ?? '4.99') }}" placeholder="Max Fat (e.g. 4.99)" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#388e7e] outline-none font-medium text-slate-800">
+                    </div>
+                </div>
+
                 <!-- Default Rule Checkbox -->
                 <div class="pt-1 flex items-center gap-2">
                     <input type="checkbox" name="is_default" id="is_default" value="1" {{ $chart->is_default ? 'checked' : '' }} class="rounded text-[#388e7e] focus:ring-[#388e7e]">

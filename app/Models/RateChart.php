@@ -80,6 +80,85 @@ class RateChart extends Model
         return $this->hasMany(RateCorrection::class);
     }
 
+    /**
+     * Get the configured [min, max] Fat Range for this Rate Chart.
+     * Uses Matrix Slabs -> Fat Steps -> min_fat/max_fat columns.
+     */
+    public function getFatRange(): array
+    {
+        if (($this->calculation_type === 'matrix' || $this->type === 'matrix_slab') && $this->slabs()->exists()) {
+            $min = (float) $this->slabs()->min('fat_from');
+            $max = (float) $this->slabs()->max('fat_to');
+            return ['min' => round($min, 2), 'max' => round($max, 2)];
+        }
+
+        $fatSteps = is_array($this->fat_steps) ? $this->fat_steps : (json_decode($this->fat_steps ?? '[]', true) ?: []);
+        if (!empty($fatSteps)) {
+            $mins = [];
+            $maxs = [];
+            foreach ($fatSteps as $step) {
+                $from = (float) ($step['from'] ?? $step['step'] ?? 0);
+                $to = isset($step['to']) && $step['to'] !== '' && (float) $step['to'] > 0
+                    ? (float) $step['to']
+                    : ((float) $this->max_fat > 0 ? (float) $this->max_fat : $from);
+                $mins[] = $from;
+                $maxs[] = max($from, $to);
+            }
+            if (!empty($mins)) {
+                return ['min' => round(min($mins), 2), 'max' => round(max($maxs), 2)];
+            }
+        }
+
+        $min = (float) ($this->min_fat ?? 0);
+        $max = (float) ($this->max_fat ?? 0);
+        if ($max <= 0) {
+            $max = 15.0;
+        }
+        return ['min' => round($min, 2), 'max' => round($max, 2)];
+    }
+
+    /**
+     * Check whether a given Fat % is supported by this Rate Chart's configured Fat Range.
+     */
+    public function supportsFat(float $fat): bool
+    {
+        if ($fat <= 0) {
+            return false;
+        }
+        $eps = 0.0001;
+
+        if (($this->calculation_type === 'matrix' || $this->type === 'matrix_slab') && $this->slabs()->exists()) {
+            return $this->slabs()
+                ->where('fat_from', '<=', $fat + $eps)
+                ->where('fat_to', '>=', $fat - $eps)
+                ->exists();
+        }
+
+        $fatSteps = is_array($this->fat_steps) ? $this->fat_steps : (json_decode($this->fat_steps ?? '[]', true) ?: []);
+        if (!empty($fatSteps)) {
+            $sorted = collect($fatSteps)->sortBy(fn($s) => (float) ($s['from'] ?? $s['step'] ?? 0))->values()->all();
+            $count = count($sorted);
+            for ($i = 0; $i < $count; $i++) {
+                $from = (float) ($sorted[$i]['from'] ?? $sorted[$i]['step'] ?? 0);
+                if (isset($sorted[$i]['to']) && $sorted[$i]['to'] !== '' && (float) $sorted[$i]['to'] > 0) {
+                    $to = (float) $sorted[$i]['to'];
+                } elseif ($i + 1 < $count) {
+                    $nextFrom = (float) ($sorted[$i + 1]['from'] ?? $sorted[$i + 1]['step'] ?? 0);
+                    $to = max($from, $nextFrom);
+                } else {
+                    $to = ((float) $this->max_fat > 0) ? (float) $this->max_fat : 15.0;
+                }
+                if ($fat >= ($from - $eps) && $fat <= ($to + $eps)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        $range = $this->getFatRange();
+        return $fat >= ($range['min'] - $eps) && $fat <= ($range['max'] + $eps);
+    }
+
     public function calculateRate(float $fat = 0, float $snf = 0, float $clr = 0, ?string $collectionType = null): float
     {
         // Auto-derive SNF or CLR when one is provided and the other is 0
