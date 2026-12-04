@@ -244,6 +244,28 @@ class Farmer extends Model
         $summary = \App\Services\FarmerAccountingService::getFinancialSummary($this);
         $balance = round((float) ($summary['milk_payable'] ?? 0), 2);
         $this->update(['current_balance' => $balance]);
+
+        // 3. Re-sync chronological running balance in farmer_ledgers
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('farmer_ledgers')) {
+                $running = 0.0;
+                $ledgerRows = FarmerLedger::where('farmer_id', $this->id)
+                    ->orderBy('transaction_date', 'asc')
+                    ->orderBy('id', 'asc')
+                    ->get();
+                foreach ($ledgerRows as $row) {
+                    if ($row->type === 'credit') {
+                        $running = round($running + (float) $row->amount, 2);
+                    } else {
+                        $running = round($running - (float) $row->amount, 2);
+                    }
+                    if (abs((float) $row->balance - $running) > 0.01) {
+                        $row->update(['balance' => $running]);
+                    }
+                }
+            }
+        } catch (\Throwable $e) {}
+
         return $balance;
     }
 

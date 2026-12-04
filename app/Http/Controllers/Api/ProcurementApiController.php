@@ -905,15 +905,7 @@ class ProcurementApiController extends Controller
             if (in_array('can_details', $tableCols) && $request->has('can_details')) $updateData['can_details'] = $validated['can_details'];
         } catch (\Throwable $e) {}
 
-        if ($oldFarmer) {
-            $oldFarmer->update(['current_balance' => round((float) $oldFarmer->current_balance - $oldNetAmount, 2)]);
-        }
-
         $item->update($updateData);
-
-        $newFarmer = $newFarmer->fresh();
-        $newBalance = round((float) $newFarmer->current_balance + $newNetAmount, 2);
-        $newFarmer->update(['current_balance' => $newBalance]);
 
         $receiptNum = $item->receipt_number ?? $item->slip_number ?? $item->id;
         $ledger = FarmerLedger::where('reference_type', 'milk_collection')->where('reference_id', $item->id)->first();
@@ -922,7 +914,6 @@ class ProcurementApiController extends Controller
                 'farmer_id' => $newFarmer->id,
                 'transaction_date' => $newDate,
                 'amount' => $newNetAmount,
-                'balance' => $newBalance,
                 'description' => "Milk Collection {$newShift} ({$liters} Ltr @ ₹{$appliedRate}/Ltr) [Updated]",
             ]);
         } else {
@@ -931,12 +922,17 @@ class ProcurementApiController extends Controller
                 'transaction_date' => $newDate,
                 'type' => 'credit',
                 'amount' => $newNetAmount,
-                'balance' => $newBalance,
+                'balance' => 0,
                 'reference_type' => 'milk_collection',
                 'reference_id' => $item->id,
                 'description' => "Milk Collection {$newShift} ({$liters} Ltr @ ₹{$appliedRate}/Ltr) [Updated]",
             ]);
         }
+
+        if ($oldFarmer && $oldFarmer->id !== $newFarmer->id) {
+            $oldFarmer->recalculateBalance();
+        }
+        $newBalance = $newFarmer->recalculateBalance();
 
         AuditLog::log('Updated Milk Collection (API)', 'MilkCollection', $item->id, [
             'receipt' => $receiptNum,

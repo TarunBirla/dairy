@@ -587,4 +587,30 @@ class FarmerAccountingService
             'toDate' => $toDate,
         ];
     }
+
+    /**
+     * Fast batch sync of farmers.current_balance with live pending milk collections + generated unpaid invoices.
+     */
+    public static function syncAllFarmersCurrentBalance(): void
+    {
+        try {
+            $unbilledByFarmer = MilkCollection::where('payment_status', 'pending')
+                ->selectRaw('farmer_id, COALESCE(SUM(net_amount), 0) as amt')
+                ->groupBy('farmer_id')
+                ->pluck('amt', 'farmer_id');
+
+            $unpaidInvByFarmer = FarmerInvoice::where('status', 'generated')
+                ->selectRaw('farmer_id, COALESCE(SUM(net_payment), 0) as amt')
+                ->groupBy('farmer_id')
+                ->pluck('amt', 'farmer_id');
+
+            $farmers = Farmer::all(['id', 'current_balance']);
+            foreach ($farmers as $f) {
+                $expected = round((float) ($unbilledByFarmer[$f->id] ?? 0) + (float) ($unpaidInvByFarmer[$f->id] ?? 0), 2);
+                if (abs((float) ($f->current_balance ?? 0) - $expected) > 0.01) {
+                    Farmer::where('id', $f->id)->update(['current_balance' => $expected]);
+                }
+            }
+        } catch (\Throwable $e) {}
+    }
 }

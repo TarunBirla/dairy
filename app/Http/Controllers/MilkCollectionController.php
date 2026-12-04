@@ -1118,20 +1118,18 @@ class MilkCollectionController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
-        // Update farmer balance and ledger
-        $newBalance = (float) $farmer->current_balance + $net;
-        $farmer->update(['current_balance' => $newBalance]);
-
+        // Update farmer balance and ledger accurately
         FarmerLedger::create([
             'farmer_id' => $farmer->id,
             'transaction_date' => $validated['collection_date'],
             'type' => 'credit',
             'amount' => $net,
-            'balance' => $newBalance,
+            'balance' => (float) $farmer->current_balance + $net,
             'reference_type' => 'milk_collection',
             'reference_id' => $collection->id,
             'description' => "Milk Collection {$validated['shift']} ({$qty} Ltr @ ₹{$appliedRate}/Ltr)",
         ]);
+        $newBalance = $farmer->recalculateBalance();
 
         // Notification
         if ($farmer->user_id) {
@@ -1260,11 +1258,6 @@ class MilkCollectionController extends Controller
             : $charges['total_deductions'];
         $newNet = max(0, round($gross + $bonus - $deduction, 2));
 
-        // Revert old net from old farmer balance
-        if ($oldFarmer) {
-            $oldFarmer->update(['current_balance' => (float) $oldFarmer->current_balance - $oldNet]);
-        }
-
         // Update collection
         $collection->update([
             'farmer_id' => $newFarmer->id,
@@ -1287,18 +1280,13 @@ class MilkCollectionController extends Controller
             'notes' => $validated['notes'] ?? null,
         ]);
 
-        // Apply new net to new farmer balance
-        $newBalance = (float) $newFarmer->current_balance + $newNet;
-        $newFarmer->update(['current_balance' => $newBalance]);
-
-        // Update or create ledger record
+        // Update or create ledger record first, then recalculate canonical balances
         $ledger = FarmerLedger::where('reference_type', 'milk_collection')->where('reference_id', $collection->id)->first();
         if ($ledger) {
             $ledger->update([
                 'farmer_id' => $newFarmer->id,
                 'transaction_date' => $validated['collection_date'],
                 'amount' => $newNet,
-                'balance' => $newBalance,
                 'description' => "Milk Collection {$validated['shift']} ({$qty} Ltr @ ₹{$appliedRate}/Ltr) [Updated]",
             ]);
         } else {
@@ -1307,12 +1295,17 @@ class MilkCollectionController extends Controller
                 'transaction_date' => $validated['collection_date'],
                 'type' => 'credit',
                 'amount' => $newNet,
-                'balance' => $newBalance,
+                'balance' => 0,
                 'reference_type' => 'milk_collection',
                 'reference_id' => $collection->id,
                 'description' => "Milk Collection {$validated['shift']} ({$qty} Ltr @ ₹{$appliedRate}/Ltr) [Updated]",
             ]);
         }
+
+        if ($oldFarmer && $oldFarmer->id !== $newFarmer->id) {
+            $oldFarmer->recalculateBalance();
+        }
+        $newBalance = $newFarmer->recalculateBalance();
 
         AuditLog::log('Updated Milk Collection', 'MilkCollection', $collection->id);
 
@@ -1354,16 +1347,16 @@ class MilkCollectionController extends Controller
             return back()->with('error', $msg);
         }
 
-        if ($farmer) {
-            $farmer->decrement('current_balance', $net);
-        }
-
         FarmerLedger::where('reference_type', 'milk_collection')
             ->where('reference_id', $collection->id)
             ->delete();
 
         $receipt = $collection->receipt_number;
         $collection->delete();
+
+        if ($farmer) {
+            $farmer->recalculateBalance();
+        }
 
         AuditLog::log('Deleted Milk Collection', 'MilkCollection', $collection->id);
 
@@ -1384,6 +1377,10 @@ class MilkCollectionController extends Controller
     public function slip(MilkCollection $collection)
     {
         $collection->load(['farmer', 'collectionCenter', 'operator']);
+        if ($collection->farmer) {
+            $collection->farmer->recalculateBalance();
+            $collection->farmer->refresh();
+        }
         return view('collections.slip', compact('collection'));
     }
 }

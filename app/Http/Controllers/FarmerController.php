@@ -20,6 +20,8 @@ class FarmerController extends Controller
      */
     public function index(Request $request)
     {
+        \App\Services\FarmerAccountingService::syncAllFarmersCurrentBalance();
+
         $query = Farmer::with(['collectionCenter', 'rateChart', 'route']);
 
         // Search Filter (English name, Hindi name, code, phone, village, vehicle)
@@ -296,6 +298,7 @@ class FarmerController extends Controller
      */
     public function show(Request $request, Farmer $farmer)
     {
+        $farmer->recalculateBalance();
         $farmer->load(['collectionCenter', 'rateChart', 'route', 'advances', 'settlements']);
         $collections = MilkCollection::where('farmer_id', $farmer->id)->latest()->take(20)->get();
         $ledgers = FarmerLedger::where('farmer_id', $farmer->id)->latest()->take(30)->get();
