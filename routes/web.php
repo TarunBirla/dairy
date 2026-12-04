@@ -53,6 +53,9 @@ Route::get('/contact', [WebsiteController::class, 'contact'])->name('contact');
 // Public / Guest Auth Routes
 Route::get('login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('login', [AuthController::class, 'login'])->name('login.post');
+Route::get('register', [AuthController::class, 'showDairyRegister'])->name('register.dairy');
+Route::post('register/send-otp', [AuthController::class, 'sendRegisterOtp'])->name('register.dairy.send-otp');
+Route::post('register', [AuthController::class, 'registerDairy'])->name('register.dairy.submit');
 Route::get('forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
 Route::post('forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email');
 Route::get('reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');

@@ -213,6 +213,15 @@
                         <span>Sign In to Dashboard / लॉगिन करें</span>
                         <i data-lucide="arrow-right" class="w-4 h-4"></i>
                     </button>
+
+                    <!-- Create New Dairy Account Link -->
+                    <div class="pt-2">
+                        <a href="{{ route('register.dairy') }}"
+                           class="w-full py-2.5 px-4 bg-[#eef4ff] hover:bg-[#dbe8ff] text-[#002e79] border border-[#002e79]/25 font-bold text-xs rounded-xl transition flex items-center justify-center gap-2">
+                            <i data-lucide="building-2" class="w-4 h-4"></i>
+                            <span>Create Dairy Account / नई डेयरी रजिस्टर करें</span>
+                        </a>
+                    </div>
                 </form>
             </div>
 

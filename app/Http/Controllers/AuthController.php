@@ -11,7 +11,11 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use App\Models\Branch;
+use App\Models\CollectionCenter;
 use App\Models\Dairy;
+use App\Models\DairySubscription;
+use App\Models\SubscriptionModule;
 use App\Models\User;
 use App\Models\AuditLog;
 
@@ -419,5 +423,392 @@ class AuthController extends Controller
 
         return redirect()->route('login')
             ->with('success', '🎉 आपका पासवर्ड सफलतापूर्वक अपडेट हो गया है! अब नए पासवर्ड से लॉगिन करें।');
+    }
+
+    /**
+     * Show 3-Step Self-Service Dairy Registration Page
+     */
+    public function showDairyRegister()
+    {
+        if (Auth::check()) {
+            return redirect()->route('dashboard');
+        }
+
+        try {
+            if (!Schema::hasTable('subscription_modules') || !Schema::hasTable('dairy_subscriptions')) {
+                DairySubscription::ensureTablesAndSeed();
+            }
+        } catch (\Throwable $e) {
+            // ignore on clean boot
+        }
+
+        $modules = collect();
+        try {
+            if (Schema::hasTable('subscription_modules')) {
+                $modules = SubscriptionModule::where('status', 'active')
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->get();
+            }
+        } catch (\Throwable $e) {
+            $modules = collect();
+        }
+
+        $states = [
+            'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
+            'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand',
+            'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur',
+            'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab',
+            'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura',
+            'Uttar Pradesh', 'Uttarakhand', 'West Bengal',
+            'Andaman & Nicobar Islands', 'Chandigarh', 'Dadra & Nagar Haveli and Daman & Diu',
+            'Delhi', 'Jammu & Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry',
+        ];
+
+        $collectionTypes = [
+            'FAT only',
+            'CLR only',
+            'FAT + SNF',
+            'FAT + CLR',
+            'FAT + CLR + Auto SNF',
+            'FAT + SNF + Auto CLR',
+            'Liter Only',
+        ];
+
+        $milkTypes = [
+            'Cow',
+            'Buffalo',
+            'Cow + Buffalo',
+        ];
+
+        $collectionShifts = [
+            'Morning',
+            'Evening',
+            'Morning + Evening',
+            'Auto (Morning + Evening)',
+        ];
+
+        $paymentPeriods = [
+            '01-10, 11-20, 21-ME',
+            '01-15, 16-ME',
+            '01-ME',
+            '01-05, 06-10, 11-15, 16-20, 21-25, 26-ME',
+            '05-15, 16-25, 26-05',
+            'Monday',
+            'Tuesday',
+            'Wednesday',
+            'Thursday',
+            'Friday',
+            'Saturday',
+            'Sunday',
+        ];
+
+        return view('auth.register', compact(
+            'modules',
+            'states',
+            'collectionTypes',
+            'milkTypes',
+            'collectionShifts',
+            'paymentPeriods'
+        ));
+    }
+
+    /**
+     * Step 1 AJAX: Validate personal info, check email/mobile uniqueness, and issue default OTP (1234).
+     */
+    public function sendRegisterOtp(Request $request)
+    {
+        $email = strtolower(trim((string) $request->input('email', '')));
+        $mobileRaw = trim((string) $request->input('mobile', ''));
+        $digits = preg_replace('/[^0-9]/', '', $mobileRaw);
+        $mobile = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+
+        $request->merge([
+            'email' => $email,
+            'mobile' => $mobile,
+        ]);
+
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'first_name' => 'required|string|max:100',
+            'last_name' => 'required|string|max:100',
+            'email' => 'required|email|max:255',
+            'mobile' => 'required|digits:10',
+            'accept_terms' => 'accepted',
+            'accept_privacy' => 'accepted',
+            'referral_code' => 'nullable|string|max:50',
+        ], [
+            'first_name.required' => 'कृपया अपना First Name दर्ज करें।',
+            'last_name.required' => 'कृपया अपना Last Name दर्ज करें।',
+            'email.required' => 'कृपया लॉगिन के लिए Email दर्ज करें।',
+            'email.email' => 'कृपया मान्य (Valid) Email पता दर्ज करें।',
+            'mobile.required' => 'कृपया Mobile नंबर दर्ज करें।',
+            'mobile.digits' => 'कृपया 10 अंकों का सही Mobile नंबर दर्ज करें।',
+            'accept_terms.accepted' => 'कृपया Terms & Conditions स्वीकार करें।',
+            'accept_privacy.accepted' => 'कृपया Privacy Policy स्वीकार करें।',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        if (User::whereRaw('LOWER(email) = ?', [$email])->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => "यह Email ({$email}) पहले से पंजीकृत है। कृपया दूसरा Email दर्ज करें या Login करें।",
+                'errors' => ['email' => ["Email already registered."]],
+            ], 422);
+        }
+
+        $phoneCandidates = [$mobile, '0' . $mobile, '91' . $mobile, '+91' . $mobile];
+        if (User::whereIn('phone', $phoneCandidates)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => "यह Mobile नंबर ({$mobile}) पहले से पंजीकृत है। कृपया दूसरा नंबर दर्ज करें।",
+                'errors' => ['mobile' => ["Mobile number already registered."]],
+            ], 422);
+        }
+
+        $defaultOtp = '1234';
+        $request->session()->put('dairy_register_otp', [
+            'otp' => $defaultOtp,
+            'email' => $email,
+            'mobile' => $mobile,
+            'issued_at' => now()->timestamp,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "OTP ({$mobile}) के लिए तैयार है! कृपया नीचे OTP (1234) और पासवर्ड दर्ज करें।",
+            'otp_hint' => $defaultOtp,
+        ]);
+    }
+
+    /**
+     * Step 3 Finish: Verify OTP, create Dairy + Dairy Admin + Branch + Center + 7-Day Free Trial Subscription.
+     */
+    public function registerDairy(Request $request)
+    {
+        if (Auth::check()) {
+            return redirect()->route('dashboard');
+        }
+
+        $email = strtolower(trim((string) $request->input('email', '')));
+        $mobileRaw = trim((string) $request->input('mobile', ''));
+        $digits = preg_replace('/[^0-9]/', '', $mobileRaw);
+        $mobile = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+
+        $request->merge([
+            'email' => $email,
+            'mobile' => $mobile,
+            'otp' => trim((string) $request->input('otp', '')),
+        ]);
+
+        $validated = $request->validate([
+            'first_name' => 'required|string|max:100',
+            'last_name' => 'required|string|max:100',
+            'email' => 'required|email|max:255',
+            'mobile' => 'required|digits:10',
+            'otp' => 'required|string|max:10',
+            'password' => 'required|string|min:6|confirmed',
+            'accept_terms' => 'accepted',
+            'accept_privacy' => 'accepted',
+            'referral_code' => 'nullable|string|max:50',
+            'dairy_name' => 'required|string|max:255',
+            'village' => 'required|string|max:120',
+            'taluka' => 'nullable|string|max:120',
+            'district' => 'required|string|max:120',
+            'state' => 'required|string|max:120',
+            'collection_type' => 'required|string|max:100',
+            'milk_type' => 'required|string|max:100',
+            'collection_shift' => 'required|string|max:100',
+            'payment_period' => 'required|string|max:100',
+        ], [
+            'first_name.required' => 'First Name आवश्यक है।',
+            'last_name.required' => 'Last Name आवश्यक है।',
+            'email.required' => 'Email आवश्यक है।',
+            'mobile.digits' => '10 अंकों का मान्य Mobile नंबर दर्ज करें।',
+            'otp.required' => 'कृपया OTP दर्ज करें (Default: 1234)।',
+            'password.required' => 'कृपया कम से कम 6 अक्षरों का Password सेट करें।',
+            'password.min' => 'Password कम से कम 6 अक्षरों का होना चाहिए।',
+            'password.confirmed' => 'Password और Confirm Password मेल नहीं खा रहे हैं।',
+            'dairy_name.required' => 'कृपया Dairy Name दर्ज करें।',
+            'village.required' => 'कृपया Village दर्ज करें।',
+            'district.required' => 'कृपया District दर्ज करें।',
+            'state.required' => 'कृपया State चुनें।',
+        ]);
+
+        $sessionOtp = $request->session()->get('dairy_register_otp.otp', '1234');
+        if ($validated['otp'] !== '1234' && $validated['otp'] !== (string) $sessionOtp) {
+            return back()->withInput($request->except(['password', 'password_confirmation']))
+                ->withErrors(['otp' => 'गलत OTP दर्ज किया गया है। कृपया सही OTP (1234) दर्ज करें।']);
+        }
+
+        if (User::whereRaw('LOWER(email) = ?', [$email])->exists()) {
+            return back()->withInput($request->except(['password', 'password_confirmation']))
+                ->withErrors(['email' => "Email '{$email}' पहले से किसी खाते में पंजीकृत है।"]);
+        }
+
+        $phoneCandidates = [$mobile, '0' . $mobile, '91' . $mobile, '+91' . $mobile];
+        if (User::whereIn('phone', $phoneCandidates)->exists()) {
+            return back()->withInput($request->except(['password', 'password_confirmation']))
+                ->withErrors(['mobile' => "Mobile नंबर '{$mobile}' पहले से पंजीकृत है।"]);
+        }
+
+        try {
+            if (!Schema::hasTable('dairies')) {
+                Dairy::ensureMultiDairySetup();
+            }
+            if (!Schema::hasTable('dairy_subscriptions')) {
+                DairySubscription::ensureTablesAndSeed();
+            }
+
+            $result = DB::transaction(function () use ($validated, $email, $mobile) {
+                // Free up soft-deleted email/phone collision if any
+                $trashedEmail = User::onlyTrashed()->whereRaw('LOWER(email) = ?', [$email])->first();
+                if ($trashedEmail) {
+                    $trashedEmail->email = 'del_' . $trashedEmail->id . '_' . time() . '_' . $trashedEmail->email;
+                    $trashedEmail->save();
+                }
+                $trashedPhone = User::onlyTrashed()->where('phone', $mobile)->first();
+                if ($trashedPhone) {
+                    $trashedPhone->phone = null;
+                    $trashedPhone->save();
+                }
+
+                // Generate unique Dairy Code e.g. SDW-1042
+                $prefix = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $validated['dairy_name']), 0, 3)) ?: 'SDW';
+                do {
+                    $dairyCode = $prefix . '-' . rand(1000, 9999);
+                } while (Dairy::withTrashed()->where('code', $dairyCode)->exists());
+
+                $ownerFullName = trim($validated['first_name'] . ' ' . $validated['last_name']);
+                $fullAddress = implode(', ', array_filter([
+                    $validated['village'],
+                    $validated['taluka'] ?? null,
+                    $validated['district'],
+                    $validated['state'],
+                ]));
+
+                $trialEndDate = Carbon::today()->addDays(7)->toDateString();
+
+                $dairy = Dairy::create([
+                    'name' => $validated['dairy_name'],
+                    'code' => $dairyCode,
+                    'owner_name' => $ownerFullName,
+                    'phone' => $mobile,
+                    'email' => $email,
+                    'address' => $fullAddress,
+                    'city' => $validated['district'],
+                    'state' => $validated['state'],
+                    'morning_shift_time' => '06:00 - 09:30',
+                    'evening_shift_time' => '17:00 - 20:30',
+                    'status' => 'active',
+                    'subscription_end_date' => $trialEndDate,
+                    'settings' => [
+                        'first_name' => $validated['first_name'],
+                        'last_name' => $validated['last_name'],
+                        'village' => $validated['village'],
+                        'taluka' => $validated['taluka'] ?? null,
+                        'district' => $validated['district'],
+                        'state' => $validated['state'],
+                        'referral_code' => $validated['referral_code'] ?? null,
+                        'collection_type' => $validated['collection_type'],
+                        'milk_type' => $validated['milk_type'],
+                        'collection_shift' => $validated['collection_shift'],
+                        'payment_period' => $validated['payment_period'],
+                        'registered_via' => 'self_signup_wizard',
+                    ],
+                ]);
+
+                $user = User::create([
+                    'name' => $ownerFullName,
+                    'email' => $email,
+                    'phone' => $mobile,
+                    'password' => Hash::make($validated['password']),
+                    'role' => User::ROLE_DAIRY_ADMIN,
+                    'dairy_id' => $dairy->id,
+                    'status' => 'active',
+                ]);
+
+                // Default Main Branch for the newly registered dairy
+                $branch = Branch::create([
+                    'dairy_id' => $dairy->id,
+                    'name' => $validated['dairy_name'] . ' - Main Branch',
+                    'code' => $dairyCode . '-BR1',
+                    'phone' => $mobile,
+                    'email' => $email,
+                    'address' => $fullAddress,
+                    'city' => $validated['district'],
+                    'manager_id' => $user->id,
+                    'status' => 'active',
+                ]);
+
+                // Default Collection Center for the newly registered dairy
+                CollectionCenter::create([
+                    'dairy_id' => $dairy->id,
+                    'branch_id' => $branch->id,
+                    'name' => $validated['dairy_name'] . ' Collection Center',
+                    'code' => $dairyCode . '-CC1',
+                    'location' => $fullAddress,
+                    'morning_shift_time' => '06:00 - 09:30',
+                    'evening_shift_time' => '17:00 - 20:30',
+                    'operator_id' => $user->id,
+                    'status' => 'active',
+                ]);
+
+                // Activate 7 Days Free Trial with all active modules
+                $allModules = [];
+                if (Schema::hasTable('subscription_modules')) {
+                    $allModules = SubscriptionModule::where('status', 'active')
+                        ->orderBy('sort_order')
+                        ->pluck('code')
+                        ->toArray();
+                }
+                if (empty($allModules)) {
+                    $allModules = ['procurement', 'milk_sales', 'fleet', 'products', 'expenses', 'pos_billing', 'delivery', 'staff', 'reports'];
+                }
+
+                DairySubscription::create([
+                    'dairy_id' => $dairy->id,
+                    'plan_name' => '7 Days Free Trial',
+                    'modules' => $allModules,
+                    'start_date' => Carbon::today()->toDateString(),
+                    'end_date' => $trialEndDate,
+                    'price_per_month' => 0.00,
+                    'total_amount' => 0.00,
+                    'payment_status' => 'paid',
+                    'status' => 'active',
+                    'notes' => 'Auto-activated 7 Days Free Trial during self-registration.' . (!empty($validated['referral_code']) ? ' Referral: ' . $validated['referral_code'] : ''),
+                ]);
+
+                return [$dairy, $user];
+            });
+
+            [$dairy, $user] = $result;
+
+            $request->session()->forget('dairy_register_otp');
+
+            Auth::login($user);
+            $request->session()->regenerate();
+            $request->session()->put('active_dairy_id', $dairy->id);
+            $request->session()->put('impersonating_dairy_name', $dairy->name);
+            $request->session()->put('impersonating_dairy_code', $dairy->code);
+
+            AuditLog::log('Self Registered New Dairy', 'Dairy', $dairy->id, [
+                'code' => $dairy->code,
+                'email' => $user->email,
+                'mobile' => $user->phone,
+            ]);
+
+            return redirect()->route('dashboard')
+                ->with('success', "🎉 बधाई हो {$user->name}! आपकी डेयरी '{$dairy->name}' ({$dairy->code}) सफलतापूर्वक रजिस्टर हो गई है और 7 Days Free Trial चालू हो गया है!");
+        } catch (\Throwable $e) {
+            return back()->withInput($request->except(['password', 'password_confirmation']))
+                ->withErrors(['register' => 'रजिस्ट्रेशन के दौरान त्रुटि आई: ' . $e->getMessage()]);
+        }
     }
 }
