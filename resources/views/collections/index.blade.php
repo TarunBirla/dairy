@@ -174,11 +174,29 @@
                         <!-- Collection Date -->
                         <div>
                             <label class="block text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-0.5">Collection Date</label>
-                            <input type="date" 
-                                   x-model="form.collection_date" 
-                                   @change="triggerRateCalculation()"
-                                   required
-                                   class="w-full h-7 px-2 text-[11px] font-bold text-slate-800 border border-slate-200 rounded-md bg-slate-50 focus:bg-white focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none transition">
+                            <div class="relative flex items-center">
+                                <input type="text"
+                                       x-model="collectionDateDisplay"
+                                       @input="onCollectionDateDisplayInput()"
+                                       @blur="syncCollectionDateDisplay()"
+                                       placeholder="DD/MM/YYYY"
+                                       maxlength="10"
+                                       required
+                                       class="w-full h-7 pl-2 pr-7 text-[11px] font-bold text-slate-800 border border-slate-200 rounded-md bg-slate-50 focus:bg-white focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none transition">
+                                <button type="button"
+                                        @click="$refs.nativeCollectionDate.showPicker ? $refs.nativeCollectionDate.showPicker() : $refs.nativeCollectionDate.click()"
+                                        title="Select Date"
+                                        tabindex="-1"
+                                        class="absolute right-1.5 text-slate-500 hover:text-emerald-600 cursor-pointer">
+                                    <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <input type="date"
+                                       x-ref="nativeCollectionDate"
+                                       x-model="form.collection_date"
+                                       @change="syncCollectionDateDisplay(); triggerRateCalculation();"
+                                       class="sr-only"
+                                       tabindex="-1">
+                            </div>
                         </div>
 
                         <!-- Shift -->
@@ -714,17 +732,43 @@
                            class="h-7 pl-6 pr-2 text-[11px] bg-slate-50 border border-slate-200 rounded-md text-slate-700 placeholder-slate-400 w-36 sm:w-40 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:bg-white transition">
                 </div>
 
-                <input type="date"
-                       name="from_date"
-                       value="{{ request('from_date') }}"
-                       title="From Date"
-                       class="h-7 px-1.5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
+                <div x-data="{
+                         iso: '{{ request('from_date') }}',
+                         disp: '{{ request('from_date') ? \Carbon\Carbon::parse(request('from_date'))->format('d/m/Y') : '' }}',
+                         toDisp(v) { if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const p = v.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; },
+                         onDisp() {
+                             const m = this.disp.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+                             if (m) this.iso = m[3]+'-'+m[2]+'-'+m[1];
+                             else if (!this.disp.trim()) this.iso = '';
+                         }
+                     }" class="relative flex items-center">
+                    <input type="hidden" name="from_date" :value="iso">
+                    <input type="text" x-model="disp" @input="onDisp()" placeholder="dd/mm/yyyy" maxlength="10" title="From Date (DD/MM/YYYY)"
+                           class="h-7 w-24 pl-1.5 pr-5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
+                    <button type="button" @click="$refs.pkFrom.showPicker ? $refs.pkFrom.showPicker() : $refs.pkFrom.click()" class="absolute right-1 text-slate-400 hover:text-emerald-600 cursor-pointer" tabindex="-1">
+                        <i data-lucide="calendar" class="w-3 h-3"></i>
+                    </button>
+                    <input type="date" x-ref="pkFrom" x-model="iso" @change="disp = toDisp(iso)" class="sr-only" tabindex="-1">
+                </div>
 
-                <input type="date"
-                       name="to_date"
-                       value="{{ request('to_date') }}"
-                       title="To Date"
-                       class="h-7 px-1.5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
+                <div x-data="{
+                         iso: '{{ request('to_date') }}',
+                         disp: '{{ request('to_date') ? \Carbon\Carbon::parse(request('to_date'))->format('d/m/Y') : '' }}',
+                         toDisp(v) { if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const p = v.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; },
+                         onDisp() {
+                             const m = this.disp.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+                             if (m) this.iso = m[3]+'-'+m[2]+'-'+m[1];
+                             else if (!this.disp.trim()) this.iso = '';
+                         }
+                     }" class="relative flex items-center">
+                    <input type="hidden" name="to_date" :value="iso">
+                    <input type="text" x-model="disp" @input="onDisp()" placeholder="dd/mm/yyyy" maxlength="10" title="To Date (DD/MM/YYYY)"
+                           class="h-7 w-24 pl-1.5 pr-5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
+                    <button type="button" @click="$refs.pkTo.showPicker ? $refs.pkTo.showPicker() : $refs.pkTo.click()" class="absolute right-1 text-slate-400 hover:text-emerald-600 cursor-pointer" tabindex="-1">
+                        <i data-lucide="calendar" class="w-3 h-3"></i>
+                    </button>
+                    <input type="date" x-ref="pkTo" x-model="iso" @change="disp = toDisp(iso)" class="sr-only" tabindex="-1">
+                </div>
 
                 <select name="shift" class="h-7 px-1.5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
                     <option value="">All Shifts</option>
@@ -1287,6 +1331,8 @@ function milkCollectionManager() {
             animal: '{{ $collectionConfig['default_milk_type'] }}'
         },
 
+        collectionDateDisplay: '{{ \Carbon\Carbon::parse($today)->format('d/m/Y') }}',
+
         form: {
             id: null,
             receipt_number: '{{ $nextReceipt }}',
@@ -1296,13 +1342,47 @@ function milkCollectionManager() {
             shift: '{{ $currentShift }}',
             milk_type: '{{ $collectionConfig['default_milk_type'] }}',
             quantity_liters: '',
-            fat: 4.0,
-            clr: 28.0,
-            snf: 8.5,
+            fat: '',
+            clr: '',
+            snf: '',
             bonus: 0,
             deduction: 0,
-            applied_rate: {{ (float) ($initialRateInfo['rate'] ?? 38.00) }},
+            applied_rate: {{ (float) ($initialRateInfo['rate'] ?? 0) }},
             notes: ''
+        },
+
+        formatDateToDisplay(isoDate) {
+            if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
+            const parts = isoDate.split('-');
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        },
+
+        syncCollectionDateDisplay() {
+            this.collectionDateDisplay = this.formatDateToDisplay(this.form.collection_date);
+        },
+
+        onCollectionDateDisplayInput() {
+            let val = (this.collectionDateDisplay || '').replace(/[^\d/]/g, '');
+            const digits = val.replace(/\//g, '');
+            if (digits.length >= 2 && digits.length <= 4 && !val.includes('/')) {
+                val = digits.slice(0, 2) + '/' + digits.slice(2);
+            } else if (digits.length > 4 && val.split('/').length < 3) {
+                val = digits.slice(0, 2) + '/' + digits.slice(2, 4) + '/' + digits.slice(4, 8);
+            }
+            this.collectionDateDisplay = val;
+            const m = val.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+            if (m) {
+                const dd = parseInt(m[1], 10);
+                const mm = parseInt(m[2], 10);
+                const yyyy = parseInt(m[3], 10);
+                if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31 && yyyy >= 2000) {
+                    const iso = `${m[3]}-${m[2]}-${m[1]}`;
+                    if (this.form.collection_date !== iso) {
+                        this.form.collection_date = iso;
+                        this.triggerRateCalculation();
+                    }
+                }
+            }
         },
 
         init() {
@@ -1799,6 +1879,8 @@ function milkCollectionManager() {
                 this.chooseFarmer(f);
             }
 
+            this.syncCollectionDateDisplay();
+
             document.getElementById('collection-entry-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
             this.$nextTick(() => {
                 if (window.lucide) window.lucide.createIcons();
@@ -1826,14 +1908,15 @@ function milkCollectionManager() {
                 shift: '{{ $currentShift }}',
                 milk_type: this.config.default_milk_type || 'cow',
                 quantity_liters: '',
-                fat: 4.0,
-                clr: 28.0,
-                snf: 8.5,
+                fat: '',
+                clr: '',
+                snf: '',
                 bonus: 0,
                 deduction: 0,
-                applied_rate: 38.00,
+                applied_rate: 0,
                 notes: ''
             };
+            this.syncCollectionDateDisplay();
             this.quickFarmerCode = '';
             this.farmerSearchText = '';
             this.farmerDropdownOpen = false;
@@ -1851,6 +1934,10 @@ function milkCollectionManager() {
             this.form.id = null;
             this.form.farmer_id = '';
             this.form.quantity_liters = '';
+            this.form.fat = '';
+            this.form.clr = '';
+            this.form.snf = '';
+            this.form.applied_rate = 0;
             this.form.notes = '';
             this.form.bonus = 0;
             this.form.deduction = 0;

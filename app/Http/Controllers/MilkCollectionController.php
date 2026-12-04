@@ -93,6 +93,20 @@ class MilkCollectionController extends Controller
         } else {
             $allowedMilkTypes = ['cow', 'buffalo'];
             $defaultMilkType = 'cow';
+            // Respect default collection rate chart if user set Buffalo as default (and no Cow default exists)
+            $hasCowDefault = RateChart::where('status', 'active')
+                ->where(function ($q) { $q->where('category', 'collection')->orWhereNull('category')->orWhere('category', ''); })
+                ->where('milk_type', 'cow')
+                ->where('is_default', true)
+                ->exists();
+            $hasBuffaloDefault = RateChart::where('status', 'active')
+                ->where(function ($q) { $q->where('category', 'collection')->orWhereNull('category')->orWhere('category', ''); })
+                ->where('milk_type', 'buffalo')
+                ->where('is_default', true)
+                ->exists();
+            if ($hasBuffaloDefault && !$hasCowDefault) {
+                $defaultMilkType = 'buffalo';
+            }
         }
 
         $autoShift = (date('H') >= 14) ? 'evening' : 'morning';
@@ -258,22 +272,50 @@ class MilkCollectionController extends Controller
                         default => 'fat_snf',
                     };
 
-                    $chart = RateChart::where('milk_type', $milkType)
-                        ->where('status', 'active')
-                        ->where('format', $preferredFormat)
-                        ->orderByDesc('is_default')
+                    $collectionChartsQuery = function () {
+                        return RateChart::where('status', 'active')
+                            ->where(function ($q) {
+                                $q->where('category', 'collection')
+                                    ->orWhereNull('category')
+                                    ->orWhere('category', '');
+                            });
+                    };
+
+                    // Priority 1: Explicit Default Rate Chart for this milk_type (regardless of format)
+                    $chart = $collectionChartsQuery()
+                        ->where('milk_type', $milkType)
+                        ->where('is_default', true)
+                        ->orderByRaw('CASE WHEN format = ? THEN 0 ELSE 1 END', [$preferredFormat])
                         ->latest('id')
                         ->first();
 
+                    // Priority 2: Explicit Default Rate Chart for mixed/both/all milk_type
                     if (!$chart) {
-                        $chart = RateChart::where('milk_type', $milkType)
-                            ->where('status', 'active')
-                            ->orderByDesc('is_default')
+                        $chart = $collectionChartsQuery()
+                            ->whereIn('milk_type', ['mixed', 'both', 'all'])
+                            ->where('is_default', true)
+                            ->orderByRaw('CASE WHEN format = ? THEN 0 ELSE 1 END', [$preferredFormat])
+                            ->latest('id')
+                            ->first();
+                    }
+
+                    // Priority 3: Active chart matching milk_type + preferred format
+                    if (!$chart) {
+                        $chart = $collectionChartsQuery()
+                            ->where('milk_type', $milkType)
+                            ->where('format', $preferredFormat)
+                            ->latest('id')
+                            ->first();
+                    }
+
+                    // Priority 4: Any active chart for milk_type or mixed/both/all
+                    if (!$chart) {
+                        $chart = $collectionChartsQuery()
+                            ->where('milk_type', $milkType)
                             ->latest('id')
                             ->first()
-                            ?? RateChart::whereIn('milk_type', [$milkType, 'mixed', 'both'])
-                                ->where('status', 'active')
-                                ->orderByDesc('is_default')
+                            ?? $collectionChartsQuery()
+                                ->whereIn('milk_type', [$milkType, 'mixed', 'both', 'all'])
                                 ->latest('id')
                                 ->first();
                     }
@@ -495,7 +537,7 @@ class MilkCollectionController extends Controller
         return [
             'sample_no' => $sampleNo,
             'shift_summary' => [
-                'date_label' => $dateStr . ' - ' . ucfirst($shift),
+                'date_label' => Carbon::parse($dateStr)->format('d/m/Y') . ' - ' . ucfirst($shift),
                 'cow' => [
                     'members' => $cowMembers,
                     'milk' => number_format($cowMilk, 2, '.', ''),
@@ -643,9 +685,9 @@ class MilkCollectionController extends Controller
 
         $liveStats = $this->getShiftAndPreviousStats($today, $currentShift, null);
         $initialRateInfo = $this->resolveCollectionRate(
-            4.0,
-            8.5,
-            28.0,
+            0.0,
+            0.0,
+            0.0,
             $collectionConfig['default_milk_type'],
             null,
             $centers->first()->id ?? null,

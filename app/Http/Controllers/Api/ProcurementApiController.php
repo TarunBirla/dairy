@@ -90,6 +90,19 @@ class ProcurementApiController extends Controller
         } else {
             $allowedMilkTypes = ['cow', 'buffalo'];
             $defaultMilkType = 'cow';
+            $hasCowDefault = RateChart::where('status', 'active')
+                ->where(function ($q) { $q->where('category', 'collection')->orWhereNull('category')->orWhere('category', ''); })
+                ->where('milk_type', 'cow')
+                ->where('is_default', true)
+                ->exists();
+            $hasBuffaloDefault = RateChart::where('status', 'active')
+                ->where(function ($q) { $q->where('category', 'collection')->orWhereNull('category')->orWhere('category', ''); })
+                ->where('milk_type', 'buffalo')
+                ->where('is_default', true)
+                ->exists();
+            if ($hasBuffaloDefault && !$hasCowDefault) {
+                $defaultMilkType = 'buffalo';
+            }
         }
 
         $autoShift = (date('H') >= 14) ? 'evening' : 'morning';
@@ -243,15 +256,38 @@ class ProcurementApiController extends Controller
                         'Liter Only' => 'fixed_rate',
                         default => 'fat_snf',
                     };
-                    $chart = RateChart::where('milk_type', $milkType)
-                        ->where('status', 'active')
-                        ->where('format', $preferredFormat)
-                        ->orderByDesc('is_default')
+                    $collectionChartsQuery = function () {
+                        return RateChart::where('status', 'active')
+                            ->where(function ($q) {
+                                $q->where('category', 'collection')
+                                    ->orWhereNull('category')
+                                    ->orWhere('category', '');
+                            });
+                    };
+                    $chart = $collectionChartsQuery()
+                        ->where('milk_type', $milkType)
+                        ->where('is_default', true)
+                        ->orderByRaw('CASE WHEN format = ? THEN 0 ELSE 1 END', [$preferredFormat])
                         ->latest('id')
                         ->first();
                     if (!$chart) {
-                        $chart = RateChart::where('milk_type', $milkType)->where('status', 'active')->orderByDesc('is_default')->latest('id')->first()
-                            ?? RateChart::whereIn('milk_type', [$milkType, 'mixed', 'both'])->where('status', 'active')->orderByDesc('is_default')->latest('id')->first();
+                        $chart = $collectionChartsQuery()
+                            ->whereIn('milk_type', ['mixed', 'both', 'all'])
+                            ->where('is_default', true)
+                            ->orderByRaw('CASE WHEN format = ? THEN 0 ELSE 1 END', [$preferredFormat])
+                            ->latest('id')
+                            ->first();
+                    }
+                    if (!$chart) {
+                        $chart = $collectionChartsQuery()
+                            ->where('milk_type', $milkType)
+                            ->where('format', $preferredFormat)
+                            ->latest('id')
+                            ->first();
+                    }
+                    if (!$chart) {
+                        $chart = $collectionChartsQuery()->where('milk_type', $milkType)->latest('id')->first()
+                            ?? $collectionChartsQuery()->whereIn('milk_type', [$milkType, 'mixed', 'both', 'all'])->latest('id')->first();
                     }
                 }
             }
