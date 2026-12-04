@@ -552,7 +552,16 @@
                                 <i data-lucide="layers" class="w-4 h-4 text-purple-600"></i>
                                 <span>Subscriptions (सदस्यता)</span>
                             </div>
-                            <span class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold uppercase bg-emerald-100 text-emerald-800">Plans</span>
+                            <span class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold uppercase bg-emerald-100 text-emerald-800">Dairy</span>
+                        </a>
+
+                        <!-- 5. Plans (CRUD) -->
+                        <a href="{{ route('superadmin.plans.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('superadmin.plans.*') ? 'bg-purple-100 text-purple-900 font-bold border border-purple-200' : 'text-slate-700 hover:bg-purple-50 hover:text-purple-900' }}">
+                            <div class="flex items-center gap-2.5">
+                                <i data-lucide="package" class="w-4 h-4 text-purple-600"></i>
+                                <span>Plans (प्लान्स CRUD)</span>
+                            </div>
+                            <span class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold uppercase bg-amber-100 text-amber-800">Plans</span>
                         </a>
                     </div>
                 </div>

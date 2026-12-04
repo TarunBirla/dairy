@@ -16,6 +16,7 @@ use App\Models\CollectionCenter;
 use App\Models\Dairy;
 use App\Models\DairySubscription;
 use App\Models\SubscriptionModule;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Models\AuditLog;
 
@@ -438,8 +439,23 @@ class AuthController extends Controller
             if (!Schema::hasTable('subscription_modules') || !Schema::hasTable('dairy_subscriptions')) {
                 DairySubscription::ensureTablesAndSeed();
             }
+            if (!Schema::hasTable('subscription_plans')) {
+                SubscriptionPlan::ensurePlansTableAndSeed();
+            }
         } catch (\Throwable $e) {
             // ignore on clean boot
+        }
+
+        $plans = collect();
+        try {
+            if (Schema::hasTable('subscription_plans')) {
+                $plans = SubscriptionPlan::where('is_active', true)
+                    ->orderBy('sort_order')
+                    ->orderBy('id')
+                    ->get();
+            }
+        } catch (\Throwable $e) {
+            $plans = collect();
         }
 
         $modules = collect();
@@ -504,6 +520,7 @@ class AuthController extends Controller
         ];
 
         return view('auth.register', compact(
+            'plans',
             'modules',
             'states',
             'collectionTypes',
@@ -760,9 +777,22 @@ class AuthController extends Controller
                     'status' => 'active',
                 ]);
 
-                // Activate 7 Days Free Trial with all active modules
-                $allModules = [];
-                if (Schema::hasTable('subscription_modules')) {
+                // Activate Free Trial (driven by Super Admin active trial plan if configured)
+                $trialPlan = Schema::hasTable('subscription_plans')
+                    ? SubscriptionPlan::where('is_trial', true)->where('is_active', true)->orderBy('sort_order')->first()
+                    : null;
+
+                $trialDays = max(1, (int) ($trialPlan?->duration_days ?: 7));
+                $trialEndDate = Carbon::today()->addDays($trialDays)->toDateString();
+
+                $dairy->subscription_end_date = $trialEndDate;
+                $dairy->save();
+
+                $allModules = is_array($trialPlan?->modules) && !empty($trialPlan->modules)
+                    ? $trialPlan->modules
+                    : [];
+
+                if (empty($allModules) && Schema::hasTable('subscription_modules')) {
                     $allModules = SubscriptionModule::where('status', 'active')
                         ->orderBy('sort_order')
                         ->pluck('code')
@@ -774,7 +804,7 @@ class AuthController extends Controller
 
                 DairySubscription::create([
                     'dairy_id' => $dairy->id,
-                    'plan_name' => '7 Days Free Trial',
+                    'plan_name' => $trialPlan?->name ?: '7 Days Free Trial',
                     'modules' => $allModules,
                     'start_date' => Carbon::today()->toDateString(),
                     'end_date' => $trialEndDate,
@@ -782,7 +812,7 @@ class AuthController extends Controller
                     'total_amount' => 0.00,
                     'payment_status' => 'paid',
                     'status' => 'active',
-                    'notes' => 'Auto-activated 7 Days Free Trial during self-registration.' . (!empty($validated['referral_code']) ? ' Referral: ' . $validated['referral_code'] : ''),
+                    'notes' => "Auto-activated {$trialDays} Days Free Trial during self-registration." . (!empty($validated['referral_code']) ? ' Referral: ' . $validated['referral_code'] : ''),
                 ]);
 
                 return [$dairy, $user];

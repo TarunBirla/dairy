@@ -91,45 +91,54 @@
                         </span>
                     </div>
 
-                    <!-- Plan 1: 7 Days Trial -->
-                    <div class="p-4 rounded-2xl bg-[#eef4ff]/60 border border-[#002e79]/20 space-y-1.5">
-                        <div class="flex items-center justify-between">
-                            <span class="font-extrabold text-sm text-slate-900">7 Days Free Trial</span>
-                            <span class="font-extrabold text-sm text-[#002e79]">₹ 0.00</span>
-                        </div>
-                        <ul class="text-xs text-slate-600 list-disc list-inside space-y-0.5">
-                            <li>7 days full trial with all SmartDairyWala features</li>
-                        </ul>
-                    </div>
+                    @forelse($plans as $plan)
+                        @php
+                            $features = is_array($plan->features) ? $plan->features : [];
+                            $useTwoCols = count($features) >= 4;
+                        @endphp
+                        <div class="p-4 rounded-2xl {{ $plan->is_trial ? 'bg-[#eef4ff]/60 border border-[#002e79]/20' : 'bg-slate-50 border border-slate-200/80' }} space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center flex-wrap gap-1.5">
+                                    <span class="font-extrabold text-sm text-slate-900">{{ $plan->name }}</span>
+                                    @if($plan->badge)
+                                        <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase {{ $plan->is_trial ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-[#002e79]' }}">
+                                            {{ $plan->badge }}
+                                        </span>
+                                    @endif
+                                </div>
+                                <span class="font-extrabold text-sm {{ $plan->is_trial ? 'text-[#002e79]' : 'text-slate-800' }} shrink-0">
+                                    ₹ {{ number_format((float) $plan->price, 2) }}
+                                </span>
+                            </div>
 
-                    <!-- Plan 2: Standard Plan -->
-                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
-                        <div class="flex items-center justify-between">
-                            <span class="font-bold text-sm text-slate-900">Standard Plan - One Year - 2500</span>
-                            <span class="font-bold text-sm text-slate-800">₹ 2,500.00</span>
-                        </div>
-                        <ul class="text-xs text-slate-600 list-disc list-inside space-y-0.5">
-                            <li>One year subscription with core collection & billing features</li>
-                        </ul>
-                    </div>
+                            @if($plan->subtitle)
+                                <p class="text-[11px] text-slate-500">{{ $plan->subtitle }}</p>
+                            @endif
 
-                    <!-- Plan 3: Advance Plan -->
-                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="font-bold text-sm text-slate-900">Advance Plan - One Year - 3200</span>
-                            <span class="font-bold text-sm text-slate-800">₹ 3,200.00</span>
+                            @if(!empty($features))
+                                @if($useTwoCols)
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-600">
+                                        @foreach($features as $feat)
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-[#002e79] shrink-0"></span>
+                                                <span>{{ $feat }}</span>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                @else
+                                    <ul class="text-xs text-slate-600 list-disc list-inside space-y-0.5">
+                                        @foreach($features as $feat)
+                                            <li>{{ $feat }}</li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            @endif
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-600">
-                            <div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#002e79]"></span> Standard Plan all features</div>
-                            <div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#002e79]"></span> Multiple Collection</div>
-                            <div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#002e79]"></span> Multiple Rate Chart (Fat/SNF)</div>
-                            <div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#002e79]"></span> Ratechart Download & Print</div>
-                            <div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#002e79]"></span> Advance, Loans & Deductions</div>
-                            <div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#002e79]"></span> POS Counter & Can Management</div>
-                            <div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#002e79]"></span> 8-in-1 Smart Dairy Suite</div>
-                            <div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#002e79]"></span> Staff Role Permissions</div>
+                    @empty
+                        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
+                            7 Days Free Trial with SmartDairyWala features is active on registration.
                         </div>
-                    </div>
+                    @endforelse
 
                     @if($modules->isNotEmpty())
                         <div class="pt-1">

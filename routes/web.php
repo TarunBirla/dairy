@@ -514,6 +514,56 @@ HTML;
     }
 })->name('migrate-staff-permissions');
 
+// Dedicated 1-Click Subscription Plans Table & Default Seed Route
+Route::match(['get', 'post'], '/migrate-plans', function () {
+    try {
+        $plansRes = \App\Models\SubscriptionPlan::ensurePlansTableAndSeed();
+        $subsRes = \App\Models\DairySubscription::ensureTablesAndSeed();
+        $logs = array_merge($plansRes['logs'] ?? [], $subsRes['logs'] ?? []);
+        foreach (['config:clear', 'cache:clear', 'view:clear', 'route:clear'] as $cmd) {
+            try {
+                \Illuminate\Support\Facades\Artisan::call($cmd);
+            } catch (\Throwable $e) {
+                // ignore
+            }
+        }
+        $logsHtml = implode('', array_map(fn ($r) => '<div class="py-1 font-mono text-xs text-slate-700">• ' . htmlspecialchars($r) . '</div>', $logs));
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subscription Plans Setup | SmartDairyWala</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex items-center justify-center">
+    <div class="max-w-xl w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-5">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black text-lg">✓</div>
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-900">Subscription Plans Table &amp; Seed Ready!</h1>
+                <p class="text-xs text-slate-500">subscription_plans टेबल बन गई है और डिफ़ॉल्ट प्लान्स लोड हो गए हैं।</p>
+            </div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-1">{$logsHtml}</div>
+        <div class="flex gap-3">
+            <a href="/superadmin/plans" class="flex-1 py-2.5 px-4 text-center rounded-xl bg-[#002e79] text-white text-xs font-bold">Manage Plans (Super Admin)</a>
+            <a href="/register" class="flex-1 py-2.5 px-4 text-center rounded-xl bg-emerald-600 text-white text-xs font-bold">Open Register Page</a>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+        return response($html);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+})->name('migrate-plans');
+
 
 // Dedicated 1-Click Database Migration Route
 Route::match(['get', 'post'], '/migrate', function (\Illuminate\Http\Request $request) {
@@ -630,6 +680,16 @@ Route::match(['get', 'post'], '/migrate', function (\Illuminate\Http\Request $re
             $staffSetup = \App\Models\StaffAttendance::ensureStaffTables();
             if (!empty($staffSetup['logs'])) {
                 $logs = array_merge($logs, $staffSetup['logs']);
+            }
+        } catch (\Throwable $e) {
+            // ignore
+        }
+
+        // Also ensure Subscription Plans table & default plans exist
+        try {
+            $planSetup = \App\Models\SubscriptionPlan::ensurePlansTableAndSeed();
+            if (!empty($planSetup['logs'])) {
+                $logs = array_merge($logs, $planSetup['logs']);
             }
         } catch (\Throwable $e) {
             // ignore
@@ -1593,6 +1653,14 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
         Route::get('/', [\App\Http\Controllers\SuperAdmin\SubscriptionController::class, 'index'])->name('index');
         Route::post('/assign/{dairy}', [\App\Http\Controllers\SuperAdmin\SubscriptionController::class, 'assign'])->name('assign');
         Route::post('/module-price/{module}', [\App\Http\Controllers\SuperAdmin\SubscriptionController::class, 'updateModulePrice'])->name('update-module-price');
+    });
+
+    // Super Admin Subscription Plans (CRUD for /register & Packages)
+    Route::prefix('superadmin/plans')->name('superadmin.plans.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SuperAdmin\PlanController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\SuperAdmin\PlanController::class, 'store'])->name('store');
+        Route::put('/{plan}', [\App\Http\Controllers\SuperAdmin\PlanController::class, 'update'])->name('update');
+        Route::delete('/{plan}', [\App\Http\Controllers\SuperAdmin\PlanController::class, 'destroy'])->name('destroy');
     });
 
     // Super Admin All Payments & Revenue Routes
