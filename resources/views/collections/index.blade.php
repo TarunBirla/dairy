@@ -1950,6 +1950,23 @@ function milkCollectionManager() {
             }
             this.applyPerLiterCharges();
             this.triggerRateCalculation();
+            this.focusFarmerInput();
+        },
+
+        focusFarmerInput() {
+            const doFocus = () => {
+                const searchIn = document.getElementById('farmer_search_input');
+                const codeIn = document.getElementById('quick_farmer_code_input');
+                if (searchIn && searchIn.offsetParent !== null) {
+                    searchIn.focus();
+                } else if (codeIn && codeIn.offsetParent !== null) {
+                    codeIn.focus();
+                }
+            };
+            this.$nextTick(() => {
+                doFocus();
+                setTimeout(doFocus, 60);
+            });
         },
 
         resetEntryInputsForNext() {
@@ -1968,15 +1985,7 @@ function milkCollectionManager() {
             this.farmerSearchText = '';
             this.farmerDropdownOpen = false;
             this.selectedFarmer = { id: '', code: '', name: '', phone: '', village: '', animal: this.config.default_milk_type || 'cow' };
-            this.$nextTick(() => {
-                const codeIn = document.getElementById('quick_farmer_code_input');
-                if (codeIn) {
-                    codeIn.focus();
-                } else {
-                    const searchIn = document.getElementById('farmer_search_input');
-                    if (searchIn) searchIn.focus();
-                }
-            });
+            this.focusFarmerInput();
         },
 
         confirmDuplicateAndSave() {
