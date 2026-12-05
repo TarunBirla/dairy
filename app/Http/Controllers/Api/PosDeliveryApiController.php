@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
@@ -796,23 +797,119 @@ class PosDeliveryApiController extends Controller
 
     public function deliveryRoutesIndex()
     {
+        $routes = DeliveryRoute::with(['deliveryBoy', 'branch'])
+            ->withCount('customers')
+            ->orderBy('code')
+            ->orderBy('name')
+            ->get();
+
+        $nextCode = 'RT-' . str_pad((string) ($routes->count() + 1), 3, '0', STR_PAD_LEFT);
+
         return response()->json([
             'success' => true,
-            'data' => DeliveryRoute::with('deliveryBoy')->orderBy('name')->get(),
-            'meta' => ['delivery_boys' => User::whereIn('role', ['delivery_boy', 'staff', 'admin', 'dairy_admin'])->get(['id', 'name', 'phone', 'role'])],
+            'data' => $routes,
+            'meta' => [
+                'delivery_boys' => User::where('role', User::ROLE_DELIVERY_BOY)
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'phone', 'email', 'role']),
+                'branches' => Branch::where('status', 'active')
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'code']),
+                'next_code' => $nextCode,
+            ],
         ]);
     }
 
     public function deliveryRoutesStore(Request $request)
     {
+        // Support both web field names (code, area_name) and legacy API keys (route_code, area)
+        $codeInput = trim((string) ($request->input('code') ?? $request->input('route_code') ?? ''));
+        $areaInput = trim((string) ($request->input('area_name') ?? $request->input('area') ?? ''));
+
+        $request->merge([
+            'code' => $codeInput !== '' ? $codeInput : null,
+            'area_name' => $areaInput !== '' ? $areaInput : null,
+        ]);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'route_code' => 'nullable|string|max:50',
-            'area' => 'nullable|string|max:255',
+            'code' => 'nullable|string|max:50|unique:delivery_routes,code',
+            'area_name' => 'nullable|string|max:255',
             'delivery_boy_id' => 'nullable|exists:users,id',
+            'branch_id' => 'nullable|exists:branches,id',
+            'description' => 'nullable|string',
         ]);
-        $route = DeliveryRoute::create(array_merge($validated, ['status' => 'active']));
-        return response()->json(['success' => true, 'message' => "Route '{$route->name}' created.", 'data' => $route], 201);
+
+        if (empty($validated['code'])) {
+            $seq = DeliveryRoute::count() + 1;
+            do {
+                $candidate = 'RT-' . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+                $seq++;
+            } while (DeliveryRoute::where('code', $candidate)->exists());
+            $validated['code'] = $candidate;
+        }
+
+        $route = DeliveryRoute::create([
+            'name' => $validated['name'],
+            'code' => $validated['code'],
+            'area_name' => $validated['area_name'] ?? '',
+            'delivery_boy_id' => $validated['delivery_boy_id'] ?? null,
+            'branch_id' => $validated['branch_id'] ?? null,
+            'description' => $validated['description'] ?? null,
+            'status' => 'active',
+        ]);
+
+        AuditLog::log('Created Delivery Route', 'DeliveryRoute', $route->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Delivery route {$route->name} created!",
+            'data' => $route->load(['deliveryBoy', 'branch'])->loadCount('customers'),
+        ], 201);
+    }
+
+    public function deliveryBoysStore(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'phone' => 'required|string|unique:users,phone',
+            'email' => 'nullable|email|unique:users,email',
+            'password' => 'nullable|string|min:6',
+            'branch_id' => 'nullable|exists:branches,id',
+        ]);
+
+        $email = !empty($validated['email'])
+            ? $validated['email']
+            : 'delivery.' . preg_replace('/[^0-9]/', '', $validated['phone']) . '@smartdairywala.com';
+
+        $user = User::create([
+            'name' => $validated['name'],
+            'phone' => $validated['phone'],
+            'email' => $email,
+            'role' => User::ROLE_DELIVERY_BOY,
+            'status' => 'active',
+            'branch_id' => $validated['branch_id'] ?? null,
+            'password' => Hash::make(!empty($validated['password']) ? $validated['password'] : '123456'),
+        ]);
+
+        AuditLog::log('Created Delivery Boy via API', 'User', $user->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Delivery Boy {$user->name} created successfully!",
+            'data' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'phone' => $user->phone,
+                'email' => $user->email,
+                'role' => $user->role,
+            ],
+            'delivery_boy' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'phone' => $user->phone,
+            ],
+        ], 201);
     }
 
     public function subscriptionsIndex(Request $request)

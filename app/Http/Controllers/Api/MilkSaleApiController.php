@@ -26,7 +26,13 @@ class MilkSaleApiController extends Controller
 
     public function index(Request $request)
     {
-        $query = MilkSale::with(['buyer', 'vehicle']);
+        $hasQuantityKg = Schema::hasTable('milk_sales') && Schema::hasColumn('milk_sales', 'quantity_kg');
+        $withRelations = ['buyer'];
+        if (Schema::hasTable('vehicles')) {
+            $withRelations[] = 'vehicle';
+        }
+
+        $query = MilkSale::with($withRelations);
 
         if ($request->filled('date')) {
             $query->whereDate('sale_date', $request->date);
@@ -51,24 +57,33 @@ class MilkSaleApiController extends Controller
         }
 
         $totalLiters = (clone $query)->sum('quantity_liters');
+        $totalKg = $hasQuantityKg ? (clone $query)->sum('quantity_kg') : 0;
         $totalAmount = (clone $query)->sum('total_amount');
         $totalPaid = (clone $query)->sum('paid_amount');
         $totalPending = (clone $query)->sum('balance_amount');
 
         $sales = $query->latest('sale_date')->latest('id')->paginate((int) $request->get('per_page', 30));
 
+        $buyers = Schema::hasTable('buyers')
+            ? Buyer::whereRaw("LOWER(COALESCE(status, 'active')) = 'active'")->orderBy('name')->get()
+            : [];
+        $vehicles = Schema::hasTable('vehicles')
+            ? Vehicle::whereIn('status', ['active', 'available', 'on_duty'])->orderBy('vehicle_number')->get()
+            : [];
+
         return response()->json([
             'success' => true,
             'data' => $sales,
             'summary' => [
                 'total_liters' => round((float) $totalLiters, 2),
+                'total_kg' => round((float) $totalKg, 2),
                 'total_amount' => round((float) $totalAmount, 2),
                 'total_paid' => round((float) $totalPaid, 2),
                 'total_pending' => round((float) $totalPending, 2),
             ],
             'meta' => [
-                'buyers' => Buyer::where('status', 'active')->orderBy('name')->get(),
-                'vehicles' => Vehicle::where('status', 'active')->orderBy('vehicle_number')->get(),
+                'buyers' => $buyers,
+                'vehicles' => $vehicles,
             ],
         ]);
     }
@@ -262,7 +277,7 @@ class MilkSaleApiController extends Controller
                     ? RateChart::where('id', $rateChartId)->where('status', 'active')->first()
                     : RateChart::where('milk_type', $milkType)->where('status', 'active')->orderByDesc('is_default')->first();
                 if ($chart) {
-                    $baseRate = $chart->calculateRate($fat, $snf);
+                    $baseRate = $chart->calculateRate($fat, $snf, $clr);
                     $rate = $rateMode === 'penalty' ? max(0, $baseRate - abs($adjValue)) : ($rateMode === 'bonus' ? $baseRate + abs($adjValue) : $baseRate);
                     $source = 'buyer_' . $rateMode;
                 }
@@ -272,7 +287,7 @@ class MilkSaleApiController extends Controller
         if ($rate === null) {
             $chart = RateChart::where('category', 'milk_sale')->where('milk_type', $milkType)->where('is_default', true)->first()
                 ?? RateChart::where('milk_type', $milkType)->where('status', 'active')->orderByDesc('is_default')->first();
-            $rate = $chart ? $chart->calculateRate($fat, $snf) : round(($fat * 6.5) + ($snf * 4.2), 2);
+            $rate = $chart ? $chart->calculateRate($fat, $snf, $clr) : round(($fat * 6.5) + ($snf * 4.2), 2);
         }
 
         return response()->json([

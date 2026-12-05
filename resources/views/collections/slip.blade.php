@@ -138,6 +138,9 @@
 
     <script>
         lucide.createIcons();
+        @if(request()->boolean('autoprint'))
+        window.addEventListener('load', () => window.print());
+        @endif
     </script>
 </body>
 </html>

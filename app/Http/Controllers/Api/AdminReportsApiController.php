@@ -501,37 +501,175 @@ class AdminReportsApiController extends Controller
 
     public function centerInfoIndex()
     {
-        $settings = SystemSetting::all()->pluck('value', 'key');
+        $dairy = Dairy::current();
+        $dairyId = (int) ($dairy?->id ?? auth()->user()?->dairy_id ?? 1);
+        $dairyMeta = is_array($dairy?->settings) ? $dairy->settings : [];
+        $activeSub = $dairy?->activeSubscription();
+
+        if (SystemSetting::hasDairyScopeColumn()) {
+            $settings = SystemSetting::withoutGlobalScope('dairy_scope')
+                ->where('dairy_id', $dairyId)
+                ->pluck('value', 'key');
+        } else {
+            $settings = SystemSetting::all()->pluck('value', 'key');
+        }
+
+        $center = CollectionCenter::with('operator')->first();
+        $routes = DeliveryRoute::orderBy('name')->get();
+        $defaultVehicleRoute = $routes->isNotEmpty() ? $routes->pluck('name')->implode(', ') : '-';
+
+        $centerDetailsRaw = json_decode($settings['center_details'] ?? '{}', true) ?: [];
+        $centerDetails = array_merge([
+            'unique_id' => $center->code ?? $dairy?->code ?? 'SDW-01',
+            'name_mother_tongue' => $dairy?->name ?? 'SmartDairyWala',
+            'name_english' => $center->name ?? $dairy?->name ?? 'SmartDairyWala',
+            'village' => $dairyMeta['village'] ?? ($dairy?->city ?? '-'),
+            'taluka' => $dairyMeta['taluka'] ?? '-',
+            'district' => $dairyMeta['district'] ?? ($dairy?->city ?? '-'),
+            'state' => $dairyMeta['state'] ?? ($dairy?->state ?? '-'),
+            'status' => ucfirst($dairy?->status ?? 'active'),
+            'address_mother_tongue' => $dairy?->address ?? '-',
+            'address_english' => $dairy?->address ?? '-',
+            'chilling_center' => '-',
+            'vehicle_route' => $defaultVehicleRoute,
+            'block' => '-',
+        ], $centerDetailsRaw);
+        if (empty($centerDetails['vehicle_route']) || $centerDetails['vehicle_route'] === '-') {
+            $centerDetails['vehicle_route'] = $defaultVehicleRoute;
+        }
+
+        $billingInfoRaw = json_decode($settings['center_billing_info'] ?? '{}', true) ?: [];
+        $billingInfo = array_merge([
+            'name' => strtoupper((string) ($dairy?->name ?? 'SMARTDAIRYWALA')),
+            'address' => $dairy?->address ?? '-',
+            'pincode' => $dairy?->pincode ?? '-',
+            'phone' => $dairy?->phone ?? '-',
+            'email' => $dairy?->email ?? '-',
+            'gstin' => '-',
+        ], $billingInfoRaw);
+
+        $subscriptionInfoRaw = json_decode($settings['center_subscription_info'] ?? '{}', true) ?: [];
+        $subPeriod = $activeSub
+            ? ($activeSub->start_date?->format('d M Y') . ' To ' . $activeSub->end_date?->format('d M Y'))
+            : '-';
+        $subscriptionInfo = array_merge([
+            'plan' => $activeSub?->plan_name ?? '7 Days Free Trial',
+            'period' => $subPeriod,
+            'status' => ucfirst($activeSub?->status ?? 'active'),
+        ], $subscriptionInfoRaw);
+
+        $locationInfoRaw = json_decode($settings['center_location_info'] ?? '{}', true) ?: [];
+        $locationInfo = array_merge([
+            'latitude' => '',
+            'longitude' => '',
+        ], $locationInfoRaw);
+
+        $centerUsers = User::where('dairy_id', $dairyId)
+            ->whereIn('role', [
+                User::ROLE_DAIRY_ADMIN,
+                User::ROLE_BRANCH_MANAGER,
+                User::ROLE_COLLECTION_MANAGER,
+                User::ROLE_COLLECTION_OPERATOR,
+            ])
+            ->get(['id', 'name', 'email', 'phone', 'role', 'status']);
+        if ($centerUsers->isEmpty()) {
+            $centerUsers = User::where('dairy_id', $dairyId)
+                ->whereNotIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_CUSTOMER, User::ROLE_FARMER])
+                ->take(10)
+                ->get(['id', 'name', 'email', 'phone', 'role', 'status']);
+        }
+
         return response()->json([
             'success' => true,
             'data' => [
                 'settings' => $settings,
-                'center' => CollectionCenter::first(),
-                'center_details' => json_decode(SystemSetting::get('center_details', '{}'), true) ?: [],
+                'center' => $center,
+                'center_details' => $centerDetails,
+                'billing_info' => $billingInfo,
+                'subscription_info' => $subscriptionInfo,
+                'location_info' => $locationInfo,
+                'default_vehicle_route' => $defaultVehicleRoute,
+                'print_setting' => json_decode($settings['collection_print_settings'] ?? '{}', true) ?: new \stdClass(),
+                'bonus_penalty' => json_decode($settings['bonus_penalty_settings'] ?? '{}', true) ?: new \stdClass(),
+                'invoice_print_setting' => json_decode($settings['invoice_print_settings'] ?? '{}', true) ?: new \stdClass(),
+                'payment_register_setting' => json_decode($settings['payment_register_print_settings'] ?? '{}', true) ?: new \stdClass(),
                 'addition_types' => \App\Services\CenterAdditionDeductionService::getAdditionTypes(),
                 'deduction_types' => \App\Services\CenterAdditionDeductionService::getDeductionTypes(),
-                'routes' => DeliveryRoute::orderBy('name')->get(),
-                'center_users' => User::whereNotIn('role', ['customer', 'farmer'])->get(['id', 'name', 'email', 'phone', 'role', 'status']),
+                'routes' => $routes,
+                'center_users' => $centerUsers,
             ],
         ]);
     }
 
     public function centerInfoSave(Request $request)
     {
+        $dairyId = (int) (Dairy::current()?->id ?? auth()->user()?->dairy_id ?? 1);
         $settingKey = $request->input('setting_key');
         if ($settingKey) {
             if ($request->has('setting_value')) {
-                SystemSetting::set($settingKey, $request->input('setting_value'), 'collection_setting');
+                $val = $request->input('setting_value');
+                SystemSetting::set($settingKey, is_array($val) ? json_encode($val) : $val, 'collection_setting', $dairyId);
             } else {
                 $data = $request->except(['_token', 'setting_key']);
-                SystemSetting::set($settingKey, json_encode($data), 'collection_setting');
+                SystemSetting::set($settingKey, json_encode($data), 'collection_setting', $dairyId);
+                if ($settingKey === 'center_details' && !empty($data['vehicle_route']) && trim($data['vehicle_route']) !== '-') {
+                    $rName = trim($data['vehicle_route']);
+                    if (!DeliveryRoute::where('name', $rName)->exists()) {
+                        DeliveryRoute::create([
+                            'dairy_id' => $dairyId,
+                            'name' => $rName,
+                            'code' => 'RT-' . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $rName), 0, 4)) . rand(10, 99),
+                            'area_name' => $data['address_english'] ?? 'Center Route',
+                            'status' => 'active',
+                        ]);
+                    }
+                }
             }
         } else {
             foreach ($request->except(['_token']) as $key => $val) {
-                SystemSetting::set($key, is_array($val) ? json_encode($val) : $val, 'collection_setting');
+                SystemSetting::set($key, is_array($val) ? json_encode($val) : $val, 'collection_setting', $dairyId);
             }
         }
-        return response()->json(['success' => true, 'message' => 'Center setting saved.']);
+        try {
+            AuditLog::log('Updated Center Settings', 'SystemSetting');
+        } catch (\Throwable $e) {
+        }
+        return response()->json(['success' => true, 'message' => 'Setting updated successfully!']);
+    }
+
+    public function centerInfoAddUser(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:191',
+            'mobile' => 'required|string|max:20',
+            'role' => 'required|string',
+            'email' => 'nullable|email',
+            'password' => 'nullable|string|min:4',
+        ]);
+
+        $dairyId = (int) (Dairy::current()?->id ?? auth()->user()?->dairy_id ?? 1);
+        $user = User::create([
+            'dairy_id' => $dairyId,
+            'name' => $validated['name'],
+            'phone' => $validated['mobile'],
+            'email' => !empty($validated['email'])
+                ? $validated['email']
+                : strtolower(preg_replace('/\s+/', '', $validated['name'])) . rand(100, 999) . '@dairy.local',
+            'role' => $validated['role'],
+            'password' => Hash::make(!empty($validated['password']) ? $validated['password'] : '123456'),
+            'status' => 'active',
+        ]);
+
+        try {
+            AuditLog::log("Added Center User: {$user->name}", 'User', $user->id);
+        } catch (\Throwable $e) {
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Center user added successfully!',
+            'data' => $user,
+        ], 201);
     }
 
     /*

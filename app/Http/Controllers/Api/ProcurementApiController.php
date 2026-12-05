@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Models\Farmer;
+use App\Models\Customer;
 use App\Models\MilkCollection;
 use App\Models\RateChart;
 use App\Models\RateCorrection;
@@ -550,7 +551,7 @@ class ProcurementApiController extends Controller
         return [
             'sample_no' => $sampleNo,
             'shift_summary' => [
-                'date_label' => $dateStr . ' - ' . ucfirst($shift),
+                'date_label' => Carbon::parse($dateStr)->format('d/m/Y') . ' - ' . ucfirst($shift),
                 'date' => $dateStr,
                 'shift' => $shift,
                 'total_entries' => (int) (clone $shiftBase)->count(),
@@ -608,8 +609,15 @@ class ProcurementApiController extends Controller
             $query->whereBetween('collection_date', [$request->start_date, $request->end_date]);
         } elseif ($request->filled('from_date') && $request->filled('to_date')) {
             $query->whereBetween('collection_date', [$request->from_date, $request->to_date]);
+        } elseif ($request->filled('from_date')) {
+            $query->whereDate('collection_date', '>=', $request->from_date);
+        } elseif ($request->filled('to_date')) {
+            $query->whereDate('collection_date', '<=', $request->to_date);
         } elseif ($request->filled('date')) {
             $query->whereDate('collection_date', $request->date);
+        } elseif (!$request->boolean('all_dates')) {
+            // Match website MilkCollectionController::index default: show today's collections
+            $query->whereDate('collection_date', Carbon::today());
         }
         if ($request->filled('shift') && $request->shift !== 'all') {
             $query->where('shift', $request->shift);
@@ -673,6 +681,15 @@ class ProcurementApiController extends Controller
         $perPage = min(max((int) $request->get('per_page', 50), 1), 200);
         $collections = $query->latest('collection_date')->latest('id')->paginate($perPage);
 
+        $totalRows = $collections->total();
+        $currentPage = $collections->currentPage();
+        $items = collect($collections->items())->values()->map(function ($col, $idx) use ($totalRows, $currentPage, $perPage) {
+            $arr = $col->toArray();
+            $arr['sample_no'] = max(1, $totalRows - (($currentPage - 1) * $perPage) - $idx);
+            $arr['rate'] = (float) ($col->applied_rate ?? $col->calculated_rate ?? 0);
+            return $arr;
+        })->all();
+
         $config = $this->getCollectionConfigArray();
         $today = $request->get('date', Carbon::today()->format('Y-m-d'));
         $todayShift = ($request->filled('shift') && $request->shift !== 'all') ? $request->shift : $config['default_shift'];
@@ -685,7 +702,7 @@ class ProcurementApiController extends Controller
             'next_receipt' => 'COL-' . ((MilkCollection::max('id') ?? 0) + 1001),
             'shift_summary' => $stats['shift_summary'],
             'previous_collection' => $stats['previous_collection'],
-            'data' => $collections->items(),
+            'data' => $items,
             'pagination' => [
                 'current_page' => $collections->currentPage(),
                 'per_page' => $collections->perPage(),
@@ -723,6 +740,35 @@ class ProcurementApiController extends Controller
             $shift
         );
 
+        $buyers = [];
+        try {
+            if (Schema::hasTable('buyers')) {
+                $buyers = \App\Models\Buyer::whereRaw("LOWER(COALESCE(status, 'active')) = 'active'")
+                    ->orderBy('name')
+                    ->get();
+            }
+        } catch (\Throwable $e) {}
+
+        $vehicles = [];
+        try {
+            if (Schema::hasTable('vehicles')) {
+                $vehicles = \App\Models\Vehicle::whereIn('status', ['active', 'available', 'on_duty'])
+                    ->orderBy('vehicle_number')
+                    ->get();
+            }
+        } catch (\Throwable $e) {}
+
+        $recentMilkSales = [];
+        try {
+            if (Schema::hasTable('milk_sales')) {
+                $recentMilkSales = \App\Models\MilkSale::with(['buyer', 'vehicle'])
+                    ->latest('sale_date')
+                    ->latest('id')
+                    ->take(30)
+                    ->get();
+            }
+        } catch (\Throwable $e) {}
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -730,10 +776,18 @@ class ProcurementApiController extends Controller
                 'routes' => $routes,
                 'collection_centers' => $centers,
                 'rate_charts' => $rateCharts,
+                'buyers' => $buyers,
+                'vehicles' => $vehicles,
+                'recent_milk_sales' => $recentMilkSales,
                 'next_receipt' => 'COL-' . ((MilkCollection::max('id') ?? 0) + 1001),
                 'collection_config' => $config,
                 'live_stats' => $liveStats,
                 'initial_rate_info' => $initialRateInfo,
+                'dairy' => [
+                    'dairy_name' => SystemSetting::get('dairy_name', 'SMARTDAIRYWALA'),
+                    'address' => SystemSetting::get('address', 'Dairy Processing Zone, Indore'),
+                    'phone' => SystemSetting::get('phone', '+91 98765 43210'),
+                ],
             ],
         ]);
     }
@@ -774,9 +828,19 @@ class ProcurementApiController extends Controller
         }
 
         $item->load(['farmer.route', 'collectionCenter', 'operator', 'rateChart']);
+        if ($item->farmer) {
+            $item->farmer->recalculateBalance();
+            $item->farmer->refresh();
+        }
         return response()->json([
             'success' => true,
             'data' => $item,
+            'dairy' => [
+                'dairy_name' => SystemSetting::get('dairy_name', 'SMARTDAIRYWALA'),
+                'address' => SystemSetting::get('address', 'Dairy Processing Zone, Indore'),
+                'phone' => SystemSetting::get('phone', '+91 98765 43210'),
+            ],
+            'slip_url' => url("/collections/slip/{$item->id}"),
         ]);
     }
 
@@ -851,9 +915,8 @@ class ProcurementApiController extends Controller
         $snf = $resolved['snf'];
         $clr = $resolved['clr'];
 
-        $appliedRate = (!empty($validated['applied_rate']) && (float) $validated['applied_rate'] > 0)
-            ? (float) $validated['applied_rate']
-            : $calcRate;
+        $reqRate = (float) ($request->input('applied_rate') ?? $request->input('rate') ?? 0);
+        $appliedRate = $reqRate > 0 ? $reqRate : $calcRate;
 
         if ($appliedRate <= 0) {
             return response()->json([
@@ -946,6 +1009,12 @@ class ProcurementApiController extends Controller
             'success' => true,
             'message' => "Collection {$receiptNum} updated successfully! Amount: ₹{$newNetAmount}",
             'data' => $item->fresh(['farmer.route', 'collectionCenter', 'operator', 'rateChart']),
+            'dairy' => [
+                'dairy_name' => SystemSetting::get('dairy_name', 'SMARTDAIRYWALA'),
+                'address' => SystemSetting::get('address', 'Dairy Processing Zone, Indore'),
+                'phone' => SystemSetting::get('phone', '+91 98765 43210'),
+            ],
+            'slip_url' => url("/collections/slip/{$item->id}"),
         ], $stats));
     }
 
@@ -1112,9 +1181,8 @@ class ProcurementApiController extends Controller
         $snf = $resolved['snf'];
         $clr = $resolved['clr'];
 
-        $appliedRate = (!empty($validated['applied_rate']) && (float) $validated['applied_rate'] > 0)
-            ? (float) $validated['applied_rate']
-            : $calcRate;
+        $reqRate = (float) ($request->input('applied_rate') ?? $request->input('rate') ?? 0);
+        $appliedRate = $reqRate > 0 ? $reqRate : $calcRate;
 
         if ($appliedRate <= 0) {
             return response()->json([
@@ -1179,8 +1247,8 @@ class ProcurementApiController extends Controller
 
         $collection->save();
 
-        $newBalance = round((float) $farmer->current_balance + $netAmount, 2);
-        $farmer->update(['current_balance' => $newBalance]);
+        $newBalance = $farmer->recalculateBalance();
+        $farmer->refresh();
 
         FarmerLedger::create([
             'farmer_id' => $farmer->id,
@@ -1222,6 +1290,12 @@ class ProcurementApiController extends Controller
             'message' => "Collection {$receiptNumber} saved successfully! Amount: ₹{$netAmount}",
             'next_receipt' => 'COL-' . ((MilkCollection::max('id') ?? 0) + 1001),
             'data' => $collection,
+            'dairy' => [
+                'dairy_name' => SystemSetting::get('dairy_name', 'SMARTDAIRYWALA'),
+                'address' => SystemSetting::get('address', 'Dairy Processing Zone, Indore'),
+                'phone' => SystemSetting::get('phone', '+91 98765 43210'),
+            ],
+            'slip_url' => url("/collections/slip/{$collection->id}"),
         ], $stats), 201);
     }
 
@@ -1624,7 +1698,7 @@ class ProcurementApiController extends Controller
      */
     public function rateChartsIndex(Request $request)
     {
-        $relations = ['farmers'];
+        $relations = ['farmers', 'slabs'];
         if (Schema::hasColumn('collection_centers', 'rate_chart_id')) {
             $relations[] = 'collectionCenters';
         }
@@ -1651,6 +1725,22 @@ class ProcurementApiController extends Controller
         $perPage = min(max((int) $request->get('per_page', 25), 1), 200);
         $rateCharts = $query->latest('id')->paginate($perPage);
 
+        $farmerColumns = ['id', 'farmer_code', 'name'];
+        foreach (['name_hi', 'phone', 'village', 'animal_type', 'rate_chart_id'] as $col) {
+            if (Schema::hasColumn('farmers', $col)) $farmerColumns[] = $col;
+        }
+        $farmers = Farmer::where('status', 'active')->orderBy('name')->get($farmerColumns);
+
+        $customerColumns = ['id', 'customer_code', 'name'];
+        if (Schema::hasColumn('customers', 'rate_chart_id')) $customerColumns[] = 'rate_chart_id';
+        $customers = Customer::where('status', 'active')->orderBy('name')->get($customerColumns);
+
+        $centerColumns = ['id', 'code', 'name'];
+        if (Schema::hasColumn('collection_centers', 'rate_chart_id')) $centerColumns[] = 'rate_chart_id';
+        $collectionCenters = CollectionCenter::where('status', 'active')->orderBy('name')->get($centerColumns);
+
+        $activeCharts = RateChart::where('status', 'active')->orderBy('name')->get(['id', 'name', 'milk_type', 'category']);
+
         return response()->json([
             'success' => true,
             'message' => 'Rate charts fetched successfully.',
@@ -1660,6 +1750,12 @@ class ProcurementApiController extends Controller
                 'per_page' => $rateCharts->perPage(),
                 'total' => $rateCharts->total(),
                 'last_page' => $rateCharts->lastPage(),
+            ],
+            'meta' => [
+                'farmers' => $farmers,
+                'customers' => $customers,
+                'collection_centers' => $collectionCenters,
+                'active_rate_charts' => $activeCharts,
             ],
         ]);
     }
@@ -1674,7 +1770,7 @@ class ProcurementApiController extends Controller
             'name' => 'required|string|max:255',
             'category' => 'nullable|string|in:collection,milk_sale,chilling_center',
             'milk_type' => 'required|in:cow,buffalo,mixed',
-            'format' => 'nullable|string|in:fat_snf,fat_clr,fat_only,fixed_rate',
+            'format' => 'nullable|string|in:fat_snf,fat_clr,fat_only,clr_only,fixed_rate',
             'type' => 'nullable|string|in:rate_per_kg,increase_per_point,matrix_slab,flat',
             'calculation_type' => 'nullable|string|in:fat_snf_formula,matrix,flat,rate_per_kg',
             'starting_amount' => 'nullable|numeric|min:0',
@@ -1789,7 +1885,7 @@ class ProcurementApiController extends Controller
             'name' => 'required|string|max:255',
             'category' => 'nullable|string|in:collection,milk_sale,chilling_center',
             'milk_type' => 'required|in:cow,buffalo,mixed',
-            'format' => 'nullable|string|in:fat_snf,fat_clr,fat_only,fixed_rate',
+            'format' => 'nullable|string|in:fat_snf,fat_clr,fat_only,clr_only,fixed_rate',
             'type' => 'nullable|string|in:rate_per_kg,increase_per_point,matrix_slab,flat',
             'calculation_type' => 'nullable|string|in:fat_snf_formula,matrix,flat,rate_per_kg',
             'starting_amount' => 'nullable|numeric|min:0',
@@ -1886,35 +1982,81 @@ class ProcurementApiController extends Controller
                 'message' => "Rate Chart not found for ID/Code: '{$rate}'.",
             ], 404);
         }
+        if ($rateChart->status !== 'active') {
+            return response()->json([
+                'success' => false,
+                'message' => "Cannot assign inactive rate chart '{$rateChart->name}'. Please activate it first.",
+            ], 422);
+        }
 
         $validated = $request->validate([
             'farmer_ids' => 'nullable|array',
             'farmer_ids.*' => 'exists:farmers,id',
             'center_ids' => 'nullable|array',
             'center_ids.*' => 'exists:collection_centers,id',
+            'assign_all' => 'nullable',
+            'shift' => 'nullable|string',
+            'activate_mode' => 'nullable|string',
+            'activate_date' => 'nullable|date',
+            'activate_shift' => 'nullable|string',
         ]);
 
-        Farmer::where('rate_chart_id', $rateChart->id)->update(['rate_chart_id' => null]);
-        if (!empty($validated['farmer_ids'])) {
-            Farmer::whereIn('id', $validated['farmer_ids'])->update(['rate_chart_id' => $rateChart->id]);
+        $assignAll = filter_var($request->input('assign_all'), FILTER_VALIDATE_BOOLEAN)
+            || $request->input('assign_all') === '1'
+            || $request->input('assign_all') === 'true';
+
+        $farmerIds = $assignAll
+            ? Farmer::where('status', 'active')->pluck('id')->toArray()
+            : ($validated['farmer_ids'] ?? []);
+        $centerIds = $validated['center_ids'] ?? [];
+
+        if (empty($farmerIds) && empty($centerIds)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please select at least one farmer or collection center to assign.',
+            ], 422);
         }
 
-        if (Schema::hasColumn('collection_centers', 'rate_chart_id')) {
-            CollectionCenter::where('rate_chart_id', $rateChart->id)->update(['rate_chart_id' => null]);
-            if (!empty($validated['center_ids'])) {
-                CollectionCenter::whereIn('id', $validated['center_ids'])->update(['rate_chart_id' => $rateChart->id]);
+        DB::transaction(function () use ($rateChart, $farmerIds, $centerIds, $request) {
+            $updates = [];
+            if ($request->filled('activate_mode')) {
+                if ($request->activate_mode === 'later' && $request->filled('activate_date')) {
+                    $updates['effective_date'] = $request->activate_date;
+                } elseif ($request->activate_mode === 'now') {
+                    $updates['effective_date'] = now()->toDateString();
+                }
             }
-        }
+            if ($request->filled('shift') && Schema::hasColumn('rate_charts', 'shift')) {
+                $updates['shift'] = $request->shift;
+            }
+            if (!empty($updates)) {
+                $rateChart->update($updates);
+            }
+
+            if (!empty($farmerIds)) {
+                $farmerUpdates = ['rate_chart_id' => $rateChart->id];
+                if (Schema::hasColumn('farmers', 'pricing_type')) {
+                    $farmerUpdates['pricing_type'] = 'rate_chart';
+                }
+                Farmer::whereIn('id', $farmerIds)->update($farmerUpdates);
+            }
+
+            if (!empty($centerIds) && Schema::hasColumn('collection_centers', 'rate_chart_id')) {
+                CollectionCenter::whereIn('id', $centerIds)->update(['rate_chart_id' => $rateChart->id]);
+            }
+        });
 
         AuditLog::log('Assigned Rate Chart (API)', 'RateChart', $rateChart->id);
 
         return response()->json([
             'success' => true,
-            'message' => "Rate chart '{$rateChart->name}' assigned successfully.",
+            'message' => "Rate chart '{$rateChart->name}' assigned to " . count($centerIds) . " center(s) and " . count($farmerIds) . " farmer(s).",
             'data' => [
                 'rate_chart_id' => $rateChart->id,
-                'assigned_farmers_count' => count($validated['farmer_ids'] ?? []),
-                'assigned_centers_count' => count($validated['center_ids'] ?? []),
+                'assigned_farmers_count' => Farmer::where('rate_chart_id', $rateChart->id)->count(),
+                'assigned_centers_count' => Schema::hasColumn('collection_centers', 'rate_chart_id')
+                    ? CollectionCenter::where('rate_chart_id', $rateChart->id)->count()
+                    : 0,
             ],
         ]);
     }
@@ -1967,8 +2109,13 @@ class ProcurementApiController extends Controller
         if ($category === 'collection') {
             $query = MilkCollection::whereBetween('collection_date', [$startDate, $endDate]);
 
+            if ($shift === 'morning' || $shift === 'evening') {
+                $query->where('shift', $shift);
+            }
+
             if ($milkType !== 'all') {
-                $query->where('milk_type', $milkType);
+                $milkSearch = $milkType === 'mix' ? 'mixed' : $milkType;
+                $query->where('milk_type', $milkSearch);
             }
 
             if (!empty($farmerIds)) {
@@ -3867,6 +4014,60 @@ class ProcurementApiController extends Controller
     }
 
     /**
+     * GET /api/v1/procurement/rate-charts/sample-template
+     */
+    public function rateChartsSampleTemplate(Request $request)
+    {
+        $type = $request->get('format', 'matrix');
+        $lines = [];
+        if ($type === 'columnar') {
+            $lines[] = 'FAT,CLR,RATE';
+            for ($fat = 2.0; $fat <= 10.0; $fat += 0.5) {
+                for ($clr = 20.0; $clr <= 30.0; $clr += 2.0) {
+                    $rate = round(10.0 + (($fat - 2.0) * 9.4) + (($clr - 20.0) * 0.5), 2);
+                    $lines[] = number_format($fat, 1) . ',' . number_format($clr, 1) . ',' . number_format($rate, 2);
+                }
+            }
+        } elseif ($type === 'fat_snf') {
+            $header = ['FAT/SNF'];
+            for ($s = 70; $s <= 100; $s += 5) $header[] = number_format($s / 10.0, 1);
+            $lines[] = implode(',', $header);
+            for ($f = 20; $f <= 60; $f += 5) {
+                $fat = $f / 10.0;
+                $row = [number_format($fat, 1)];
+                for ($s = 70; $s <= 100; $s += 5) {
+                    $snf = $s / 10.0;
+                    $row[] = number_format(round(15.0 + (($fat - 2.0) * 8.5) + (($snf - 7.0) * 2.0), 2), 2);
+                }
+                $lines[] = implode(',', $row);
+            }
+        } else {
+            $header = ['FAT/CLR'];
+            for ($c = 20; $c <= 30; $c++) $header[] = number_format($c, 1);
+            $lines[] = implode(',', $header);
+            for ($f = 20; $f <= 60; $f += 5) {
+                $fat = $f / 10.0;
+                $row = [number_format($fat, 1)];
+                for ($c = 20; $c <= 30; $c++) {
+                    $row[] = number_format(round(10.0 + (($fat - 2.0) * 9.4) + (($c - 20.0) * 0.3), 2), 2);
+                }
+                $lines[] = implode(',', $row);
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'format' => $type,
+                'filename' => $type === 'columnar'
+                    ? 'rate_chart_columnar_template.csv'
+                    : ($type === 'fat_snf' ? 'rate_chart_fat_snf_matrix_template.csv' : 'rate_chart_fat_clr_matrix_template.csv'),
+                'csv' => implode("\n", $lines),
+            ],
+        ]);
+    }
+
+    /**
      * POST /api/v1/procurement/rate-charts/import
      */
     public function rateChartsImport(Request $request)
@@ -3876,17 +4077,28 @@ class ProcurementApiController extends Controller
             'category' => 'required|in:collection,milk_sale,chilling_center',
             'milk_type' => 'required|in:cow,buffalo,mixed',
             'format' => 'required|in:fat_clr,fat_snf,fat_only',
-            'file' => 'required|file|max:15360',
+            'file' => 'nullable|file|max:15360',
+            'csv_content' => 'nullable|string',
             'is_default' => 'nullable|boolean',
         ]);
 
-        $file = $request->file('file');
-        $ext = strtolower($file->getClientOriginalExtension());
-        if (!in_array($ext, ['csv', 'txt', 'xlsx'])) {
-            return response()->json(['success' => false, 'message' => 'Only CSV and Excel (.xlsx) files are supported.'], 422);
+        if ($request->hasFile('file')) {
+            $file = $request->file('file');
+            $ext = strtolower($file->getClientOriginalExtension());
+            if (!in_array($ext, ['csv', 'txt', 'xlsx'])) {
+                return response()->json(['success' => false, 'message' => 'Only CSV and Excel (.xlsx) files are supported.'], 422);
+            }
+            $rows = $ext === 'xlsx' ? $this->parseXlsxRows($file->getRealPath()) : $this->parseCsvRows($file->getRealPath());
+        } elseif (!empty($validated['csv_content'])) {
+            $rows = [];
+            foreach (preg_split("/\r\n|\n|\r/", trim($validated['csv_content'])) as $line) {
+                if (trim($line) === '') continue;
+                $rows[] = array_map('trim', str_getcsv($line));
+            }
+        } else {
+            return response()->json(['success' => false, 'message' => 'Please upload a CSV/XLSX file or paste CSV data.'], 422);
         }
 
-        $rows = $ext === 'xlsx' ? $this->parseXlsxRows($file->getRealPath()) : $this->parseCsvRows($file->getRealPath());
         $rows = array_values(array_filter($rows, fn($r) => is_array($r) && count(array_filter($r, fn($v) => $v !== null && $v !== '')) > 0));
 
         if (count($rows) < 2) {

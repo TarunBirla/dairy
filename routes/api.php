@@ -90,6 +90,7 @@ $registerProcurementRoutes = function () {
         // 4. Rate Charts (Fat/SNF)
         Route::get('/rate-charts', [ProcurementApiController::class, 'rateChartsIndex']);
         Route::post('/rate-charts', [ProcurementApiController::class, 'rateChartsStore']);
+        Route::get('/rate-charts/sample-template', [ProcurementApiController::class, 'rateChartsSampleTemplate']);
         Route::post('/rate-charts/import', [ProcurementApiController::class, 'rateChartsImport']);
         Route::post('/rate-charts/apply-correction', [ProcurementApiController::class, 'rateChartsApplyCorrection']);
         Route::get('/rate-charts/{rate}', [ProcurementApiController::class, 'rateChartsShow']);
@@ -263,6 +264,7 @@ $registerProcurementRoutes = function () {
         Route::post('/delivery/customer/{customerId}/skip', [PosDeliveryApiController::class, 'deliverySkipCustomer']);
         Route::get('/delivery/routes', [PosDeliveryApiController::class, 'deliveryRoutesIndex']);
         Route::post('/delivery/routes', [PosDeliveryApiController::class, 'deliveryRoutesStore']);
+        Route::post('/delivery/boys', [PosDeliveryApiController::class, 'deliveryBoysStore']);
 
         Route::get('/subscriptions', [PosDeliveryApiController::class, 'subscriptionsIndex']);
         Route::post('/subscriptions', [PosDeliveryApiController::class, 'subscriptionsStore']);
@@ -300,6 +302,7 @@ $registerProcurementRoutes = function () {
         Route::post('/settings', [AdminReportsApiController::class, 'settingsUpdate']);
         Route::get('/settings/center-info', [AdminReportsApiController::class, 'centerInfoIndex']);
         Route::post('/settings/center-info', [AdminReportsApiController::class, 'centerInfoSave']);
+        Route::post('/settings/center-info/add-user', [AdminReportsApiController::class, 'centerInfoAddUser']);
 
         Route::get('/users', [AdminReportsApiController::class, 'usersIndex']);
         Route::post('/users', [AdminReportsApiController::class, 'usersStore']);
