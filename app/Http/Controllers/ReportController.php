@@ -333,7 +333,7 @@ class ReportController extends Controller
             ['label' => 'Total Collection Records', 'value' => (clone $query)->count(), 'color' => 'text-blue-700'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Date Wise',
             'subtitle' => 'Collection Report (Center Level)',
             'category' => 'Collection Reports',
@@ -422,7 +422,7 @@ class ReportController extends Controller
             ['key' => 'amount', 'label' => 'Net Amount', 'align' => 'right'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Farmer Wise',
             'category' => 'Collection Reports',
             'filterType' => 'farmer_wise',
@@ -495,7 +495,7 @@ class ReportController extends Controller
             ['key' => 'amount', 'label' => 'Total Payout', 'align' => 'right'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Farmer Wise Summary',
             'category' => 'Collection Reports',
             'filterType' => 'farmer_summary',
@@ -555,7 +555,7 @@ class ReportController extends Controller
             ['key' => 'amount', 'label' => 'Total Payout', 'align' => 'right'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Center Wise Summary',
             'category' => 'Collection Reports',
             'filterType' => 'center_summary',
@@ -613,7 +613,7 @@ class ReportController extends Controller
             ['key' => 'status', 'label' => 'Status'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Date Wise Bill Report',
             'category' => 'Bill Reports',
             'startDate' => $startDate,
@@ -682,7 +682,7 @@ class ReportController extends Controller
             ['key' => 'payment_mode', 'label' => 'Mode'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Cattle Feed Sale Date Wise',
             'category' => 'Cattle Feed Sale Reports',
             'startDate' => $startDate,
@@ -734,7 +734,7 @@ class ReportController extends Controller
             ['key' => 'stock_value', 'label' => 'Stock Valuation', 'align' => 'right'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Cattle Feed Stock Summary',
             'category' => 'Cattle Feed Purchase Reports',
             'startDate' => date('Y-m-d'),
@@ -779,7 +779,7 @@ class ReportController extends Controller
             ['key' => 'paid', 'label' => 'Paid', 'align' => 'right'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Food Stock Purchase Report',
             'category' => 'Cattle Feed Purchase Reports',
             'startDate' => $startDate,
@@ -814,7 +814,7 @@ class ReportController extends Controller
             ['key' => 'balance', 'label' => 'Payable Balance', 'align' => 'right'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Dealer Payment Summary',
             'category' => 'Cattle Feed Purchase Reports',
             'startDate' => date('Y-m-d'),
@@ -862,7 +862,7 @@ class ReportController extends Controller
             ['key' => 'balance', 'label' => 'Outstanding Balance', 'align' => 'right'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Farmer Wise Advance Report',
             'category' => 'Advance Reports',
             'startDate' => date('Y-m-d'),
@@ -901,7 +901,7 @@ class ReportController extends Controller
             ['key' => 'notes', 'label' => 'Notes'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Farmer Advance Wise Detailed Report',
             'category' => 'Advance Reports',
             'startDate' => date('Y-m-d'),
@@ -933,9 +933,14 @@ class ReportController extends Controller
 
     public function masterFarmerList(Request $request)
     {
-        $farmers = Farmer::orderBy('farmer_code')->paginate(25);
+        \App\Services\FarmerAccountingService::syncAllFarmersCurrentBalance();
 
-        $rows = collect($farmers->items())->map(function ($f) {
+        $isExport = $request->get('export') === 'excel';
+        $farmersQuery = Farmer::with(['route', 'collectionCenter'])->orderBy('farmer_code');
+        $farmers = $isExport ? $farmersQuery->get() : $farmersQuery->paginate(25);
+        $farmerItems = $isExport ? $farmers : collect($farmers->items());
+
+        $rows = $farmerItems->map(function ($f) {
             return [
                 'code' => $f->farmer_code,
                 'name' => '<b>' . $f->name . '</b>',
@@ -959,14 +964,14 @@ class ReportController extends Controller
             ['key' => 'status', 'label' => 'Status'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Master Farmer List',
             'category' => 'Master Reports',
             'startDate' => date('Y-m-d'),
             'endDate' => date('Y-m-d'),
             'columns' => $columns,
             'rows' => $rows,
-            'paginator' => $farmers,
+            'paginator' => $isExport ? null : $farmers,
         ]);
     }
 
@@ -996,7 +1001,7 @@ class ReportController extends Controller
             ['key' => 'balance', 'label' => 'Balance Due', 'align' => 'right'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Milk Sale Buyer / Customer Master List',
             'category' => 'Master Reports',
             'startDate' => date('Y-m-d'),
@@ -1060,7 +1065,7 @@ class ReportController extends Controller
             ['key' => 'amount', 'label' => 'Total Amount (₹)', 'align' => 'right'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Milk Sale Purchase Comparative Report',
             'category' => 'Other Reports',
             'startDate' => $startDate,
@@ -1106,7 +1111,7 @@ class ReportController extends Controller
             ['key' => 'notes', 'label' => 'Notes'],
         ];
 
-        return view('reports.generic_report', [
+        return $this->renderGenericReport($request, [
             'title' => 'Dairy Expenses Register',
             'category' => 'Other Reports',
             'startDate' => $startDate,
@@ -1123,12 +1128,43 @@ class ReportController extends Controller
     }
 
     /* =========================================================================
+     * Generic Report View / Excel Export Helper
+     * ========================================================================= */
+    protected function renderGenericReport(Request $request, array $data)
+    {
+        if ($request->get('export') === 'excel') {
+            $title = $data['title'] ?? 'report';
+            $slug = \Illuminate\Support\Str::slug($title, '_');
+            $filename = $slug . '_' . date('Y-m-d') . '.csv';
+
+            $columns = $data['columns'] ?? [];
+            $headers = array_map(fn($c) => $c['label'] ?? ($c['key'] ?? ''), $columns);
+
+            $exportRows = collect($data['rows'] ?? [])->map(function ($row) use ($columns) {
+                $out = [];
+                foreach ($columns as $col) {
+                    $key = $col['key'] ?? '';
+                    $val = is_array($row) ? ($row[$key] ?? '') : ($row->{$key} ?? '');
+                    $clean = trim(html_entity_decode(strip_tags((string) $val), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                    $out[] = preg_replace('/\s+/', ' ', $clean);
+                }
+                return $out;
+            });
+
+            return $this->exportCsv($filename, $headers, $exportRows);
+        }
+
+        return view('reports.generic_report', $data);
+    }
+
+    /* =========================================================================
      * CSV Export Helper
      * ========================================================================= */
     protected function exportCsv(string $filename, array $headers, $data)
     {
         $callback = function () use ($headers, $data) {
             $file = fopen('php://output', 'w');
+            fputs($file, "\xEF\xBB\xBF");
             fputcsv($file, $headers);
             foreach ($data as $row) {
                 fputcsv($file, is_array($row) ? $row : (array) $row);
@@ -1137,8 +1173,8 @@ class ReportController extends Controller
         };
 
         return Response::stream($callback, 200, [
-            "Content-type" => "text/csv",
-            "Content-Disposition" => "attachment; filename={$filename}",
+            "Content-type" => "text/csv; charset=UTF-8",
+            "Content-Disposition" => "attachment; filename=\"{$filename}\"",
             "Pragma" => "no-cache",
             "Cache-Control" => "must-revalidate, post-check=0, pre-check=0",
             "Expires" => "0"

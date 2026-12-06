@@ -18,10 +18,8 @@ class FarmerController extends Controller
     /**
      * Farmers Listing & In-Page Modal Management
      */
-    public function index(Request $request)
+    protected function buildFarmerQuery(Request $request)
     {
-        \App\Services\FarmerAccountingService::syncAllFarmersCurrentBalance();
-
         $query = Farmer::with(['collectionCenter', 'rateChart', 'route']);
 
         // Search Filter (English name, Hindi name, code, phone, village, vehicle)
@@ -98,6 +96,15 @@ class FarmerController extends Controller
                 $query->latest();
                 break;
         }
+
+        return $query;
+    }
+
+    public function index(Request $request)
+    {
+        \App\Services\FarmerAccountingService::syncAllFarmersCurrentBalance();
+
+        $query = $this->buildFarmerQuery($request);
 
         $farmers = $query->paginate(15)->withQueryString();
 
@@ -1011,6 +1018,65 @@ class FarmerController extends Controller
     /**
      * Download Sample CSV Import Template
      */
+    public function exportExcel(Request $request)
+    {
+        \App\Services\FarmerAccountingService::syncAllFarmersCurrentBalance();
+
+        $farmers = $this->buildFarmerQuery($request)->get();
+        $filename = 'farmer_list_' . date('Y-m-d') . '.csv';
+
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+            'Pragma' => 'no-cache',
+            'Cache-Control' => 'must-revalidate, post-check=0, pre-check=0',
+            'Expires' => '0',
+        ];
+
+        $columns = [
+            'Farmer Code',
+            'Name (English)',
+            'Name (Hindi)',
+            'Phone',
+            'Default Cattle',
+            'Village',
+            'Route',
+            'Collection Center',
+            'Bank Name',
+            'Account Number',
+            'IFSC Code',
+            'Ledger Balance (₹)',
+            'Status',
+        ];
+
+        $callback = function () use ($columns, $farmers) {
+            $output = fopen('php://output', 'w');
+            fputs($output, "\xEF\xBB\xBF");
+            fputcsv($output, $columns);
+
+            foreach ($farmers as $f) {
+                fputcsv($output, [
+                    $f->farmer_code ?? '-',
+                    $f->name ?? '-',
+                    $f->name_hi ?? '-',
+                    $f->phone ?? '-',
+                    ucfirst($f->animal_type ?? 'Cow'),
+                    $f->village ?? '-',
+                    $f->route->name ?? '-',
+                    $f->collectionCenter->name ?? '-',
+                    $f->bank_name ?? '-',
+                    $f->account_number ?? '-',
+                    $f->ifsc_code ?? '-',
+                    number_format((float) ($f->current_balance ?? 0), 2, '.', ''),
+                    ucfirst($f->status ?? 'Active'),
+                ]);
+            }
+            fclose($output);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
     public function sampleTemplate()
     {
         $headers = [

@@ -130,6 +130,10 @@
                         <i data-lucide="download" class="w-3.5 h-3.5 text-slate-400"></i>
                         <span>Download Template</span>
                     </a>
+                    <a href="{{ route('farmers.export-excel', request()->query()) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#005c53] hover:bg-[#004740] rounded-lg shadow-xs transition">
+                        <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                        <span>Download Excel</span>
+                    </a>
                 </div>
 
                 <div class="flex items-center gap-2">
