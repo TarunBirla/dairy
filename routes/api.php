@@ -122,6 +122,7 @@ $registerProcurementRoutes = function () {
         // 7. Deductions & Wallets
         Route::get('/deductions', [ProcurementApiController::class, 'deductionsIndex']);
         Route::post('/deductions', [ProcurementApiController::class, 'deductionsStore']);
+        Route::post('/deductions/import', [ProcurementApiController::class, 'deductionsImport']);
         Route::get('/deductions/farmer/{farmer}', [ProcurementApiController::class, 'deductionsFarmerHistory']);
         Route::get('/deductions/{deduction}', [ProcurementApiController::class, 'deductionsShow']);
         Route::put('/deductions/{deduction}', [ProcurementApiController::class, 'deductionsUpdate']);
@@ -201,23 +202,29 @@ $registerProcurementRoutes = function () {
         Route::post('/products', [InventoryApiController::class, 'productsStore']);
         Route::put('/products/{id}', [InventoryApiController::class, 'productsUpdate']);
         Route::post('/products/{id}/toggle-stock', [InventoryApiController::class, 'productsToggleStock']);
+        Route::post('/products/{id}/quick-stock', [InventoryApiController::class, 'productsQuickStock']);
         Route::delete('/products/{id}', [InventoryApiController::class, 'productsDestroy']);
 
         Route::get('/categories', [InventoryApiController::class, 'categoriesIndex']);
         Route::post('/categories', [InventoryApiController::class, 'categoriesStore']);
         Route::put('/categories/{id}', [InventoryApiController::class, 'categoriesUpdate']);
+        Route::post('/categories/{id}', [InventoryApiController::class, 'categoriesUpdate']);
         Route::delete('/categories/{id}', [InventoryApiController::class, 'categoriesDestroy']);
 
         Route::get('/purchases', [InventoryApiController::class, 'purchasesIndex']);
         Route::post('/purchases', [InventoryApiController::class, 'purchasesStore']);
+        Route::put('/purchases/{id}', [InventoryApiController::class, 'purchasesUpdate']);
         Route::delete('/purchases/{id}', [InventoryApiController::class, 'purchasesDestroy']);
 
         Route::get('/product-sales', [InventoryApiController::class, 'productSalesIndex']);
         Route::post('/product-sales', [InventoryApiController::class, 'productSalesStore']);
+        Route::put('/product-sales/{id}', [InventoryApiController::class, 'productSalesUpdate']);
         Route::post('/product-sales/{id}/mark-paid', [InventoryApiController::class, 'productSalesMarkPaid']);
         Route::delete('/product-sales/{id}', [InventoryApiController::class, 'productSalesDestroy']);
 
         Route::get('/inventory', [InventoryApiController::class, 'inventoryIndex']);
+        Route::post('/inventory/transactions', [InventoryApiController::class, 'inventoryStoreTransaction']);
+        Route::get('/inventory/{id}/details', [InventoryApiController::class, 'inventoryProductDetails']);
         Route::put('/inventory/{id}/stock', [InventoryApiController::class, 'inventoryUpdateStock']);
         Route::get('/inventory/bottles', [InventoryApiController::class, 'bottlesIndex']);
         Route::post('/inventory/bottles', [InventoryApiController::class, 'bottlesUpdate']);

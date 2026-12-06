@@ -33,19 +33,47 @@ class InventoryApiController extends Controller
         if ($request->filled('category_id')) {
             $query->where('category_id', $request->category_id);
         }
-        if ($request->filled('product_for') && $request->product_for !== 'all') {
-            $query->where('product_for', $request->product_for);
+        if ($request->filled('stock_status')) {
+            if ($request->stock_status === 'in_stock') {
+                $query->where('in_stock', true);
+            } elseif ($request->stock_status === 'out_of_stock') {
+                $query->where('in_stock', false);
+            }
+        }
+        if ($request->filled('product_for') && in_array($request->product_for, ['farmer', 'customer', 'both'])) {
+            if ($request->product_for === 'farmer') {
+                $query->whereIn('product_for', ['farmer', 'both']);
+            } elseif ($request->product_for === 'customer') {
+                $query->whereIn('product_for', ['customer', 'both']);
+            } elseif ($request->product_for === 'both') {
+                $query->where('product_for', 'both');
+            }
         }
         if ($request->filled('search')) {
             $s = trim($request->search);
-            $query->where(fn($q) => $q->where('name', 'like', "%{$s}%")->orWhere('code', 'like', "%{$s}%"));
+            $query->where(function ($q) use ($s) {
+                $q->where('name', 'like', "%{$s}%")
+                  ->orWhere('code', 'like', "%{$s}%")
+                  ->orWhere('description', 'like', "%{$s}%")
+                  ->orWhereHas('category', fn($cq) => $cq->where('name', 'like', "%{$s}%"));
+            });
         }
 
-        $products = $query->orderBy('name')->paginate((int) $request->get('per_page', 30));
+        $products = $query->orderBy('id', 'asc')->paginate((int) $request->get('per_page', 30));
+        $nextCode = 'PRD-' . sprintf('%03d', (Product::max('id') ?? 0) + 1);
+
         return response()->json([
             'success' => true,
             'data' => $products,
-            'meta' => ['categories' => Category::orderBy('name')->get()],
+            'summary' => [
+                'total_products' => Product::count(),
+                'in_stock_count' => Product::where('in_stock', true)->count(),
+                'out_of_stock_count' => Product::where('in_stock', false)->count(),
+            ],
+            'meta' => [
+                'categories' => Category::orderBy('name')->get(),
+                'next_code' => $nextCode,
+            ],
         ]);
     }
 
@@ -74,7 +102,19 @@ class InventoryApiController extends Controller
         $validated['show_on_customer_app'] = $request->boolean('show_on_customer_app', true);
         $validated['in_stock'] = $request->has('in_stock') ? $request->boolean('in_stock') : (($validated['current_stock'] ?? 0) > 0);
         $validated['allow_onetime_orders'] = $request->boolean('allow_onetime_orders', true);
+        $validated['schedule_booking_cutoff'] = $request->boolean('schedule_booking_cutoff', false);
+        $validated['booking_cutoff_morning_day'] = $request->input('booking_cutoff_morning_day');
+        $validated['booking_cutoff_morning_time'] = $request->input('booking_cutoff_morning_time');
+        $validated['booking_cutoff_evening_day'] = $request->input('booking_cutoff_evening_day');
+        $validated['booking_cutoff_evening_time'] = $request->input('booking_cutoff_evening_time');
         $validated['allow_subscription'] = $request->boolean('allow_subscription', true);
+        $validated['allow_subscription_change'] = $request->boolean('allow_subscription_change', true);
+        $validated['allow_subscription_cancellation'] = $request->boolean('allow_subscription_cancellation', true);
+        $validated['allow_booking_after_subscription'] = $request->boolean('allow_booking_after_subscription', true);
+        $validated['subscription_cutoff_morning_day'] = $request->input('subscription_cutoff_morning_day');
+        $validated['subscription_cutoff_morning_time'] = $request->input('subscription_cutoff_morning_time');
+        $validated['subscription_cutoff_evening_day'] = $request->input('subscription_cutoff_evening_day');
+        $validated['subscription_cutoff_evening_time'] = $request->input('subscription_cutoff_evening_time');
 
         $product = Product::create($validated);
 
@@ -111,9 +151,24 @@ class InventoryApiController extends Controller
             'current_stock' => 'nullable|numeric|min:0',
             'min_stock_alert' => 'nullable|numeric|min:0',
             'description' => 'nullable|string',
+            'manage_stock' => 'nullable|boolean',
             'in_stock' => 'nullable|boolean',
             'allow_counter_sales' => 'nullable|boolean',
+            'show_on_customer_app' => 'nullable|boolean',
+            'allow_onetime_orders' => 'nullable|boolean',
+            'schedule_booking_cutoff' => 'nullable|boolean',
+            'booking_cutoff_morning_day' => 'nullable|string|max:50',
+            'booking_cutoff_morning_time' => 'nullable|string|max:20',
+            'booking_cutoff_evening_day' => 'nullable|string|max:50',
+            'booking_cutoff_evening_time' => 'nullable|string|max:20',
             'allow_subscription' => 'nullable|boolean',
+            'allow_subscription_change' => 'nullable|boolean',
+            'allow_subscription_cancellation' => 'nullable|boolean',
+            'allow_booking_after_subscription' => 'nullable|boolean',
+            'subscription_cutoff_morning_day' => 'nullable|string|max:50',
+            'subscription_cutoff_morning_time' => 'nullable|string|max:20',
+            'subscription_cutoff_evening_day' => 'nullable|string|max:50',
+            'subscription_cutoff_evening_time' => 'nullable|string|max:20',
         ]);
 
         $product->update($validated);
@@ -136,9 +191,56 @@ class InventoryApiController extends Controller
         return response()->json(['success' => true, 'message' => 'Stock status updated.', 'data' => $product]);
     }
 
-    public function categoriesIndex()
+    public function productsQuickStock(Request $request, $id)
     {
-        return response()->json(['success' => true, 'data' => Category::withCount('products')->orderBy('name')->get()]);
+        $product = Product::findOrFail($id);
+        $validated = $request->validate([
+            'quantity' => 'required|numeric|min:0.1',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        $newStock = $product->current_stock + (float) $validated['quantity'];
+        $product->update([
+            'current_stock' => $newStock,
+            'in_stock' => $newStock > 0,
+        ]);
+
+        InventoryTransaction::create([
+            'product_id' => $product->id,
+            'transaction_type' => 'production_inward',
+            'quantity' => $validated['quantity'],
+            'balance_after' => $newStock,
+            'recorded_by' => Auth::id(),
+            'notes' => $validated['notes'] ?? 'Quick stock top-up from catalog (API)',
+        ]);
+
+        AuditLog::log('Quick Stock Added (API)', 'Product', $product->id, ['added' => $validated['quantity']]);
+        return response()->json([
+            'success' => true,
+            'message' => "Added {$validated['quantity']} {$product->unit} to {$product->name}! New stock: {$newStock} {$product->unit}",
+            'data' => $product->fresh('category'),
+        ]);
+    }
+
+    public function categoriesIndex(Request $request)
+    {
+        $query = Category::withCount('products');
+        if ($request->filled('search')) {
+            $s = trim($request->search);
+            $query->where(function ($q) use ($s) {
+                $q->where('name', 'like', "%{$s}%")
+                  ->orWhere('description', 'like', "%{$s}%")
+                  ->orWhere('slug', 'like', "%{$s}%");
+            });
+        }
+        return response()->json([
+            'success' => true,
+            'data' => $query->orderBy('name')->get(),
+            'summary' => [
+                'total_categories' => Category::count(),
+                'total_products_categorized' => Product::whereNotNull('category_id')->count(),
+            ],
+        ]);
     }
 
     public function categoriesStore(Request $request)
@@ -146,11 +248,23 @@ class InventoryApiController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:categories,name',
             'description' => 'nullable|string|max:500',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif|max:3072',
         ]);
+        $imagePath = null;
+        if ($request->hasFile('image')) {
+            $destPath = public_path('uploads/categories');
+            if (!file_exists($destPath)) {
+                @mkdir($destPath, 0755, true);
+            }
+            $filename = 'cat_' . time() . '_' . uniqid() . '.' . $request->file('image')->getClientOriginalExtension();
+            $request->file('image')->move($destPath, $filename);
+            $imagePath = 'uploads/categories/' . $filename;
+        }
         $category = Category::create([
             'name' => trim($validated['name']),
             'slug' => Str::slug($validated['name']),
             'description' => $validated['description'] ?? null,
+            'image' => $imagePath,
         ]);
         return response()->json(['success' => true, 'message' => "Category '{$category->name}' created.", 'data' => $category], 201);
     }
@@ -161,12 +275,25 @@ class InventoryApiController extends Controller
         $validated = $request->validate([
             'name' => "required|string|max:255|unique:categories,name,{$category->id}",
             'description' => 'nullable|string|max:500',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif|max:3072',
         ]);
-        $category->update([
+        $data = [
             'name' => trim($validated['name']),
             'slug' => Str::slug($validated['name']),
             'description' => $validated['description'] ?? null,
-        ]);
+        ];
+        if ($request->hasFile('image')) {
+            $destPath = public_path('uploads/categories');
+            if (!file_exists($destPath)) {
+                @mkdir($destPath, 0755, true);
+            }
+            $filename = 'cat_' . time() . '_' . uniqid() . '.' . $request->file('image')->getClientOriginalExtension();
+            $request->file('image')->move($destPath, $filename);
+            $data['image'] = 'uploads/categories/' . $filename;
+        } elseif ($request->boolean('remove_image')) {
+            $data['image'] = null;
+        }
+        $category->update($data);
         return response()->json(['success' => true, 'message' => "Category updated.", 'data' => $category->fresh()]);
     }
 
@@ -189,14 +316,27 @@ class InventoryApiController extends Controller
         if ($request->filled('start_date') && $request->filled('end_date')) {
             $query->whereBetween('purchase_date', [$request->start_date, $request->end_date]);
         }
+        if ($request->filled('date')) {
+            $query->whereDate('purchase_date', $request->date);
+        }
+        if ($request->filled('shift') && in_array($request->shift, ['morning', 'evening'])) {
+            $query->where('shift', $request->shift);
+        }
         if ($request->filled('dealer_id')) {
             $query->where('dealer_id', $request->dealer_id);
         }
         if ($request->filled('search')) {
             $s = trim($request->search);
-            $query->where(fn($q) => $q->where('purchase_number', 'like', "%{$s}%")->orWhere('product_name', 'like', "%{$s}%")->orWhere('dealer_name', 'like', "%{$s}%"));
+            $query->where(function ($q) use ($s) {
+                $q->where('purchase_number', 'like', "%{$s}%")
+                  ->orWhere('product_name', 'like', "%{$s}%")
+                  ->orWhere('dealer_name', 'like', "%{$s}%")
+                  ->orWhere('dealer_code', 'like', "%{$s}%")
+                  ->orWhere('note', 'like', "%{$s}%");
+            });
         }
 
+        $totalQuantity = (clone $query)->sum('quantity');
         $totalAmount = (clone $query)->sum('total_amount');
         $totalPaid = (clone $query)->sum('paid_amount');
         $totalRemaining = (clone $query)->sum('remaining_amount');
@@ -206,12 +346,13 @@ class InventoryApiController extends Controller
             'success' => true,
             'data' => $purchases,
             'summary' => [
+                'total_quantity' => round((float) $totalQuantity, 2),
                 'total_amount' => round((float) $totalAmount, 2),
                 'total_paid' => round((float) $totalPaid, 2),
                 'total_remaining' => round((float) $totalRemaining, 2),
             ],
             'meta' => [
-                'dealers' => Dealer::where('status', 'active')->orderBy('name')->get(),
+                'dealers' => Dealer::orderBy('name')->get(),
                 'products' => Product::orderBy('name')->get(),
             ],
         ]);
@@ -282,6 +423,69 @@ class InventoryApiController extends Controller
         return response()->json(['success' => true, 'message' => "Purchase #{$purchaseNumber} recorded.", 'data' => $purchase->load(['dealer', 'product'])], 201);
     }
 
+    public function purchasesUpdate(Request $request, $id)
+    {
+        $purchase = ProductPurchase::findOrFail($id);
+        $validated = $request->validate([
+            'purchase_date' => 'required|date',
+            'shift' => 'required|in:morning,evening',
+            'dealer_id' => 'nullable|exists:dealers,id',
+            'dealer_name' => 'nullable|string|max:255',
+            'dealer_code' => 'nullable|string|max:50',
+            'product_id' => 'required|exists:products,id',
+            'unit' => 'required|string|max:50',
+            'quantity' => 'required|numeric|min:0.01',
+            'rate' => 'required|numeric|min:0',
+            'sale_rate' => 'nullable|numeric|min:0',
+            'paid_amount' => 'nullable|numeric|min:0',
+            'advance_amount' => 'nullable|numeric|min:0',
+            'note' => 'nullable|string|max:1000',
+        ]);
+
+        $dealer = !empty($validated['dealer_id']) ? Dealer::find($validated['dealer_id']) : null;
+        $product = Product::findOrFail($validated['product_id']);
+        $newQty = (float) $validated['quantity'];
+        $oldQty = (float) $purchase->quantity;
+        $rate = (float) $validated['rate'];
+        $totalAmount = round($newQty * $rate, 2);
+        $paidAmount = (float) ($validated['paid_amount'] ?? 0);
+        $remainingAmount = max(0.00, round($totalAmount - $paidAmount, 2));
+
+        if ($purchase->product_id == $product->id) {
+            $newStock = max(0, (float) $product->current_stock + ($newQty - $oldQty));
+            $product->update(['current_stock' => $newStock, 'in_stock' => $newStock > 0]);
+        } else {
+            $oldProd = Product::find($purchase->product_id);
+            if ($oldProd) {
+                $oldStock = max(0, (float) $oldProd->current_stock - $oldQty);
+                $oldProd->update(['current_stock' => $oldStock, 'in_stock' => $oldStock > 0]);
+            }
+            $newStock = (float) $product->current_stock + $newQty;
+            $product->update(['current_stock' => $newStock, 'in_stock' => $newStock > 0]);
+        }
+
+        $purchase->update([
+            'purchase_date' => $validated['purchase_date'],
+            'shift' => $validated['shift'],
+            'dealer_id' => $dealer?->id,
+            'dealer_code' => $dealer ? $dealer->code : ($validated['dealer_code'] ?? $purchase->dealer_code),
+            'dealer_name' => $dealer ? $dealer->name : ($validated['dealer_name'] ?? $purchase->dealer_name),
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'unit' => $validated['unit'] ?: ($product->unit ?: 'kg'),
+            'quantity' => $newQty,
+            'rate' => $rate,
+            'sale_rate' => isset($validated['sale_rate']) ? (float) $validated['sale_rate'] : ($purchase->sale_rate ?? 0),
+            'total_amount' => $totalAmount,
+            'paid_amount' => $paidAmount,
+            'remaining_amount' => $remainingAmount,
+            'advance_amount' => (float) ($validated['advance_amount'] ?? 0),
+            'note' => $validated['note'] ?? null,
+        ]);
+
+        return response()->json(['success' => true, 'message' => "Purchase #{$purchase->purchase_number} updated.", 'data' => $purchase->fresh(['dealer', 'product'])]);
+    }
+
     public function purchasesDestroy($id)
     {
         $purchase = ProductPurchase::findOrFail($id);
@@ -304,17 +508,29 @@ class InventoryApiController extends Controller
     public function productSalesIndex(Request $request)
     {
         $query = ProductSale::with(['farmer', 'product']);
-        if ($request->filled('start_date') && $request->filled('end_date')) {
+        if ($request->filled('date')) {
+            $query->whereDate('sale_date', $request->date);
+        } elseif ($request->filled('start_date') && $request->filled('end_date')) {
             $query->whereBetween('sale_date', [$request->start_date, $request->end_date]);
+        }
+        if ($request->filled('payment_mode') && $request->payment_mode !== 'all') {
+            $query->where('payment_mode', $request->payment_mode);
         }
         if ($request->filled('farmer_id')) {
             $query->where('farmer_id', $request->farmer_id);
         }
         if ($request->filled('search')) {
             $s = trim($request->search);
-            $query->where(fn($q) => $q->where('sale_number', 'like', "%{$s}%")->orWhere('farmer_name', 'like', "%{$s}%")->orWhere('product_name', 'like', "%{$s}%"));
+            $query->where(function ($q) use ($s) {
+                $q->where('sale_number', 'like', "%{$s}%")
+                  ->orWhere('farmer_name', 'like', "%{$s}%")
+                  ->orWhere('farmer_code', 'like', "%{$s}%")
+                  ->orWhere('product_name', 'like', "%{$s}%")
+                  ->orWhereHas('farmer', fn($fq) => $fq->where('phone', 'like', "%{$s}%"));
+            });
         }
 
+        $totalQuantity = (clone $query)->sum('quantity');
         $totalAmount = (clone $query)->sum('total_amount');
         $totalPaid = (clone $query)->sum('paid_amount');
         $totalPending = (clone $query)->sum('remaining_amount');
@@ -324,13 +540,14 @@ class InventoryApiController extends Controller
             'success' => true,
             'data' => $sales,
             'summary' => [
+                'total_quantity' => round((float) $totalQuantity, 2),
                 'total_amount' => round((float) $totalAmount, 2),
                 'total_paid' => round((float) $totalPaid, 2),
                 'total_pending' => round((float) $totalPending, 2),
             ],
             'meta' => [
                 'farmers' => Farmer::where('status', 'active')->orderBy('name')->get(),
-                'products' => Product::where('current_stock', '>', 0)->orderBy('name')->get(),
+                'products' => Product::orderBy('name')->get(),
             ],
         ]);
     }
@@ -436,6 +653,85 @@ class InventoryApiController extends Controller
         return response()->json(['success' => true, 'message' => "Product Sale #{$baseNum} recorded.", 'data' => $created], 201);
     }
 
+    public function productSalesUpdate(Request $request, $id)
+    {
+        $sale = ProductSale::findOrFail($id);
+        $validated = $request->validate([
+            'sale_date' => 'required|date',
+            'farmer_id' => 'nullable|exists:farmers,id',
+            'farmer_name' => 'nullable|string|max:255',
+            'farmer_code' => 'nullable|string|max:50',
+            'product_id' => 'required|exists:products,id',
+            'unit' => 'required|string|max:50',
+            'quantity' => 'required|numeric|min:0.01',
+            'rate' => 'required|numeric|min:0',
+            'is_paid' => 'nullable|boolean',
+            'paid_amount' => 'nullable|numeric|min:0',
+            'payment_mode' => 'required|string|in:Cash,UPI,Bank Transfer,Ledger',
+            'remarks' => 'nullable|string|max:1000',
+        ]);
+
+        $product = Product::findOrFail($validated['product_id']);
+        $newQuantity = (float) $validated['quantity'];
+        $oldQuantity = (float) $sale->quantity;
+        $rate = (float) $validated['rate'];
+        $totalAmount = round($newQuantity * $rate, 2);
+
+        if ((int) $sale->product_id === (int) $product->id) {
+            $diff = $newQuantity - $oldQuantity;
+            if ($diff > 0 && $product->current_stock < $diff) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Insufficient stock for {$product->name}. Additional needed: {$diff}, available: {$product->current_stock}",
+                ], 422);
+            }
+            $newStock = max(0, (float) $product->current_stock - $diff);
+            $product->update(['current_stock' => $newStock, 'in_stock' => $newStock > 0]);
+        } else {
+            if ($oldProd = Product::find($sale->product_id)) {
+                $restored = (float) $oldProd->current_stock + $oldQuantity;
+                $oldProd->update(['current_stock' => $restored, 'in_stock' => true]);
+            }
+            if ($product->current_stock < $newQuantity) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "Insufficient stock for {$product->name}. Available: {$product->current_stock}",
+                ], 422);
+            }
+            $newStock = max(0, (float) $product->current_stock - $newQuantity);
+            $product->update(['current_stock' => $newStock, 'in_stock' => $newStock > 0]);
+        }
+
+        $isPaid = $request->boolean('is_paid', $validated['payment_mode'] !== 'Ledger');
+        $paidAmount = $isPaid ? min((float) ($validated['paid_amount'] ?? $totalAmount), $totalAmount) : 0.00;
+        $remainingAmount = round(max(0, $totalAmount - $paidAmount), 2);
+        $farmer = !empty($validated['farmer_id']) ? Farmer::find($validated['farmer_id']) : null;
+
+        $sale->update([
+            'sale_date' => $validated['sale_date'],
+            'farmer_id' => $farmer?->id,
+            'farmer_code' => $farmer ? $farmer->farmer_code : ($validated['farmer_code'] ?? $sale->farmer_code),
+            'farmer_name' => $farmer ? $farmer->name : ($validated['farmer_name'] ?? $sale->farmer_name),
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'unit' => $validated['unit'],
+            'quantity' => $newQuantity,
+            'rate' => $rate,
+            'total_amount' => $totalAmount,
+            'is_paid' => ($remainingAmount <= 0),
+            'paid_amount' => $paidAmount,
+            'remaining_amount' => $remainingAmount,
+            'payment_mode' => $validated['payment_mode'],
+            'remarks' => $validated['remarks'] ?? null,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => "Product Sale #{$sale->sale_number} updated successfully.",
+            'data' => $sale->fresh(['farmer', 'product']),
+        ]);
+    }
+
     public function productSalesMarkPaid(Request $request, $id)
     {
         $sale = ProductSale::findOrFail($id);
@@ -463,16 +759,112 @@ class InventoryApiController extends Controller
 
     public function inventoryIndex(Request $request)
     {
-        $products = Product::with('category')
-            ->when($request->filled('search'), fn($q) => $q->where('name', 'like', '%' . $request->search . '%')->orWhere('code', 'like', '%' . $request->search . '%'))
-            ->when($request->boolean('low_stock'), fn($q) => $q->whereColumn('current_stock', '<=', 'min_stock_alert'))
-            ->orderBy('name')->get();
+        $stockQuery = Product::with('category');
+        if ($request->filled('search')) {
+            $s = trim($request->search);
+            $stockQuery->where(fn($q) => $q->where('name', 'like', "%{$s}%")->orWhere('code', 'like', "%{$s}%"));
+        }
+        if ($request->filled('category_id')) {
+            $stockQuery->where('category_id', $request->category_id);
+        }
+        if ($request->filled('product_for') && in_array($request->product_for, ['farmer', 'customer', 'both'])) {
+            $stockQuery->where(fn($q) => $q->where('product_for', $request->product_for)->orWhere('product_for', 'both'));
+        }
+        if ($request->filled('stock_status') || $request->boolean('low_stock')) {
+            $st = $request->get('stock_status', $request->boolean('low_stock') ? 'low_stock' : '');
+            if ($st === 'in_stock') {
+                $stockQuery->where('current_stock', '>', 0);
+            } elseif ($st === 'low_stock') {
+                $stockQuery->whereColumn('current_stock', '<=', 'min_stock_alert')->where('current_stock', '>', 0);
+            } elseif ($st === 'out_of_stock') {
+                $stockQuery->where('current_stock', '<=', 0);
+            } elseif ($st === 'negative') {
+                $stockQuery->where('current_stock', '<', 0);
+            }
+        }
 
-        $transactions = InventoryTransaction::with(['product', 'recorder'])
-            ->latest('id')->take(50)->get();
+        switch ($request->get('sort', 'name_asc')) {
+            case 'name_desc': $stockQuery->orderBy('name', 'desc'); break;
+            case 'stock_asc': $stockQuery->orderBy('current_stock', 'asc'); break;
+            case 'stock_desc': $stockQuery->orderBy('current_stock', 'desc'); break;
+            case 'buy_desc': $stockQuery->orderBy('cost_price', 'desc'); break;
+            case 'rate_desc': $stockQuery->orderBy('price', 'desc'); break;
+            default: $stockQuery->orderBy('name', 'asc'); break;
+        }
 
-        $totalValue = $products->sum(fn($p) => (float) $p->current_stock * (float) ($p->cost_price ?: $p->price));
-        $lowStockCount = $products->filter(fn($p) => (float) $p->current_stock <= (float) $p->min_stock_alert)->count();
+        $products = $stockQuery->get();
+        $productIds = $products->pluck('id')->toArray();
+
+        $purchaseData = Schema::hasTable('product_purchases') && !empty($productIds)
+            ? ProductPurchase::whereIn('product_id', $productIds)
+                ->selectRaw('product_id, SUM(quantity) as qty, SUM(paid_amount) as paid, MAX(dealer_id) as latest_dealer_id, MAX(dealer_code) as latest_dealer_code, MAX(dealer_name) as latest_dealer_name')
+                ->groupBy('product_id')->get()->keyBy('product_id')
+            : collect([]);
+
+        $inwardTxData = !empty($productIds)
+            ? InventoryTransaction::whereIn('product_id', $productIds)
+                ->whereIn('transaction_type', ['purchase_inward', 'production_inward'])->whereNull('reference_type')
+                ->selectRaw('product_id, SUM(quantity) as qty')->groupBy('product_id')->pluck('qty', 'product_id')
+            : collect([]);
+
+        $farmerSalesData = Schema::hasTable('product_sales') && !empty($productIds)
+            ? ProductSale::whereIn('product_id', $productIds)
+                ->selectRaw('product_id, SUM(quantity) as qty')->groupBy('product_id')->pluck('qty', 'product_id')
+            : collect([]);
+
+        $posSalesData = Schema::hasTable('pos_order_items') && !empty($productIds)
+            ? \App\Models\PosOrderItem::whereIn('product_id', $productIds)
+                ->selectRaw('product_id, SUM(quantity) as qty')->groupBy('product_id')->pluck('qty', 'product_id')
+            : collect([]);
+
+        $outwardTxData = !empty($productIds)
+            ? InventoryTransaction::whereIn('product_id', $productIds)
+                ->whereIn('transaction_type', ['sale_outward', 'wastage'])->whereNull('reference_type')
+                ->selectRaw('product_id, SUM(quantity) as qty')->groupBy('product_id')->pluck('qty', 'product_id')
+            : collect([]);
+
+        $dealers = Schema::hasTable('dealers') ? Dealer::orderBy('name')->get() : collect([]);
+
+        $products->transform(function ($product) use ($purchaseData, $inwardTxData, $farmerSalesData, $posSalesData, $outwardTxData, $dealers) {
+            $purchasedQty = (float) ($purchaseData[$product->id]->qty ?? 0) + (float) ($inwardTxData[$product->id] ?? 0);
+            $totalSold = (float) ($farmerSalesData[$product->id] ?? 0) + (float) ($posSalesData[$product->id] ?? 0) + (float) ($outwardTxData[$product->id] ?? 0);
+            $inwardQty = ($purchasedQty <= 0 && $product->current_stock > 0) ? ((float) $product->current_stock + $totalSold) : $purchasedQty;
+
+            $product->inward_qty = round($inwardQty, 2);
+            $product->sold_qty = round($totalSold, 2);
+            $product->stock_balance = round((float) $product->current_stock, 2);
+            $product->dealer_id = $purchaseData[$product->id]->latest_dealer_id ?? null;
+            $product->dealer_code = $purchaseData[$product->id]->latest_dealer_code ?? ($dealers->first()->code ?? '001');
+            $product->dealer_name = $purchaseData[$product->id]->latest_dealer_name ?? ($dealers->first()->name ?? 'Primary Dealer');
+            $product->paid_amount = round((float) ($purchaseData[$product->id]->paid ?? 0), 2);
+            return $product;
+        });
+
+        $txQuery = InventoryTransaction::with(['product', 'recorder']);
+        if ($request->filled('tx_type')) {
+            if ($request->tx_type === 'inward') {
+                $txQuery->whereIn('transaction_type', ['purchase_inward', 'production_inward']);
+            } elseif ($request->tx_type === 'outward') {
+                $txQuery->whereIn('transaction_type', ['sale_outward', 'wastage']);
+            } else {
+                $txQuery->where('transaction_type', $request->tx_type);
+            }
+        }
+        if ($request->filled('tx_product_id')) {
+            $txQuery->where('product_id', $request->tx_product_id);
+        }
+        $transactions = $txQuery->latest('id')->take(100)->get();
+
+        $allActive = Product::all();
+        $totalCurrentStock = (float) $allActive->sum('current_stock');
+        $totalPurchasedQty = (Schema::hasTable('product_purchases') ? (float) ProductPurchase::sum('quantity') : 0)
+            + (float) InventoryTransaction::whereIn('transaction_type', ['purchase_inward', 'production_inward'])->whereNull('reference_type')->sum('quantity');
+        $totalSoldQty = (Schema::hasTable('product_sales') ? (float) ProductSale::sum('quantity') : 0)
+            + (Schema::hasTable('pos_order_items') ? (float) \App\Models\PosOrderItem::sum('quantity') : 0)
+            + (float) InventoryTransaction::whereIn('transaction_type', ['sale_outward', 'wastage'])->whereNull('reference_type')->sum('quantity');
+        $totalInward = max($totalPurchasedQty, $totalCurrentStock + $totalSoldQty);
+        $totalValue = (float) $allActive->filter(fn($p) => (float) $p->current_stock > 0)->sum(fn($p) => (float) $p->current_stock * (float) $p->cost_price);
+        $lowStockCount = $allActive->filter(fn($p) => (float) $p->current_stock <= (float) $p->min_stock_alert || (float) $p->current_stock <= 0)->count();
 
         return response()->json([
             'success' => true,
@@ -480,11 +872,97 @@ class InventoryApiController extends Controller
                 'products' => $products,
                 'transactions' => $transactions,
                 'summary' => [
-                    'total_products' => $products->count(),
+                    'total_products' => $allActive->count(),
+                    'total_inward' => round($totalInward, 2),
+                    'total_sold' => round($totalSoldQty, 2),
+                    'total_current_stock' => round($totalCurrentStock, 2),
                     'low_stock_count' => $lowStockCount,
-                    'total_stock_value' => round((float) $totalValue, 2),
+                    'total_stock_value' => round($totalValue, 2),
+                ],
+                'meta' => [
+                    'categories' => Category::orderBy('name')->get(),
+                    'dealers' => $dealers,
+                    'all_products' => Product::orderBy('name')->get(['id', 'name', 'code', 'unit', 'cost_price', 'current_stock']),
                 ],
             ],
+        ]);
+    }
+
+    public function inventoryStoreTransaction(Request $request)
+    {
+        $validated = $request->validate([
+            'product_id' => 'required|exists:products,id',
+            'transaction_type' => 'required|in:purchase_inward,production_inward,sale_outward,wastage,adjustment',
+            'quantity' => 'required|numeric|min:0.1',
+            'unit_cost' => 'nullable|numeric|min:0',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        $product = Product::findOrFail($validated['product_id']);
+        $isInward = in_array($validated['transaction_type'], ['purchase_inward', 'production_inward']);
+        if (!$isInward && $validated['transaction_type'] !== 'adjustment' && $product->current_stock < $validated['quantity']) {
+            return response()->json([
+                'success' => false,
+                'message' => "Insufficient stock. Available: {$product->current_stock} {$product->unit}",
+            ], 422);
+        }
+
+        $newStock = $isInward
+            ? (float) $product->current_stock + (float) $validated['quantity']
+            : (float) $product->current_stock - (float) $validated['quantity'];
+
+        $product->update(['current_stock' => $newStock, 'in_stock' => $newStock > 0]);
+        $tx = InventoryTransaction::create([
+            'product_id' => $product->id,
+            'transaction_type' => $validated['transaction_type'],
+            'quantity' => $validated['quantity'],
+            'unit_cost' => $validated['unit_cost'] ?? $product->cost_price,
+            'balance_after' => $newStock,
+            'recorded_by' => Auth::id(),
+            'notes' => $validated['notes'] ?? null,
+        ]);
+
+        return response()->json(['success' => true, 'message' => 'Stock movement recorded.', 'data' => $tx->load(['product', 'recorder'])], 201);
+    }
+
+    public function inventoryProductDetails($id)
+    {
+        $product = Product::with('category')->findOrFail($id);
+        $purchases = Schema::hasTable('product_purchases') ? ProductPurchase::where('product_id', $product->id)->latest()->take(5)->get() : collect([]);
+        $sales = Schema::hasTable('product_sales') ? ProductSale::where('product_id', $product->id)->latest()->take(5)->get() : collect([]);
+        $recentTransactions = InventoryTransaction::where('product_id', $product->id)->latest()->take(8)->get();
+
+        $totalPurchased = Schema::hasTable('product_purchases') ? (float) ProductPurchase::where('product_id', $product->id)->sum('quantity') : 0;
+        $totalPaid = Schema::hasTable('product_purchases') ? (float) ProductPurchase::where('product_id', $product->id)->sum('paid_amount') : 0;
+        $farmerSold = Schema::hasTable('product_sales') ? (float) ProductSale::where('product_id', $product->id)->sum('quantity') : 0;
+        $posSold = Schema::hasTable('pos_order_items') ? (float) \App\Models\PosOrderItem::where('product_id', $product->id)->sum('quantity') : 0;
+        $totalSold = $farmerSold + $posSold;
+        $inward = max($totalPurchased, (float) $product->current_stock + $totalSold);
+
+        return response()->json([
+            'success' => true,
+            'product' => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'code' => $product->code,
+                'category' => $product->category ? $product->category->name : 'Uncategorized',
+                'product_for' => ucfirst($product->product_for ?? 'both'),
+                'unit' => $product->unit,
+                'cost_price' => (float) $product->cost_price,
+                'price' => (float) $product->price,
+                'current_stock' => (float) $product->current_stock,
+                'min_stock_alert' => (float) $product->min_stock_alert,
+                'inward_quantity' => $inward,
+                'total_sold' => $totalSold,
+                'farmer_sold' => $farmerSold,
+                'pos_sold' => $posSold,
+                'stock_value' => max(0, (float) $product->current_stock) * (float) $product->cost_price,
+                'sales_value' => max(0, (float) $product->current_stock) * (float) $product->price,
+                'total_paid' => $totalPaid,
+            ],
+            'recent_purchases' => $purchases,
+            'recent_sales' => $sales,
+            'recent_transactions' => $recentTransactions,
         ]);
     }
 
@@ -590,7 +1068,7 @@ class InventoryApiController extends Controller
     public function dealersStore(Request $request)
     {
         $validated = $request->validate([
-            'code' => 'required|string|max:50|unique:dealers,code',
+            'code' => 'nullable|string|max:50|unique:dealers,code',
             'name' => 'required|string|max:255',
             'phone' => 'nullable|string|max:30',
             'address' => 'nullable|string',
@@ -601,6 +1079,9 @@ class InventoryApiController extends Controller
             'ifsc_code' => 'nullable|string|max:50',
             'status' => 'nullable|in:active,inactive',
         ]);
+        if (empty($validated['code'])) {
+            $validated['code'] = sprintf('%03d', (Dealer::max('id') ?? 0) + 1);
+        }
         $validated['status'] = $validated['status'] ?? 'active';
         $cols = Schema::getColumnListing('dealers');
         $dealer = Dealer::create(array_intersect_key($validated, array_flip($cols)));

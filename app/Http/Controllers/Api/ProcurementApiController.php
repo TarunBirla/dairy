@@ -769,6 +769,23 @@ class ProcurementApiController extends Controller
             }
         } catch (\Throwable $e) {}
 
+        $products = [];
+        try {
+            if (Schema::hasTable('products')) {
+                $products = \App\Models\Product::orderBy('name')->get();
+            }
+        } catch (\Throwable $e) {}
+
+        $recentProductSales = [];
+        try {
+            if (Schema::hasTable('product_sales')) {
+                $recentProductSales = \App\Models\ProductSale::with(['product', 'farmer'])
+                    ->latest('id')
+                    ->take(30)
+                    ->get();
+            }
+        } catch (\Throwable $e) {}
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -779,6 +796,8 @@ class ProcurementApiController extends Controller
                 'buyers' => $buyers,
                 'vehicles' => $vehicles,
                 'recent_milk_sales' => $recentMilkSales,
+                'products' => $products,
+                'recent_product_sales' => $recentProductSales,
                 'next_receipt' => 'COL-' . ((MilkCollection::max('id') ?? 0) + 1001),
                 'collection_config' => $config,
                 'live_stats' => $liveStats,
@@ -1380,6 +1399,53 @@ class ProcurementApiController extends Controller
         $nextNum = (Farmer::max('id') ?? 0) + 1;
         $nextCode = 'FMR' . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
 
+        $metaRoutes = [];
+        $metaVehicles = [];
+        $metaCenters = [];
+        $metaRateCharts = [];
+        $farmerWiseAdditions = [];
+        $farmerWiseDeductions = [];
+        $allFarmersAdditions = [];
+        $allFarmersDeductions = [];
+
+        try {
+            $metaRoutes = \App\Models\DeliveryRoute::orderBy('name')
+                ->get(['id', 'name', 'code']);
+        } catch (\Throwable $e) {
+        }
+        try {
+            $metaVehicles = \App\Models\Vehicle::with('route')
+                ->orderBy('vehicle_number')
+                ->get()
+                ->map(function ($v) {
+                    return [
+                        'id' => $v->id,
+                        'vehicle_number' => $v->vehicle_number,
+                        'vehicle_type' => $v->vehicle_type ?? '',
+                        'driver_name' => $v->driver_name ?? '',
+                        'route_id' => $v->route_id,
+                        'assigned_route' => $v->route ? $v->route->name : '',
+                    ];
+                });
+        } catch (\Throwable $e) {
+        }
+        try {
+            $metaCenters = CollectionCenter::all(['id', 'name', 'code']);
+        } catch (\Throwable $e) {
+        }
+        try {
+            $metaRateCharts = RateChart::where('status', 'active')
+                ->get(['id', 'name', 'milk_type', 'fixed_rate']);
+        } catch (\Throwable $e) {
+        }
+        try {
+            $farmerWiseAdditions = \App\Services\CenterAdditionDeductionService::getFarmerWiseAdditions();
+            $farmerWiseDeductions = \App\Services\CenterAdditionDeductionService::getFarmerWiseDeductions();
+            $allFarmersAdditions = \App\Services\CenterAdditionDeductionService::getAllFarmersAdditions();
+            $allFarmersDeductions = \App\Services\CenterAdditionDeductionService::getAllFarmersDeductions();
+        } catch (\Throwable $e) {
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Farmers fetched successfully.',
@@ -1391,6 +1457,16 @@ class ProcurementApiController extends Controller
                 'next_farmer_code' => $nextCode,
             ],
             'data' => $farmers->items(),
+            'meta' => [
+                'routes' => $metaRoutes,
+                'vehicles' => $metaVehicles,
+                'collection_centers' => $metaCenters,
+                'rate_charts' => $metaRateCharts,
+                'farmer_wise_additions' => $farmerWiseAdditions,
+                'farmer_wise_deductions' => $farmerWiseDeductions,
+                'all_farmers_additions' => $allFarmersAdditions,
+                'all_farmers_deductions' => $allFarmersDeductions,
+            ],
             'pagination' => [
                 'current_page' => $farmers->currentPage(),
                 'per_page' => $farmers->perPage(),
@@ -1424,6 +1500,7 @@ class ProcurementApiController extends Controller
             'route_id' => 'nullable|integer',
             'branch_id' => 'nullable|exists:branches,id',
             'collection_center_id' => 'nullable|exists:collection_centers,id',
+            'pricing_type' => 'nullable|in:rate_chart,fixed_rate',
             'rate_chart_id' => 'nullable|exists:rate_charts,id',
             'animal_type' => 'required|in:cow,buffalo,mixed',
             'cow_milk_rate' => 'nullable|numeric|min:0',
@@ -1436,12 +1513,55 @@ class ProcurementApiController extends Controller
             'anamat' => 'nullable|numeric|min:0',
             'building_fund' => 'nullable|numeric|min:0',
             'installment' => 'nullable|numeric|min:0',
+            'installment_deduction_type' => 'nullable|string|in:Auto,DeductionOff,Fixed',
             'etc_amount' => 'nullable|numeric|min:0',
             'grant_amount' => 'nullable|numeric|min:0',
+            'extra_rates' => 'nullable|array',
             'status' => 'nullable|in:active,inactive,blocked',
+            'photo' => 'nullable|image|max:3072',
         ]);
 
         $validated['status'] = $validated['status'] ?? 'active';
+
+        if ($request->hasFile('photo')) {
+            $path = $request->file('photo')->store('farmers', 'public');
+            $validated['photo'] = $path;
+        }
+
+        $extraRates = [];
+        if ($request->has('extra_rates') && is_array($request->input('extra_rates'))) {
+            foreach ($request->input('extra_rates') as $k => $v) {
+                $cleanK = trim((string) $k);
+                if ($cleanK !== '') {
+                    $extraRates[$cleanK] = ($v !== '' && $v !== null) ? (float) $v : 0.0;
+                }
+            }
+        }
+        if ($request->filled('installment_deduction_type')) {
+            $extraRates['installment_deduction_type'] = $request->input('installment_deduction_type');
+        }
+        if ($request->has('installment')) {
+            $extraRates['Installment'] = (float) $request->input('installment', 0);
+        }
+        if (!empty($extraRates)) {
+            $validated['extra_rates'] = $extraRates;
+        }
+
+        $legacySync = [
+            'anamat' => ['Anamat'],
+            'building_fund' => ['Building fund', 'Building Fund'],
+            'grant_amount' => ['Grant', 'Grant Amount'],
+            'installment' => ['Installment'],
+            'etc_amount' => ['Etc', 'Etc Amount'],
+        ];
+        foreach ($legacySync as $col => $catNames) {
+            foreach ($catNames as $catName) {
+                if (isset($extraRates[$catName])) {
+                    $validated[$col] = $extraRates[$catName];
+                    break;
+                }
+            }
+        }
 
         try {
             $tableColumns = Schema::getColumnListing('farmers');
@@ -1625,6 +1745,7 @@ class ProcurementApiController extends Controller
             'route_id' => 'nullable|integer',
             'branch_id' => 'nullable|exists:branches,id',
             'collection_center_id' => 'nullable|exists:collection_centers,id',
+            'pricing_type' => 'nullable|in:rate_chart,fixed_rate',
             'rate_chart_id' => 'nullable|exists:rate_charts,id',
             'animal_type' => 'required|in:cow,buffalo,mixed',
             'cow_milk_rate' => 'nullable|numeric|min:0',
@@ -1637,10 +1758,53 @@ class ProcurementApiController extends Controller
             'anamat' => 'nullable|numeric|min:0',
             'building_fund' => 'nullable|numeric|min:0',
             'installment' => 'nullable|numeric|min:0',
+            'installment_deduction_type' => 'nullable|string|in:Auto,DeductionOff,Fixed',
             'etc_amount' => 'nullable|numeric|min:0',
             'grant_amount' => 'nullable|numeric|min:0',
+            'extra_rates' => 'nullable|array',
             'status' => 'nullable|in:active,inactive,blocked',
+            'photo' => 'nullable|image|max:3072',
         ]);
+
+        if ($request->hasFile('photo')) {
+            $path = $request->file('photo')->store('farmers', 'public');
+            $validated['photo'] = $path;
+        }
+
+        $extraRates = is_array($farmerRecord->extra_rates) ? $farmerRecord->extra_rates : [];
+        if ($request->has('extra_rates') && is_array($request->input('extra_rates'))) {
+            foreach ($request->input('extra_rates') as $k => $v) {
+                $cleanK = trim((string) $k);
+                if ($cleanK !== '') {
+                    $extraRates[$cleanK] = ($v !== '' && $v !== null) ? (float) $v : 0.0;
+                }
+            }
+        }
+        if ($request->filled('installment_deduction_type')) {
+            $extraRates['installment_deduction_type'] = $request->input('installment_deduction_type');
+        }
+        if ($request->has('installment')) {
+            $extraRates['Installment'] = (float) $request->input('installment', 0);
+        }
+        if (!empty($extraRates)) {
+            $validated['extra_rates'] = $extraRates;
+        }
+
+        $legacySync = [
+            'anamat' => ['Anamat'],
+            'building_fund' => ['Building fund', 'Building Fund'],
+            'grant_amount' => ['Grant', 'Grant Amount'],
+            'installment' => ['Installment'],
+            'etc_amount' => ['Etc', 'Etc Amount'],
+        ];
+        foreach ($legacySync as $col => $catNames) {
+            foreach ($catNames as $catName) {
+                if (isset($extraRates[$catName])) {
+                    $validated[$col] = $extraRates[$catName];
+                    break;
+                }
+            }
+        }
 
         try {
             $tableColumns = Schema::getColumnListing('farmers');
@@ -3156,6 +3320,94 @@ class ProcurementApiController extends Controller
                 ],
                 'deductions' => $deductions,
             ],
+        ]);
+    }
+
+    /**
+     * POST /api/v1/procurement/deductions/import
+     * Bulk import farmer deductions from CSV/TXT file.
+     */
+    public function deductionsImport(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:csv,txt|max:5120',
+        ]);
+
+        $file = $request->file('file');
+        $count = 0;
+
+        if (($handle = fopen($file->getRealPath(), 'r')) !== false) {
+            $header = null;
+            while (($data = fgetcsv($handle, 2000, ',')) !== false) {
+                if (!array_filter($data)) {
+                    continue;
+                }
+                if (!$header) {
+                    $header = array_map(function ($h) {
+                        return strtolower(trim(preg_replace('/[\x00-\x1F\x80-\xFF]/', '', $h)));
+                    }, $data);
+                } else {
+                    $row = [];
+                    foreach ($header as $i => $col) {
+                        $row[$col] = isset($data[$i]) ? trim($data[$i]) : null;
+                    }
+
+                    $farmerCode = $row['farmer_code'] ?? $row['code'] ?? null;
+                    $farmer = $farmerCode ? Farmer::where('farmer_code', $farmerCode)->first() : null;
+                    if (!$farmer && !empty($row['farmer_name'])) {
+                        $farmer = Farmer::where('name', 'like', "%{$row['farmer_name']}%")->first();
+                    }
+
+                    if ($farmer && !empty($row['amount']) && is_numeric($row['amount'])) {
+                        $date = !empty($row['date']) ? Carbon::parse($row['date'])->format('Y-m-d') : now()->format('Y-m-d');
+                        $type = $row['deduction_type'] ?? $row['type'] ?? 'cattle_feed';
+                        $transType = strtolower($row['transaction_type'] ?? $row['trans_type'] ?? 'given');
+                        if (!in_array($transType, ['given', 'received'], true)) {
+                            $transType = 'given';
+                        }
+                        $amount = (float) $row['amount'];
+                        $comments = $row['comments'] ?? $row['remark'] ?? 'Bulk Imported Deduction';
+
+                        $deduction = FarmerDeduction::create([
+                            'farmer_id' => $farmer->id,
+                            'entry_date' => $date,
+                            'deduction_type' => $type,
+                            'transaction_type' => $transType,
+                            'amount' => $amount,
+                            'comments' => $comments,
+                            'created_by' => Auth::id(),
+                        ]);
+
+                        $newBal = $transType === 'given' ? ($farmer->current_balance - $amount) : ($farmer->current_balance + $amount);
+                        $farmer->update(['current_balance' => $newBal]);
+
+                        FarmerLedger::create([
+                            'farmer_id' => $farmer->id,
+                            'transaction_date' => $date,
+                            'type' => $transType === 'given' ? 'debit' : 'credit',
+                            'amount' => $amount,
+                            'balance' => $newBal,
+                            'reference_type' => 'deduction',
+                            'reference_id' => $deduction->id,
+                            'description' => "Imported Deduction ({$type} - {$transType}): {$comments}",
+                        ]);
+
+                        $count++;
+
+                        try {
+                            \App\Services\FarmerWalletService::syncWalletFromAllSources($farmer);
+                        } catch (\Throwable $e) {
+                        }
+                    }
+                }
+            }
+            fclose($handle);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Import Complete: Successfully imported {$count} deduction records!",
+            'imported_count' => $count,
         ]);
     }
 
