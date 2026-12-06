@@ -104,6 +104,7 @@ $registerProcurementRoutes = function () {
         // 5. Farmer Settlements
         Route::get('/settlements', [ProcurementApiController::class, 'settlementsIndex']);
         Route::get('/settlements/preview', [ProcurementApiController::class, 'settlementsPreview']);
+        Route::get('/settlements/bulk-queue', [ProcurementApiController::class, 'settlementsBulkQueue']);
         Route::get('/settlements/pending-invoices', [ProcurementApiController::class, 'settlementsPendingInvoices']);
         Route::post('/settlements/settle-invoices', [ProcurementApiController::class, 'settlementsSettleInvoices']);
         Route::post('/settlements', [ProcurementApiController::class, 'settlementsStore']);

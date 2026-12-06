@@ -2446,12 +2446,18 @@ class ProcurementApiController extends Controller
     public function settlementsPreview(Request $request)
     {
         $validated = $request->validate([
-            'farmer_id' => 'required|exists:farmers,id',
+            'farmer_id' => 'required',
             'period_start' => 'nullable|date',
             'period_end' => 'nullable|date',
         ]);
 
-        $farmer = Farmer::findOrFail($validated['farmer_id']);
+        $farmer = $this->resolveFarmer($validated['farmer_id']);
+        if (!$farmer) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Selected farmer not found.',
+            ], 404);
+        }
         $periodStart = $validated['period_start'] ?? Carbon::now()->startOfMonth()->format('Y-m-d');
         $periodEnd = $validated['period_end'] ?? Carbon::today()->format('Y-m-d');
 
@@ -2495,7 +2501,7 @@ class ProcurementApiController extends Controller
     public function settlementsStore(Request $request)
     {
         $validated = $request->validate([
-            'farmer_id' => 'required|exists:farmers,id',
+            'farmer_id' => 'required',
             'period_start' => 'required|date',
             'period_end' => 'required|date|after_or_equal:period_start',
             'advance_recovered' => 'nullable|numeric|min:0',
@@ -2505,7 +2511,13 @@ class ProcurementApiController extends Controller
             'payment_reference' => 'nullable|string',
         ]);
 
-        $farmer = Farmer::findOrFail($validated['farmer_id']);
+        $farmer = $this->resolveFarmer($validated['farmer_id']);
+        if (!$farmer) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Selected farmer not found.',
+            ], 404);
+        }
         $collections = MilkCollection::where('farmer_id', $farmer->id)
             ->whereBetween('collection_date', [$validated['period_start'], $validated['period_end']])
             ->where('payment_status', 'pending')
@@ -2592,6 +2604,115 @@ class ProcurementApiController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * GET /api/v1/procurement/settlements/bulk-queue
+     * Bulk Payout Stepper queue matching web /settlements/bulk.
+     */
+    public function settlementsBulkQueue(Request $request)
+    {
+        $periodStart = $request->get(
+            'start_date',
+            Carbon::now()->startOfMonth()->format('Y-m-d')
+        );
+        $periodEnd = $request->get(
+            'end_date',
+            Carbon::today()->format('Y-m-d')
+        );
+
+        $farmers = Farmer::with('route')
+            ->where('status', 'active')
+            ->whereIn('id', function ($query) use ($periodStart, $periodEnd) {
+                $query->select('farmer_id')
+                    ->from('milk_collections')
+                    ->whereBetween('collection_date', [$periodStart, $periodEnd])
+                    ->where('payment_status', 'pending')
+                    ->groupBy('farmer_id')
+                    ->havingRaw('SUM(quantity_liters) != 0');
+            })
+            ->orderBy('farmer_code')
+            ->get();
+
+        $totalCount = $farmers->count();
+        $currentIndex = (int) $request->get('index', 0);
+        if ($currentIndex < 0) {
+            $currentIndex = 0;
+        }
+        if ($totalCount > 0 && $currentIndex >= $totalCount) {
+            $currentIndex = $totalCount - 1;
+        }
+
+        $selectedFarmer = $totalCount > 0 ? $farmers->get($currentIndex) : null;
+        $selectedPayload = null;
+
+        if ($selectedFarmer) {
+            $collections = MilkCollection::where('farmer_id', $selectedFarmer->id)
+                ->whereBetween('collection_date', [$periodStart, $periodEnd])
+                ->where('payment_status', 'pending')
+                ->get();
+
+            $totalLiters = round((float) $collections->sum('quantity_liters'), 2);
+            $grossAmount = round((float) $collections->sum('net_amount'), 2);
+            $pendingAdvance = round((float) FarmerAdvance::where('farmer_id', $selectedFarmer->id)
+                ->where('status', 'pending')
+                ->sum('amount'), 2);
+
+            $deductionType = method_exists($selectedFarmer, 'getInstallmentDeductionType')
+                ? $selectedFarmer->getInstallmentDeductionType()
+                : ($selectedFarmer->extra_rates['installment_deduction_type'] ?? 'Auto');
+            $installmentAmount = (float) ($selectedFarmer->installment ?? 0);
+
+            if ($deductionType === 'DeductionOff') {
+                $defaultAdvanceRecovered = 0.0;
+            } elseif ($deductionType === 'Fixed' && $installmentAmount > 0) {
+                $defaultAdvanceRecovered = min($installmentAmount, $pendingAdvance, $grossAmount);
+            } else {
+                $defaultAdvanceRecovered = min($pendingAdvance, $grossAmount);
+            }
+
+            $selectedPayload = [
+                'farmer' => [
+                    'id' => $selectedFarmer->id,
+                    'farmer_code' => $selectedFarmer->farmer_code,
+                    'name' => $selectedFarmer->name,
+                    'name_hi' => $selectedFarmer->name_hi ?? '',
+                    'phone' => $selectedFarmer->phone ?? '',
+                    'route_name' => $selectedFarmer->route ? $selectedFarmer->route->name : 'Center Direct',
+                    'bank_name' => $selectedFarmer->bank_name ?? '',
+                    'account_number' => $selectedFarmer->account_number ?? '',
+                    'upi_id' => $selectedFarmer->upi_id ?? '',
+                    'installment' => $installmentAmount,
+                    'installment_deduction_type' => $deductionType,
+                ],
+                'shifts_count' => $collections->count(),
+                'total_liters' => $totalLiters,
+                'gross_amount' => $grossAmount,
+                'avg_rate' => $totalLiters > 0 ? round($grossAmount / $totalLiters, 2) : 0.0,
+                'pending_advance' => $pendingAdvance,
+                'default_advance_recovered' => round($defaultAdvanceRecovered, 2),
+                'net_payable' => round(max(0, $grossAmount - $defaultAdvanceRecovered), 2),
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'period_start' => $periodStart,
+                'period_end' => $periodEnd,
+                'total_count' => $totalCount,
+                'current_index' => $currentIndex,
+                'farmers' => $farmers->map(function ($f) {
+                    return [
+                        'id' => $f->id,
+                        'farmer_code' => $f->farmer_code,
+                        'name' => $f->name,
+                        'name_hi' => $f->name_hi ?? '',
+                    ];
+                })->values(),
+                'selected' => $selectedPayload,
+            ],
+        ]);
     }
 
     /**
@@ -3610,7 +3731,7 @@ class ProcurementApiController extends Controller
      */
     public function invoicesIndex(Request $request)
     {
-        $query = FarmerInvoice::with('farmer');
+        $query = FarmerInvoice::with(['farmer.wallet']);
 
         if ($request->filled('status') && $request->status !== 'all') {
             $query->where('status', $request->status);
@@ -3820,10 +3941,12 @@ class ProcurementApiController extends Controller
             ], 404);
         }
 
-        $item->load('farmer');
+        $previewResponse = app(\App\Http\Controllers\FarmerInvoiceController::class)->previewData($item);
+        $previewData = $previewResponse->getData(true);
+
         return response()->json([
             'success' => true,
-            'data' => $item,
+            'data' => $previewData,
         ]);
     }
 
