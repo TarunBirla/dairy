@@ -121,7 +121,7 @@
 
             <!-- Filter Buttons & Quick Links -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-slate-100">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <a href="{{ route('settlements.create') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition">
                         <i data-lucide="receipt" class="w-3.5 h-3.5 text-emerald-600"></i>
                         <span>Generate Settlement</span>
@@ -136,7 +136,7 @@
                     </a>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <a href="{{ route('farmers.index') }}" class="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
                         Reset
                     </a>
@@ -841,7 +841,7 @@
                     <!-- Installment Deduction Preference (Image 4 Style) -->
                     <div class="pt-2 border-t border-slate-200/60">
                         <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <label class="text-xs font-bold text-slate-700 whitespace-nowrap">Installment :</label>
                                 <div @click.stop="openFarmerIndexInstallmentModal()" 
                                      class="inline-flex items-center gap-2.5 px-3 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 hover:border-teal-500 rounded-lg text-xs font-mono font-bold text-slate-900 shadow-2xs cursor-pointer transition"
@@ -868,7 +868,7 @@
                     <button type="button" @click="resetForm()" class="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">
                         Reset Form
                     </button>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button type="button" @click="closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">
                             Cancel
                         </button>
@@ -896,7 +896,7 @@
 
             <!-- Modal Header -->
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
                         <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
                     </div>
@@ -962,7 +962,7 @@
                 <div class="flex items-center gap-2.5">
                     <img :src="viewData.photo_url" alt="" class="w-10 h-10 rounded-full object-cover border border-slate-200 shadow-2xs">
                     <div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <h3 class="text-sm font-bold text-slate-900" x-text="viewData.name"></h3>
                             <span class="text-xs text-slate-500 font-medium" x-show="viewData.name_hi" x-text="'(' + viewData.name_hi + ')'"></span>
                         </div>
