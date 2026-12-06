@@ -147,7 +147,15 @@ class FarmerDeductionController extends Controller
 
         if ($deductionType && $deductionType !== 'all') {
             $farmersQuery->whereHas('deductions', function ($q) use ($deductionType) {
-                $q->where('deduction_type', $deductionType);
+                $q->where('deduction_type', $deductionType)->where('amount', '>', 0);
+            });
+        } else {
+            $farmersQuery->where(function ($q) {
+                $q->whereHas('deductions', function ($dq) {
+                    $dq->where('amount', '>', 0);
+                })->orWhereHas('productSales', function ($sq) {
+                    $sq->where('remaining_amount', '>', 0);
+                });
             });
         }
 

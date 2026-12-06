@@ -103,20 +103,17 @@ class FarmerAdvanceController extends Controller
             $q->latest('advance_date');
         }]);
 
-        // If date range is specified, only include farmers who have advances within this date range
-        if ($startDate && $endDate) {
-            $farmersQuery->whereHas('advances', function ($q) use ($startDate, $endDate) {
+        // Always include only farmers who have advances (with date range if specified)
+        $farmersQuery->whereHas('advances', function ($q) use ($startDate, $endDate) {
+            $q->where('amount', '>', 0);
+            if ($startDate && $endDate) {
                 $q->whereBetween('advance_date', [$startDate, $endDate]);
-            });
-        } elseif ($startDate) {
-            $farmersQuery->whereHas('advances', function ($q) use ($startDate) {
+            } elseif ($startDate) {
                 $q->where('advance_date', '>=', $startDate);
-            });
-        } elseif ($endDate) {
-            $farmersQuery->whereHas('advances', function ($q) use ($endDate) {
+            } elseif ($endDate) {
                 $q->where('advance_date', '<=', $endDate);
-            });
-        }
+            }
+        });
 
         // Filter by specific farmer
         if ($request->filled('farmer_id')) {

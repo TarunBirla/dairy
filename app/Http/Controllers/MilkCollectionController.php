@@ -824,7 +824,15 @@ class MilkCollectionController extends Controller
         }
         if ($deductionType && $deductionType !== 'all') {
             $deductionFarmersQuery->whereHas('deductions', function ($q) use ($deductionType) {
-                $q->where('deduction_type', $deductionType);
+                $q->where('deduction_type', $deductionType)->where('amount', '>', 0);
+            });
+        } else {
+            $deductionFarmersQuery->where(function ($q) {
+                $q->whereHas('deductions', function ($dq) {
+                    $dq->where('amount', '>', 0);
+                })->orWhereHas('productSales', function ($sq) {
+                    $sq->where('remaining_amount', '>', 0);
+                });
             });
         }
         $deductionFarmersQuery->with(['deductions' => function ($q) use ($deductionType) {
