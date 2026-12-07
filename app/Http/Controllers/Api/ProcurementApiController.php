@@ -1519,6 +1519,7 @@ class ProcurementApiController extends Controller
             'extra_rates' => 'nullable|array',
             'status' => 'nullable|in:active,inactive,blocked',
             'photo' => 'nullable|image|max:3072',
+            'password' => 'nullable|string|min:6|max:100',
         ]);
 
         $validated['status'] = $validated['status'] ?? 'active';
@@ -1563,6 +1564,18 @@ class ProcurementApiController extends Controller
             }
         }
 
+        unset($validated['password']);
+        if ($request->filled('password')) {
+            $phoneErr = Farmer::validateLoginPasswordPhone($validated['phone'] ?? null);
+            if ($phoneErr !== null) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $phoneErr,
+                    'errors' => ['password' => [$phoneErr]],
+                ], 422);
+            }
+        }
+
         try {
             $tableColumns = Schema::getColumnListing('farmers');
             $saveData = array_intersect_key($validated, array_flip($tableColumns));
@@ -1571,6 +1584,9 @@ class ProcurementApiController extends Controller
         }
 
         $farmer = Farmer::create($saveData);
+        if ($request->filled('password')) {
+            $farmer->syncLoginPassword($request->input('password'));
+        }
         AuditLog::log('Created Farmer (API)', 'Farmer', $farmer->id, ['code' => $farmer->farmer_code, 'name' => $farmer->name]);
 
         return response()->json([
@@ -1764,6 +1780,7 @@ class ProcurementApiController extends Controller
             'extra_rates' => 'nullable|array',
             'status' => 'nullable|in:active,inactive,blocked',
             'photo' => 'nullable|image|max:3072',
+            'password' => 'nullable|string|min:6|max:100',
         ]);
 
         if ($request->hasFile('photo')) {
@@ -1806,6 +1823,19 @@ class ProcurementApiController extends Controller
             }
         }
 
+        unset($validated['password']);
+        if ($request->filled('password')) {
+            $effectivePhone = $validated['phone'] ?? $farmerRecord->phone;
+            $phoneErr = Farmer::validateLoginPasswordPhone($effectivePhone, $farmerRecord->user_id ? (int) $farmerRecord->user_id : null);
+            if ($phoneErr !== null) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $phoneErr,
+                    'errors' => ['password' => [$phoneErr]],
+                ], 422);
+            }
+        }
+
         try {
             $tableColumns = Schema::getColumnListing('farmers');
             $saveData = array_intersect_key($validated, array_flip($tableColumns));
@@ -1814,6 +1844,9 @@ class ProcurementApiController extends Controller
         }
 
         $farmerRecord->update($saveData);
+        if ($request->filled('password')) {
+            $farmerRecord->syncLoginPassword($request->input('password'));
+        }
         AuditLog::log('Updated Farmer (API)', 'Farmer', $farmerRecord->id);
 
         return response()->json([

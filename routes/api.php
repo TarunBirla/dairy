@@ -65,6 +65,7 @@ $registerProcurementRoutes = function () {
         Route::post('/farmers/bulk-import', [ProcurementApiController::class, 'farmersBulkImport']);
         Route::get('/farmers/{farmer}', [ProcurementApiController::class, 'farmersShow']);
         Route::get('/farmers/{farmer}/passbook', [ProcurementApiController::class, 'farmersPassbook']);
+        Route::post('/farmers/{farmer}/provision-login', [\App\Http\Controllers\Api\Farmer\FarmerAuthApiController::class, 'provisionLogin']);
         Route::put('/farmers/{farmer}', [ProcurementApiController::class, 'farmersUpdate']);
         Route::delete('/farmers/{farmer}', [ProcurementApiController::class, 'farmersDestroy']);
 
@@ -345,6 +346,9 @@ $registerProcurementRoutes = function () {
             Route::delete('/payments/{id}', [AdminReportsApiController::class, 'saPaymentsDestroy']);
         });
     });
+
+    // Dedicated Farmer Mobile App APIs (`/api/v1/farmer/...` and `/api/farmer/...`)
+    require __DIR__ . '/farmer_api.php';
 };
 
 // Versioned API (`/api/v1/...`)

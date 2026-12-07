@@ -479,5 +479,106 @@ class Farmer extends Model
 
         return $consolidated;
     }
+
+    /**
+     * Validate that a phone number can be used for a farmer login account.
+     * Returns an error message string if invalid/conflicting, or null if valid.
+     */
+    public static function validateLoginPasswordPhone(?string $phone, ?int $existingUserId = null): ?string
+    {
+        $cleanPhone = trim((string) $phone);
+        if ($cleanPhone === '') {
+            return 'Farmer mobile number (Phone) is required to set a login password.';
+        }
+
+        $digits = preg_replace('/\D+/', '', $cleanPhone);
+        $normalized = strlen($digits) > 10 ? substr($digits, -10) : $digits;
+
+        $user = $existingUserId ? User::find($existingUserId) : null;
+        if (!$user) {
+            $user = User::where(function ($q) use ($cleanPhone, $normalized) {
+                $q->where('phone', $cleanPhone);
+                if (strlen($normalized) === 10) {
+                    $q->orWhere('phone', $normalized)
+                      ->orWhere('phone', '+91' . $normalized);
+                }
+            })->first();
+        }
+
+        if ($user && !$user->isFarmer()) {
+            return 'This phone number is already used by a non-farmer staff/admin account.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Create or update the linked farmer User account with the given login password.
+     * Returns an error message string on failure, or null on success.
+     */
+    public function syncLoginPassword(?string $password, ?string $phoneOverride = null): ?string
+    {
+        $cleanPassword = trim((string) $password);
+        if ($cleanPassword === '') {
+            return null;
+        }
+
+        $phone = trim((string) ($phoneOverride ?? $this->phone ?? ''));
+        $err = self::validateLoginPasswordPhone($phone, $this->user_id ? (int) $this->user_id : null);
+        if ($err !== null) {
+            return $err;
+        }
+
+        $digits = preg_replace('/\D+/', '', $phone);
+        $normalized = strlen($digits) > 10 ? substr($digits, -10) : $digits;
+
+        $user = $this->user_id ? User::find($this->user_id) : null;
+        if (!$user) {
+            $user = User::where(function ($q) use ($phone, $normalized) {
+                $q->where('phone', $phone);
+                if (strlen($normalized) === 10) {
+                    $q->orWhere('phone', $normalized)
+                      ->orWhere('phone', '+91' . $normalized);
+                }
+            })->first();
+        }
+
+        $userStatus = ($this->status === 'active') ? 'active' : 'inactive';
+        $hashedPassword = \Illuminate\Support\Facades\Hash::make($cleanPassword);
+
+        if ($user) {
+            $user->phone = $phone;
+            $user->name = $this->name;
+            $user->dairy_id = $this->dairy_id;
+            $user->branch_id = $this->branch_id;
+            $user->password = $hashedPassword;
+            $user->status = $userStatus;
+            $user->save();
+        } else {
+            $email = 'farmer.' . ($normalized ?: $this->id) . '@smartdairywala.com';
+            if (User::where('email', $email)->exists()) {
+                $email = 'farmer.' . $this->id . '.' . time() . '@smartdairywala.com';
+            }
+
+            $user = User::create([
+                'name' => $this->name,
+                'email' => $email,
+                'phone' => $phone,
+                'role' => User::ROLE_FARMER,
+                'dairy_id' => $this->dairy_id,
+                'branch_id' => $this->branch_id,
+                'status' => $userStatus,
+                'password' => $hashedPassword,
+            ]);
+        }
+
+        $this->user_id = $user->id;
+        if (empty($this->phone)) {
+            $this->phone = $phone;
+        }
+        $this->saveQuietly();
+
+        return null;
+    }
 }
 

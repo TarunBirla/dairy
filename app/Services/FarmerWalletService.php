@@ -89,9 +89,12 @@ class FarmerWalletService
         $farmerId = $farmer instanceof Farmer ? $farmer->id : (int) $farmer;
         $farmerModel = $farmer instanceof Farmer ? $farmer : Farmer::find($farmerId);
 
-        $wallet = FarmerWallet::firstOrCreate(
+        $wallet = FarmerWallet::withoutGlobalScope('dairy_scope')->firstOrCreate(
             ['farmer_id' => $farmerId],
-            ['balance' => 0.00]
+            [
+                'balance' => 0.00,
+                'dairy_id' => $farmerModel?->dairy_id ?? 1,
+            ]
         );
 
         // Seed wallet from un-invoiced deductions, loans, and store purchases if brand new

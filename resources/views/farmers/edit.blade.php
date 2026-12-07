@@ -95,6 +95,28 @@
                            class="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition">
                 </div>
 
+                <!-- Farmer App Password -->
+                <div x-data="{ showPassword: false }">
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Farmer Password / किसान पासवर्ड
+                    </label>
+                    <div class="relative">
+                        <input :type="showPassword ? 'text' : 'password'"
+                               name="password"
+                               autocomplete="new-password"
+                               placeholder="Leave blank to keep current password"
+                               class="w-full pl-3 pr-9 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition">
+                        <button type="button"
+                                @click="showPassword = !showPassword"
+                                :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                                class="absolute inset-y-0 right-0 px-2.5 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none">
+                            <svg x-show="!showPassword" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <svg x-show="showPassword" style="display: none;" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                        </button>
+                    </div>
+                    <span class="text-[9.5px] text-slate-400 mt-0.5 block">Optional: enter new password to reset farmer login.</span>
+                </div>
+
                 <!-- Village / Tehsil -->
                 <div>
                     <label class="block text-[11px] font-semibold text-slate-700 mb-1">

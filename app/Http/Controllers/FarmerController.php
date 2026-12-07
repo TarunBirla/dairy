@@ -214,10 +214,12 @@ class FarmerController extends Controller
             'grant_amount' => 'nullable|numeric|min:0',
             'extra_rates' => 'nullable|array',
             'status' => 'nullable|in:active,inactive,blocked',
+            'password' => 'nullable|string|min:6|max:100',
         ], [
             'confirm_account_number.same' => 'खाता संख्या और पुष्टि खाता संख्या का मिलान नहीं हुआ। कृपया सही खाता संख्या पुष्टि दर्ज करें। (Please confirm account number. Account numbers do not match.)',
             'animal_type.required' => 'दूध का प्रकार (Milk Type) चुनना आवश्यक है।',
             'status.in' => 'अमान्य स्थिति (Invalid status) चुनी गई है।',
+            'password.min' => 'किसान पासवर्ड कम से कम 6 अक्षरों का होना चाहिए। (Password must be at least 6 characters.)',
         ]);
 
         if (in_array($validated['animal_type'], ['both', 'cow_buffalo'])) {
@@ -284,7 +286,14 @@ class FarmerController extends Controller
             $validated['photo'] = 'uploads/farmers/' . $filename;
         }
 
-        unset($validated['confirm_account_number']);
+        unset($validated['confirm_account_number'], $validated['password']);
+
+        if ($request->filled('password')) {
+            $phoneErr = Farmer::validateLoginPasswordPhone($validated['phone'] ?? null);
+            if ($phoneErr !== null) {
+                return back()->withInput()->withErrors(['password' => $phoneErr]);
+            }
+        }
 
         // Safe defensive column filtering to avoid breaking if table migration is pending
         try {
@@ -295,6 +304,9 @@ class FarmerController extends Controller
         }
 
         $farmer = Farmer::create($saveData);
+        if ($request->filled('password')) {
+            $farmer->syncLoginPassword($request->input('password'));
+        }
         AuditLog::log('Created Farmer', 'Farmer', $farmer->id, ['code' => $farmer->farmer_code, 'name' => $farmer->name]);
 
         return redirect()->route('farmers.index')->with('success', "Farmer {$farmer->name} ({$farmer->farmer_code}) registered successfully!");
@@ -771,10 +783,12 @@ class FarmerController extends Controller
             'grant_amount' => 'nullable|numeric|min:0',
             'extra_rates' => 'nullable|array',
             'status' => 'nullable|in:active,inactive,blocked',
+            'password' => 'nullable|string|min:6|max:100',
         ], [
             'confirm_account_number.same' => 'खाता संख्या और पुष्टि खाता संख्या का मिलान नहीं हुआ। कृपया सही खाता संख्या पुष्टि दर्ज करें। (Please confirm account number. Account numbers do not match.)',
             'animal_type.required' => 'दूध का प्रकार (Milk Type) चुनना आवश्यक है।',
             'status.in' => 'अमान्य स्थिति (Invalid status) चुनी गई है।',
+            'password.min' => 'किसान पासवर्ड कम से कम 6 अक्षरों का होना चाहिए। (Password must be at least 6 characters.)',
         ]);
 
         if (in_array($validated['animal_type'], ['both', 'cow_buffalo'])) {
@@ -840,7 +854,15 @@ class FarmerController extends Controller
             $validated['photo'] = 'uploads/farmers/' . $filename;
         }
 
-        unset($validated['confirm_account_number']);
+        unset($validated['confirm_account_number'], $validated['password']);
+
+        if ($request->filled('password')) {
+            $effectivePhone = $validated['phone'] ?? $farmer->phone;
+            $phoneErr = Farmer::validateLoginPasswordPhone($effectivePhone, $farmer->user_id ? (int) $farmer->user_id : null);
+            if ($phoneErr !== null) {
+                return back()->withInput()->withErrors(['password' => $phoneErr]);
+            }
+        }
 
         try {
             $tableColumns = \Illuminate\Support\Facades\Schema::getColumnListing('farmers');
@@ -850,6 +872,9 @@ class FarmerController extends Controller
         }
 
         $farmer->update($saveData);
+        if ($request->filled('password')) {
+            $farmer->syncLoginPassword($request->input('password'));
+        }
         AuditLog::log('Updated Farmer', 'Farmer', $farmer->id, ['code' => $farmer->farmer_code]);
 
         return redirect()->route('farmers.index')->with('success', "Farmer {$farmer->name} updated successfully.");

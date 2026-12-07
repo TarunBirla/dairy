@@ -415,7 +415,7 @@
 
             <!-- Modal Form with 4 Organized Sections -->
             <form :action="formAction" method="POST" enctype="multipart/form-data" class="mt-4 space-y-6"
-                  @submit="if(form.account_number && form.confirm_account_number && form.account_number.trim() !== form.confirm_account_number.trim()) { $event.preventDefault(); alert('खाता संख्या और पुष्टि खाता संख्या का मिलान नहीं हुआ। कृपया सही खाता संख्या पुष्टि दर्ज करें।\n\nPlease confirm account number! Account Number and Confirm Account Number must match.'); return false; }">
+                  @submit="if(form.account_number && form.confirm_account_number && form.account_number.trim() !== form.confirm_account_number.trim()) { $event.preventDefault(); alert('खाता संख्या और पुष्टि खाता संख्या का मिलान नहीं हुआ। कृपया सही खाता संख्या पुष्टि दर्ज करें।\n\nPlease confirm account number! Account Number and Confirm Account Number must match.'); return false; } if(form.password && form.password.trim().length > 0 && form.password.trim().length < 6) { $event.preventDefault(); alert('किसान पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।\n\nFarmer password must be at least 6 characters.'); return false; } if(form.password && form.password.trim().length > 0 && (!form.phone || !form.phone.trim())) { $event.preventDefault(); alert('पासवर्ड सेट करने के लिए किसान का मोबाइल नंबर आवश्यक है।\n\nMobile Number is required to set a farmer login password.'); return false; }">
                 @csrf
                 <template x-if="isEditMode">
                     <input type="hidden" name="_method" value="PUT">
@@ -486,6 +486,29 @@
                             </label>
                             <input type="text" name="phone" x-model="form.phone" placeholder="e.g. 9876543210"
                                    class="w-full px-3 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg focus:ring-1 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+
+                        <!-- Farmer App Password -->
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-700 mb-1">
+                                Farmer Password / किसान पासवर्ड
+                            </label>
+                            <div class="relative">
+                                <input :type="showPassword ? 'text' : 'password'"
+                                       name="password"
+                                       x-model="form.password"
+                                       autocomplete="new-password"
+                                       :placeholder="isEditMode ? 'Leave blank to keep current password' : 'Set login password (min 6 chars)'"
+                                       class="w-full pl-3 pr-9 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:ring-1 focus:ring-emerald-500 focus:outline-none">
+                                <button type="button"
+                                        @click="showPassword = !showPassword"
+                                        :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                                        class="absolute inset-y-0 right-0 px-2.5 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none">
+                                    <svg x-show="!showPassword" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                    <svg x-show="showPassword" style="display: none;" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                                </button>
+                            </div>
+                            <span class="text-[9.5px] text-slate-400 mt-0.5 block" x-text="isEditMode ? 'Optional: enter new password to reset farmer login.' : 'Optional: used with mobile number for Farmer App login.'"></span>
                         </div>
 
                         <!-- Village -->
@@ -1288,6 +1311,7 @@ function farmerManager() {
 
         showDeleteModal: false,
         deleteFarmer: null,
+        showPassword: false,
 
         get filteredVehicles() {
             if (!this.vehicleSearch) return this.vehiclesList;
@@ -1389,7 +1413,8 @@ function farmerManager() {
             etc_amount: '0.00',
             grant_amount: '0.00',
             extra_rates: {},
-            status: 'active'
+            status: 'active',
+            password: ''
         },
 
         viewData: {},
@@ -1403,6 +1428,7 @@ function farmerManager() {
 
         openCreateModal() {
             this.isEditMode = false;
+            this.showPassword = false;
             this.formAction = '{{ route("farmers.store") }}';
             this.resetForm();
             this.showModal = true;
@@ -1413,6 +1439,7 @@ function farmerManager() {
 
         openEditModal(item) {
             this.isEditMode = true;
+            this.showPassword = false;
             this.formAction = `/farmers/${item.id}`;
             const extra = { ...(item.extra_rates || {}) };
             if (item.building_fund && !extra['Building fund']) extra['Building fund'] = item.building_fund;
@@ -1449,7 +1476,8 @@ function farmerManager() {
                 etc_amount: item.etc_amount || '0.00',
                 grant_amount: item.grant_amount || '0.00',
                 extra_rates: extra,
-                status: item.status || 'active'
+                status: item.status || 'active',
+                password: ''
             };
             this.showModal = true;
             this.$nextTick(() => {
@@ -1543,7 +1571,8 @@ function farmerManager() {
                 etc_amount: '0.00',
                 grant_amount: '0.00',
                 extra_rates: {},
-                status: 'active'
+                status: 'active',
+                password: ''
             };
         }
     };
