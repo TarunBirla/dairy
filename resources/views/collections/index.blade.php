@@ -2133,7 +2133,10 @@ function milkCollectionManager() {
                     this.isEditMode = false;
                     this.resetForm();
                 } else {
-                    this.prependTableRow(data.collection);
+                    const assignedSampleNo = (data.sample_no && data.sample_no > 1)
+                        ? (data.sample_no - 1)
+                        : ((this.sampleNo && this.sampleNo > 1) ? (this.sampleNo - 1) : 1);
+                    this.prependTableRow(data.collection, assignedSampleNo);
                     if (data.next_receipt) {
                         this.form.receipt_number = data.next_receipt;
                     }
@@ -2178,7 +2181,7 @@ function milkCollectionManager() {
             });
         },
 
-        prependTableRow(col) {
+        prependTableRow(col, sampleNo = null) {
             const noRow = document.getElementById('no-collections-row');
             if (noRow) noRow.remove();
 
@@ -2188,7 +2191,7 @@ function milkCollectionManager() {
             const tr = document.createElement('tr');
             tr.id = `row-col-${col.id}`;
             tr.className = 'hover:bg-slate-50/70 transition group bg-emerald-50/30';
-            tr.innerHTML = this.buildRowHtml(col);
+            tr.innerHTML = this.buildRowHtml(col, sampleNo);
             tbody.insertBefore(tr, tbody.firstChild);
 
             if (window.lucide) window.lucide.createIcons();
@@ -2197,13 +2200,14 @@ function milkCollectionManager() {
         updateTableRow(col) {
             const tr = document.getElementById(`row-col-${col.id}`);
             if (tr) {
-                tr.innerHTML = this.buildRowHtml(col);
+                const existingSampleNo = tr.cells && tr.cells[0] ? tr.cells[0].innerText.trim() : null;
+                tr.innerHTML = this.buildRowHtml(col, existingSampleNo);
                 tr.classList.add('bg-amber-50/40');
                 if (window.lucide) window.lucide.createIcons();
             }
         },
 
-        buildRowHtml(col) {
+        buildRowHtml(col, customSampleNo = null) {
             const farmerName = (col.farmer ? col.farmer.name : 'N/A');
             const farmerCode = (col.farmer ? col.farmer.farmer_code : '—');
             const farmerVillage = (col.farmer ? (col.farmer.village || 'Main Center') : 'Main Center');
@@ -2243,7 +2247,11 @@ function milkCollectionManager() {
                 notes: col.notes || ''
             }).replace(/"/g, '&quot;');
 
-            const rowCount = document.querySelectorAll('#collections-table-body tr:not(#no-collections-row)').length + 1;
+            const firstRowCell = document.querySelector('#collections-table-body tr:not(#no-collections-row) td:first-child');
+            const topSample = firstRowCell ? (parseInt(firstRowCell.innerText.trim(), 10) || 0) : 0;
+            const rowCount = customSampleNo !== null && customSampleNo !== ''
+                ? customSampleNo
+                : Math.max(topSample + 1, document.querySelectorAll('#collections-table-body tr:not(#no-collections-row)').length + 1);
 
             return `
                 <td class="py-1.5 px-2.5 text-center text-slate-500 font-medium">${rowCount}</td>
