@@ -390,16 +390,58 @@
                     </div>
                 @endif
 
-                <!-- Start Date -->
-                <div>
-                    <label class="block text-[11px] font-bold text-slate-600 mb-1">From Date :</label>
-                    <input type="date" name="start_date" value="{{ $startDate }}" class="px-3 py-1.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs outline-none font-medium">
+                <!-- Start Date (DD/MM/YYYY) -->
+                <div x-data="{
+                         iso: '{{ $startDate }}',
+                         disp: '{{ \Carbon\Carbon::parse($startDate)->format('d/m/Y') }}',
+                         toDisp(v) { if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const p = v.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; },
+                         onDisp() {
+                             let v = (this.disp || '').replace(/[^\d/]/g, '');
+                             const d = v.replace(/\//g, '');
+                             if (d.length >= 2 && d.length <= 4 && !v.includes('/')) v = d.slice(0,2)+'/'+d.slice(2);
+                             else if (d.length > 4 && v.split('/').length < 3) v = d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4,8);
+                             this.disp = v;
+                             const m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+                             if (m) this.iso = m[3]+'-'+m[2]+'-'+m[1];
+                         }
+                     }">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">Start Date :</label>
+                    <div class="relative flex items-center">
+                        <input type="hidden" name="start_date" :value="iso">
+                        <input type="text" x-model="disp" @input="onDisp()" @blur="disp = toDisp(iso)" placeholder="DD/MM/YYYY" maxlength="10"
+                               class="w-32 pl-3 pr-7 py-1.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs outline-none font-medium">
+                        <button type="button" @click="$refs.repStart.showPicker ? $refs.repStart.showPicker() : $refs.repStart.click()" class="absolute right-2 text-slate-400 hover:text-emerald-600 cursor-pointer" tabindex="-1">
+                            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <input type="date" x-ref="repStart" x-model="iso" @change="disp = toDisp(iso)" class="sr-only" tabindex="-1">
+                    </div>
                 </div>
 
-                <!-- End Date -->
-                <div>
-                    <label class="block text-[11px] font-bold text-slate-600 mb-1">To Date :</label>
-                    <input type="date" name="end_date" value="{{ $endDate }}" class="px-3 py-1.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs outline-none font-medium">
+                <!-- End Date (DD/MM/YYYY) -->
+                <div x-data="{
+                         iso: '{{ $endDate }}',
+                         disp: '{{ \Carbon\Carbon::parse($endDate)->format('d/m/Y') }}',
+                         toDisp(v) { if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const p = v.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; },
+                         onDisp() {
+                             let v = (this.disp || '').replace(/[^\d/]/g, '');
+                             const d = v.replace(/\//g, '');
+                             if (d.length >= 2 && d.length <= 4 && !v.includes('/')) v = d.slice(0,2)+'/'+d.slice(2);
+                             else if (d.length > 4 && v.split('/').length < 3) v = d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4,8);
+                             this.disp = v;
+                             const m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+                             if (m) this.iso = m[3]+'-'+m[2]+'-'+m[1];
+                         }
+                     }">
+                    <label class="block text-[11px] font-bold text-slate-600 mb-1">End Date :</label>
+                    <div class="relative flex items-center">
+                        <input type="hidden" name="end_date" :value="iso">
+                        <input type="text" x-model="disp" @input="onDisp()" @blur="disp = toDisp(iso)" placeholder="DD/MM/YYYY" maxlength="10"
+                               class="w-32 pl-3 pr-7 py-1.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs outline-none font-medium">
+                        <button type="button" @click="$refs.repEnd.showPicker ? $refs.repEnd.showPicker() : $refs.repEnd.click()" class="absolute right-2 text-slate-400 hover:text-emerald-600 cursor-pointer" tabindex="-1">
+                            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <input type="date" x-ref="repEnd" x-model="iso" @change="disp = toDisp(iso)" class="sr-only" tabindex="-1">
+                    </div>
                 </div>
 
                 @if(isset($hasShiftFilter) && $hasShiftFilter)
@@ -420,6 +462,17 @@
                             <option value="all" {{ request('milk_type', 'all') === 'all' ? 'selected' : '' }}>All</option>
                             <option value="cow" {{ request('milk_type') === 'cow' ? 'selected' : '' }}>Cow</option>
                             <option value="buffalo" {{ request('milk_type') === 'buffalo' ? 'selected' : '' }}>Buffalo</option>
+                        </select>
+                    </div>
+                @endif
+
+                @if(($filterType ?? '') === 'date_wise')
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Zero Type :</label>
+                        <select name="zero_type" class="px-3 py-1.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs outline-none">
+                            <option value="non_zeros" {{ request('zero_type', 'non_zeros') === 'non_zeros' ? 'selected' : '' }}>Non Zeros</option>
+                            <option value="all" {{ request('zero_type') === 'all' ? 'selected' : '' }}>All</option>
+                            <option value="zeros" {{ request('zero_type') === 'zeros' ? 'selected' : '' }}>Zeros</option>
                         </select>
                     </div>
                 @endif
@@ -465,7 +518,15 @@
     <!-- Report Table -->
     <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div class="p-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
-            <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider">{{ $title }} Records</h4>
+            <div class="flex items-center gap-2.5">
+                @if(!empty($backToSummaryUrl))
+                    <a href="{{ $backToSummaryUrl }}" class="px-2.5 py-1 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold rounded-lg transition inline-flex items-center gap-1">
+                        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                        <span>Back</span>
+                    </a>
+                @endif
+                <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider">{{ $subtitle ?? ($title . ' Records') }}</h4>
+            </div>
             <button type="button" onclick="window.print()" class="px-3 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-lg transition inline-flex items-center gap-1 shadow-2xs">
                 <i data-lucide="printer" class="w-3.5 h-3.5"></i>
                 <span>Print</span>
@@ -499,10 +560,21 @@
                         </tr>
                     @endforelse
                 </tbody>
+                @if(isset($totalsRow) && is_array($totalsRow) && count($rows) > 0)
+                    <tfoot class="bg-slate-100/80 border-t-2 border-slate-200 font-bold text-slate-900 text-xs">
+                        <tr>
+                            @foreach($columns as $col)
+                                <td class="py-2.5 px-3 {{ isset($col['align']) ? 'text-' . $col['align'] : '' }}">
+                                    {!! $totalsRow[$col['key']] ?? '' !!}
+                                </td>
+                            @endforeach
+                        </tr>
+                    </tfoot>
+                @endif
             </table>
         </div>
 
-        @if(isset($paginator) && $paginator && method_exists($paginator, 'hasPages') && $paginator->hasPages())
+        @if(isset($paginator) && $paginator && method_exists($paginator, 'total') && $paginator->total() > 0)
             <div class="p-3.5 border-t border-slate-100">
                 {{ $paginator->links() }}
             </div>
