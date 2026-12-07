@@ -219,7 +219,7 @@
             </table>
         </div>
 
-        @if($advances->hasPages())
+        @if($advances->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $advances->links() }}
             </div>

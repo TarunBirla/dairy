@@ -182,7 +182,7 @@
             </table>
         </div>
 
-        @if($buyers->hasPages())
+        @if($buyers->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $buyers->links() }}
             </div>

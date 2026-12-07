@@ -225,7 +225,7 @@
             </table>
         </div>
 
-        @if($staffMembers->hasPages())
+        @if($staffMembers->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $staffMembers->links() }}
             </div>

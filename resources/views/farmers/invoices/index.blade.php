@@ -506,7 +506,7 @@
             </table>
         </div>
 
-        @if($invoices->hasPages())
+        @if($invoices->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $invoices->links() }}
             </div>

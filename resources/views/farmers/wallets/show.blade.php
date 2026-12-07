@@ -244,7 +244,7 @@
             </table>
         </div>
 
-        @if($transactions->hasPages())
+        @if($transactions->total() > 0)
             <div class="p-4 border-t border-slate-100 bg-slate-50/50">
                 {{ $transactions->links() }}
             </div>

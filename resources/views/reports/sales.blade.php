@@ -73,7 +73,7 @@
             </table>
         </div>
 
-        @if($orders->hasPages())
+        @if($orders->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $orders->links() }}
             </div>

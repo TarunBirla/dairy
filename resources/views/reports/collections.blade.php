@@ -88,7 +88,7 @@
             </table>
         </div>
 
-        @if($collections->hasPages())
+        @if($collections->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $collections->links() }}
             </div>

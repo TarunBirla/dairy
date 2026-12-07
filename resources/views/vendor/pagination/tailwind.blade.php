@@ -34,16 +34,28 @@
                 @endif
             </div>
 
-            <select aria-label="Rows per page"
-                    onchange="(function(sel){ var u = new URL(window.location.href); u.searchParams.set('per_page', sel.value); u.searchParams.delete('{{ $pageName }}'); window.location.href = u.toString(); })(this)"
-                    class="h-8 px-2 text-xs font-bold text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer">
-                @if(!in_array($currentPerPage, $perPageOptions))
-                    <option value="{{ $currentPerPage }}" selected>{{ $currentPerPage }}</option>
-                @endif
-                @foreach($perPageOptions as $opt)
-                    <option value="{{ $opt }}" {{ $currentPerPage === $opt ? 'selected' : '' }}>{{ $opt }}</option>
+            <form method="GET" action="{{ url()->current() }}" class="inline-flex items-center">
+                @foreach(request()->except(['per_page', $pageName]) as $k => $v)
+                    @if(is_array($v))
+                        @foreach($v as $subK => $subV)
+                            @if(!is_array($subV))
+                                <input type="hidden" name="{{ $k }}[{{ $subK }}]" value="{{ $subV }}">
+                            @endif
+                        @endforeach
+                    @else
+                        <input type="hidden" name="{{ $k }}" value="{{ $v }}">
+                    @endif
                 @endforeach
-            </select>
+                <select name="per_page" aria-label="Rows per page" onchange="this.form.submit()"
+                        class="h-8 px-2 text-xs font-bold text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer">
+                    @if(!in_array($currentPerPage, $perPageOptions))
+                        <option value="{{ $currentPerPage }}" selected>{{ $currentPerPage }}</option>
+                    @endif
+                    @foreach($perPageOptions as $opt)
+                        <option value="{{ $opt }}" {{ $currentPerPage === $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                    @endforeach
+                </select>
+            </form>
         </div>
 
         <div class="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between gap-3">
@@ -127,16 +139,28 @@
                 </span>
                 @endif
 
-                <select aria-label="Rows per page"
-                        onchange="(function(sel){ var u = new URL(window.location.href); u.searchParams.set('per_page', sel.value); u.searchParams.delete('{{ $pageName }}'); window.location.href = u.toString(); })(this)"
-                        class="h-8 px-2.5 text-xs font-bold text-slate-700 bg-white border border-slate-200 rounded-lg hover:border-slate-300 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer">
-                    @if(!in_array($currentPerPage, $perPageOptions))
-                        <option value="{{ $currentPerPage }}" selected>{{ $currentPerPage }}</option>
-                    @endif
-                    @foreach($perPageOptions as $opt)
-                        <option value="{{ $opt }}" {{ $currentPerPage === $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                <form method="GET" action="{{ url()->current() }}" class="inline-flex items-center">
+                    @foreach(request()->except(['per_page', $pageName]) as $k => $v)
+                        @if(is_array($v))
+                            @foreach($v as $subK => $subV)
+                                @if(!is_array($subV))
+                                    <input type="hidden" name="{{ $k }}[{{ $subK }}]" value="{{ $subV }}">
+                                @endif
+                            @endforeach
+                        @else
+                            <input type="hidden" name="{{ $k }}" value="{{ $v }}">
+                        @endif
                     @endforeach
-                </select>
+                    <select name="per_page" aria-label="Rows per page" onchange="this.form.submit()"
+                            class="h-8 px-2.5 text-xs font-bold text-slate-700 bg-white border border-slate-200 rounded-lg hover:border-slate-300 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer">
+                        @if(!in_array($currentPerPage, $perPageOptions))
+                            <option value="{{ $currentPerPage }}" selected>{{ $currentPerPage }}</option>
+                        @endif
+                        @foreach($perPageOptions as $opt)
+                            <option value="{{ $opt }}" {{ $currentPerPage === $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                        @endforeach
+                    </select>
+                </form>
             </div>
         </div>
     </nav>

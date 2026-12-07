@@ -422,7 +422,7 @@
             </table>
         </div>
 
-        @if($sales->hasPages())
+        @if($sales->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $sales->links() }}
             </div>

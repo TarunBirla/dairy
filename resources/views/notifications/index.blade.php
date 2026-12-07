@@ -285,7 +285,7 @@
     </div>
 
     <!-- Pagination -->
-    @if($notifications->hasPages())
+    @if($notifications->total() > 0)
         <div class="pt-2">
             {{ $notifications->links() }}
         </div>

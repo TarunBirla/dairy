@@ -312,7 +312,7 @@
             </table>
         </div>
 
-        @if($records->hasPages())
+        @if($records->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $records->links() }}
             </div>

@@ -320,7 +320,7 @@
             </table>
         </div>
 
-        @if($products->hasPages())
+        @if($products->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $products->links() }}
             </div>
