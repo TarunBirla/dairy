@@ -39,7 +39,7 @@ class UserController extends Controller
             });
         }
 
-        $users = $query->latest()->paginate(15)->withQueryString();
+        $users = $query->latest()->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
         $branches = Branch::where('status', 'active')->get();
 
         return view('users.index', compact('users', 'branches'));

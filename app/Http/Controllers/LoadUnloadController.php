@@ -86,7 +86,7 @@ class LoadUnloadController extends Controller
             $query->where('shift', $request->shift);
         }
 
-        $records = $query->latest('id')->paginate(15)->withQueryString();
+        $records = $query->latest('id')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         // Delivery Persons
         $deliveryPersons = User::whereIn('role', [User::ROLE_DELIVERY_BOY, 'staff', 'sales_operator', 'super_admin'])

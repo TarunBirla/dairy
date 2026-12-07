@@ -95,7 +95,7 @@ class CustomerVacationController extends Controller
               });
         });
 
-        $vacations = $query->orderBy('from_date', 'desc')->paginate(20)->withQueryString();
+        $vacations = $query->orderBy('from_date', 'desc')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         // KPI Metrics
         $totalDays = 0;

@@ -106,7 +106,7 @@ class FarmerController extends Controller
 
         $query = $this->buildFarmerQuery($request);
 
-        $farmers = $query->paginate(15)->withQueryString();
+        $farmers = $query->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         $totalFarmers = Farmer::count();
         $activeFarmers = Farmer::where('status', 'active')->count();

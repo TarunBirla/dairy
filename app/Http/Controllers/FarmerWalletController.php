@@ -104,7 +104,7 @@ class FarmerWalletController extends Controller
         $transactions = FarmerWalletTransaction::where('wallet_id', $wallet->id)
             ->with(['creator', 'invoice'])
             ->orderBy('id', 'desc')
-            ->paginate(50);
+            ->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $availableCategories = [
             'Cattle Feed',

@@ -44,7 +44,7 @@ class CategoryController extends Controller
             });
         }
 
-        $categories = $query->orderBy('name', 'asc')->paginate(15)->withQueryString();
+        $categories = $query->orderBy('name', 'asc')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
         $totalCategories = Category::count();
         $totalProductsCategorized = Product::whereNotNull('category_id')->count();
 

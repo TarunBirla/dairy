@@ -85,7 +85,7 @@ class MobileDairyController extends Controller
             });
         }
 
-        $farmers = $query->orderBy('name')->paginate(24)->withQueryString();
+        $farmers = $query->orderBy('name')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
         foreach ($farmers as $fmr) {
             try {
                 $summary = \App\Services\FarmerAccountingService::getFinancialSummary($fmr);

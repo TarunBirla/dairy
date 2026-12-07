@@ -25,7 +25,7 @@ class InvoiceController extends Controller
             $query->where('customer_id', $request->customer_id);
         }
 
-        $invoices = $query->latest()->paginate(15)->withQueryString();
+        $invoices = $query->latest()->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
         $totalInvoiced = Invoice::sum('total_amount');
         $totalCollected = Invoice::sum('paid_amount');
         $totalPending = Invoice::sum('balance_due');

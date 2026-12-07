@@ -13,7 +13,7 @@ class SupportTicketController extends Controller
 {
     public function index()
     {
-        $tickets = SupportTicket::with(['customer', 'assignee'])->latest()->paginate(15);
+        $tickets = SupportTicket::with(['customer', 'assignee'])->latest()->paginate(min(500, max(10, (int) request('per_page', 25))));
         $openCount = SupportTicket::where('status', 'open')->count();
         $inProgressCount = SupportTicket::where('status', 'in_progress')->count();
 

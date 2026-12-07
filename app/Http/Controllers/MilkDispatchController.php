@@ -75,7 +75,7 @@ class MilkDispatchController extends Controller
             });
         }
 
-        $dispatches = $query->latest('id')->paginate(15)->withQueryString();
+        $dispatches = $query->latest('id')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         // 4 KPI Summary Cards matching Screenshot
         $totalDispatchCount = (clone $query)->count();

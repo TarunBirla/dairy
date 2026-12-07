@@ -76,7 +76,7 @@ class DriverController extends Controller
             $query->where('status', $status);
         }
 
-        $drivers = $query->latest('id')->paginate(20)->withQueryString();
+        $drivers = $query->latest('id')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         // Next driver code
         $nextCode = 'DRV' . str_pad((Driver::max('id') + 1), 3, '0', STR_PAD_LEFT);

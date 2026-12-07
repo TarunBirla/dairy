@@ -128,7 +128,7 @@ class ProductSaleController extends Controller
         // Paginate
         $sales = $query->orderBy('sale_date', 'desc')
                        ->orderBy('id', 'desc')
-                       ->paginate(15)
+                       ->paginate(min(500, max(10, (int) request('per_page', 25))))
                        ->withQueryString();
 
         $farmers = Farmer::where('status', 'active')->orderBy('name', 'asc')->get();

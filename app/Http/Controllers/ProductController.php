@@ -159,7 +159,7 @@ class ProductController extends Controller
             }
         }
 
-        $products = $query->orderBy('id', 'asc')->paginate(20)->withQueryString();
+        $products = $query->orderBy('id', 'asc')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         $totalProducts = Product::count();
         $inStockCount = Product::where('in_stock', true)->count();

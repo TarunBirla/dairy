@@ -39,7 +39,7 @@ class CustomerController extends Controller
             $query->where('status', $request->status);
         }
 
-        $customers = $query->latest()->paginate(15)->withQueryString();
+        $customers = $query->latest()->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
         $totalCustomers = Customer::count();
         $activeCustomers = Customer::where('status', 'active')->count();
         $totalDues = Customer::sum('current_balance');

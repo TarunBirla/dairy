@@ -152,7 +152,7 @@ class DealerController extends Controller
             $query->where('status', $request->status);
         }
 
-        $dealers = $query->latest('id')->paginate(15)->withQueryString();
+        $dealers = $query->latest('id')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         $totalDealers = Dealer::count();
         $activeDealers = Dealer::where('status', 'active')->count();

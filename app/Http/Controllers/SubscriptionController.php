@@ -24,7 +24,7 @@ class SubscriptionController extends Controller
             $query->where('frequency', $request->frequency);
         }
 
-        $subscriptions = $query->latest()->paginate(15)->withQueryString();
+        $subscriptions = $query->latest()->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
         $totalActive = Subscription::where('status', 'active')->count();
         $totalPaused = Subscription::where('status', 'paused')->count();
 

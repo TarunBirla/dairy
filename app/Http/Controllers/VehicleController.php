@@ -76,7 +76,7 @@ class VehicleController extends Controller
             $query->where('assigned_route', $route);
         }
 
-        $vehicles = $query->latest('id')->paginate(20)->withQueryString();
+        $vehicles = $query->latest('id')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
         $routes = DeliveryRoute::where('status', 'active')->get();
         $allAssignedRoutes = Vehicle::whereNotNull('assigned_route')->distinct()->pluck('assigned_route');
 

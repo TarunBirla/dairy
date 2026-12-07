@@ -87,7 +87,7 @@ class ReportController extends Controller
         $avgFat = (clone $query)->avg('fat_percentage') ?: 0;
         $avgSnf = (clone $query)->avg('snf_percentage') ?: 0;
 
-        $sales = $query->latest('sale_date')->paginate(20)->withQueryString();
+        $sales = $query->latest('sale_date')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         return view('reports.milk_sales.date_wise', compact(
             'sales', 'centers', 'startDate', 'endDate',
@@ -193,7 +193,7 @@ class ReportController extends Controller
             }));
         }
 
-        $bills = $query->latest('sale_date')->paginate(20)->withQueryString();
+        $bills = $query->latest('sale_date')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         return view('reports.milk_sales.sale_bill_customer_wise', compact('bills', 'buyers', 'startDate', 'endDate'));
     }
@@ -294,7 +294,7 @@ class ReportController extends Controller
             $query->where('farmer_id', $request->farmer_id);
         }
 
-        $paginator = $query->latest('collection_date')->paginate(20)->withQueryString();
+        $paginator = $query->latest('collection_date')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         $rows = collect($paginator->items())->map(function ($c, $idx) use ($paginator) {
             return [
@@ -390,7 +390,7 @@ class ReportController extends Controller
             $query->orderBy('collection_date', $dir);
         }
 
-        $paginator = $query->paginate(20)->withQueryString();
+        $paginator = $query->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         $rows = collect($paginator->items())->map(function ($c, $idx) use ($paginator) {
             return [
@@ -589,7 +589,7 @@ class ReportController extends Controller
         $invoices = FarmerInvoice::with('farmer')
             ->whereBetween('start_date', [$startDate, $endDate])
             ->latest()
-            ->paginate(20);
+            ->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($invoices->items())->map(function ($inv) {
             return [
@@ -656,7 +656,7 @@ class ReportController extends Controller
         $sales = ProductSale::with(['farmer', 'product'])
             ->whereBetween('sale_date', [$startDate, $endDate])
             ->latest()
-            ->paginate(20);
+            ->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($sales->items())->map(function ($s) {
             return [
@@ -753,7 +753,7 @@ class ReportController extends Controller
         $purchases = ProductPurchase::with(['dealer', 'product'])
             ->whereBetween('purchase_date', [$startDate, $endDate])
             ->latest()
-            ->paginate(20);
+            ->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($purchases->items())->map(function ($p) {
             return [
@@ -836,7 +836,7 @@ class ReportController extends Controller
 
     public function advancesFarmerWise(Request $request)
     {
-        $farmers = Farmer::with('advances')->has('advances')->paginate(20);
+        $farmers = Farmer::with('advances')->has('advances')->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($farmers->items())->map(function ($f) {
             $totalAdv = $f->advances->sum('amount');
@@ -875,7 +875,7 @@ class ReportController extends Controller
 
     public function advancesFarmerAdvanceWise(Request $request)
     {
-        $advances = FarmerAdvance::with('farmer')->latest('advance_date')->paginate(20);
+        $advances = FarmerAdvance::with('farmer')->latest('advance_date')->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($advances->items())->map(function ($adv) {
             return [
@@ -937,7 +937,7 @@ class ReportController extends Controller
 
         $isExport = $request->get('export') === 'excel';
         $farmersQuery = Farmer::with(['route', 'collectionCenter'])->orderBy('farmer_code');
-        $farmers = $isExport ? $farmersQuery->get() : $farmersQuery->paginate(25);
+        $farmers = $isExport ? $farmersQuery->get() : $farmersQuery->paginate(min(500, max(10, (int) request('per_page', 25))));
         $farmerItems = $isExport ? $farmers : collect($farmers->items());
 
         $rows = $farmerItems->map(function ($f) {
@@ -977,7 +977,7 @@ class ReportController extends Controller
 
     public function masterMilkSaleFarmerList(Request $request)
     {
-        $buyers = Buyer::orderBy('name')->paginate(25);
+        $buyers = Buyer::orderBy('name')->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($buyers->items())->map(function ($b) {
             return [
@@ -1089,7 +1089,7 @@ class ReportController extends Controller
         $expenses = Expense::with('category')
             ->whereBetween('expense_date', [$startDate, $endDate])
             ->latest('expense_date')
-            ->paginate(20);
+            ->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($expenses->items())->map(function ($e) {
             return [

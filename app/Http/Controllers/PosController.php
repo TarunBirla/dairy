@@ -255,7 +255,7 @@ class PosController extends Controller
         $totalAmount = (clone $query)->sum('grand_total');
         $totalSalesCount = (clone $query)->count();
 
-        $orders = $query->paginate(20)->withQueryString();
+        $orders = $query->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         $dateRangeText = ($startDate && $endDate)
             ? Carbon::parse($startDate)->format('d M') . ' – ' . Carbon::parse($endDate)->format('d M Y')
@@ -452,7 +452,7 @@ class PosController extends Controller
 
     public function history()
     {
-        $orders = PosOrder::with(['items.product', 'operator'])->latest()->paginate(20);
+        $orders = PosOrder::with(['items.product', 'operator'])->latest()->paginate(min(500, max(10, (int) request('per_page', 25))));
         $todaySales = PosOrder::whereDate('created_at', Carbon::today())->sum('grand_total');
         return view('pos.history', compact('orders', 'todaySales'));
     }
@@ -539,7 +539,7 @@ class PosController extends Controller
         }
 
         $counters = PosCounter::all();
-        $recentCashbooks = CounterCashbook::latest()->paginate(15);
+        $recentCashbooks = CounterCashbook::latest()->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         return view('pos.cashbook', compact(
             'cashbook',

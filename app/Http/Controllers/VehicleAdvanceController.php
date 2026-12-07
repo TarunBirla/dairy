@@ -99,7 +99,7 @@ class VehicleAdvanceController extends Controller
             });
         }
 
-        $advances = $query->latest('id')->paginate(20)->withQueryString();
+        $advances = $query->latest('id')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         // Calculate KPI Totals matching the 3 cards in Screenshot 2
         $summaryQuery = clone $query;
