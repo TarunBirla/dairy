@@ -355,6 +355,7 @@
                                        autocomplete="off"
                                        class="w-full px-2.5 text-[11px] font-bold text-slate-800 border border-r-0 border-slate-200 rounded-l-md bg-slate-50 focus:bg-white focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none transition">
                                 <button type="button" 
+                                        tabindex="-1"
                                         @click="if (canSearchByName) { farmerDropdownOpen = !farmerDropdownOpen; if (farmerDropdownOpen) document.getElementById('farmer_search_input').focus(); }"
                                         class="px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-r-md flex items-center justify-center transition shrink-0">
                                     <i data-lucide="search" class="w-3.5 h-3.5"></i>
@@ -482,6 +483,7 @@
                             <input type="number" 
                                    step="0.01" 
                                    min="0"
+                                   tabindex="-1"
                                    x-model.number="form.applied_rate" 
                                    @input="recalculateTotals()" 
                                    required
@@ -528,6 +530,7 @@
                         <!-- Left: + Add Can & Can Details Inline -->
                         <div class="flex flex-wrap items-center gap-2">
                             <button type="button" 
+                                    tabindex="-1"
                                     @click="addCan()"
                                     class="h-7 inline-flex items-center gap-1 px-2.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-semibold shadow-2xs transition">
                                 <i data-lucide="plus" class="w-3 h-3 text-emerald-600"></i>
@@ -553,6 +556,7 @@
                         <!-- Right: Reset, Save & Print, Save -->
                         <div class="flex items-center gap-1.5 ml-auto">
                             <button type="button" 
+                                    tabindex="-1"
                                     @click="resetForm()" 
                                     class="h-7 px-3 text-[11px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-md transition">
                                 Reset
@@ -1129,7 +1133,9 @@
     <div x-show="duplicateWarningModalOpen" 
          x-cloak 
          class="fixed inset-0 z-[99999] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
-         @keydown.escape.window="duplicateWarningModalOpen = false">
+         @keydown.escape.window="if (duplicateWarningModalOpen) { duplicateWarningModalOpen = false; }"
+         @keydown.enter.window="if (duplicateWarningModalOpen) { $event.preventDefault(); if (document.activeElement && document.activeElement.id === 'duplicateCancelBtn') { duplicateWarningModalOpen = false; } else { confirmDuplicateAndSave(); } }"
+         @keydown.tab.window="if (duplicateWarningModalOpen) { $event.preventDefault(); const ok = document.getElementById('duplicateConfirmOkBtn'); const cancel = document.getElementById('duplicateCancelBtn'); if (document.activeElement === ok && cancel) cancel.focus(); else if (ok) ok.focus(); }">
         <div @click.away="duplicateWarningModalOpen = false" 
              class="bg-white rounded-3xl border border-amber-200 shadow-2xl w-full max-w-lg overflow-hidden animate-in zoom-in-95 duration-150">
             <!-- Modal Header -->
@@ -1217,13 +1223,15 @@
             <!-- Modal Footer Buttons -->
             <div class="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
                 <button type="button" 
+                        id="duplicateCancelBtn"
                         @click="duplicateWarningModalOpen = false" 
-                        class="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-800 hover:bg-slate-200/70 rounded-xl transition cursor-pointer">
+                        class="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-800 hover:bg-slate-200/70 rounded-xl transition cursor-pointer focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 focus:outline-none">
                     Cancel / रद्द करें
                 </button>
                 <button type="button" 
+                        id="duplicateConfirmOkBtn"
                         @click="confirmDuplicateAndSave()" 
-                        class="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white text-xs font-black rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                        class="px-5 py-2.5 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white text-xs font-black rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 focus:outline-none">
                     <i data-lucide="check" class="w-3.5 h-3.5"></i>
                     <span>OK / हाँ, दूसरी एंट्री करें</span>
                 </button>
@@ -2065,6 +2073,12 @@ function milkCollectionManager() {
                             this.duplicateWarningModalOpen = true;
                             this.$nextTick(() => {
                                 if (window.lucide) window.lucide.createIcons();
+                                const okBtn = document.getElementById('duplicateConfirmOkBtn');
+                                if (okBtn) okBtn.focus();
+                                setTimeout(() => {
+                                    const btn = document.getElementById('duplicateConfirmOkBtn');
+                                    if (btn && this.duplicateWarningModalOpen) btn.focus();
+                                }, 50);
                             });
                             return; // Stop and wait for user's confirmation in the modal!
                         }
