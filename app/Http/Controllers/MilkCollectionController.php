@@ -770,7 +770,7 @@ class MilkCollectionController extends Controller
             return response()->stream($callback, 200, $headers);
         }
 
-        $collections = $query->latest()->paginate(20)->withQueryString();
+        $collections = $query->latest()->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         // Metrics Summary on Filtered Scope
         $todayTotalLiters = (clone $query)->sum('quantity_liters');
@@ -812,7 +812,7 @@ class MilkCollectionController extends Controller
         // Data for Tab 4: Farmer Deductions (Unified with /deductions)
         $deductionType = $request->get('deduction_type', 'all');
         $deductionSearch = $request->get('deduction_search');
-        $deductionPerPage = (int) $request->get('deduction_per_page', 15);
+        $deductionPerPage = min(500, max(10, (int) $request->get('per_page', $request->get('deduction_per_page', 25))));
 
         $deductionFarmersQuery = Farmer::where('status', 'active');
         if (!empty($deductionSearch)) {

@@ -78,7 +78,7 @@ class NotificationController extends Controller
             });
         }
 
-        $notifications = $query->paginate(20)->withQueryString();
+        $notifications = $query->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         return view('notifications.index', compact(
             'notifications',

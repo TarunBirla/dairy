@@ -222,7 +222,7 @@
             </table>
         </div>
 
-        @if($customers->hasPages())
+        @if($customers->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $customers->links() }}
             </div>

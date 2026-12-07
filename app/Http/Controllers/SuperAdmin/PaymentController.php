@@ -47,7 +47,7 @@ class PaymentController extends Controller
             $query->where('status', $status);
         }
 
-        $payments = $query->paginate(20)->withQueryString();
+        $payments = $query->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
         $dairies = Dairy::orderBy('name')->get();
 
         // Financial Statistics

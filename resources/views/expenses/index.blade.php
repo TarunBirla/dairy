@@ -66,7 +66,7 @@
             </table>
         </div>
 
-        @if($expenses->hasPages())
+        @if($expenses->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $expenses->links() }}
             </div>

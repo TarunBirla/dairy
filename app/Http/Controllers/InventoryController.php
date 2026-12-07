@@ -95,7 +95,7 @@ class InventoryController extends Controller
                 break;
         }
 
-        $stockProducts = $stockQuery->paginate(15)->withQueryString();
+        $stockProducts = $stockQuery->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         // 3. Aggregate Inward, Sold, and Dealer Info for Paginated Products
         $productIds = $stockProducts->pluck('id')->toArray();
@@ -247,7 +247,7 @@ class InventoryController extends Controller
             $txQuery->where('product_id', $request->tx_product_id);
         }
 
-        $transactions = $txQuery->latest()->paginate(20, ['*'], 'tx_page')->withQueryString();
+        $transactions = $txQuery->latest()->paginate(min(500, max(10, (int) request('per_page', 25))), ['*'], 'tx_page')->withQueryString();
         $lowStockProducts = Product::where('status', 'active')->where('current_stock', '<=', 5)->get();
         $branches = Branch::where('status', 'active')->get();
 

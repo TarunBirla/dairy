@@ -27,7 +27,7 @@ class ExpenseController extends Controller
             $query->whereYear('expense_date', $date->year)->whereMonth('expense_date', $date->month);
         }
 
-        $expenses = $query->latest()->paginate(20)->withQueryString();
+        $expenses = $query->latest()->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
         $totalExpenses = Expense::sum('amount');
         $categories = ExpenseCategory::all();
         $branches = Branch::where('status', 'active')->get();

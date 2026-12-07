@@ -39,7 +39,7 @@ class DeductionCategoryController extends Controller
             $query->where('status', $status);
         }
 
-        $categories = $query->latest('id')->paginate(15)->withQueryString();
+        $categories = $query->latest('id')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         $totalCount = DeductionCategory::count();
         $activeCount = DeductionCategory::where('status', 'active')->count();

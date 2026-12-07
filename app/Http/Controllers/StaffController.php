@@ -127,7 +127,7 @@ class StaffController extends Controller
             $query->where('role', $roleFilter);
         }
 
-        $staffMembers = $query->paginate(15)->withQueryString();
+        $staffMembers = $query->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
         $staffIds = (clone $baseStaffQuery)->pluck('id');
         $totalStaff = $staffIds->count();
         $todayPresent = StaffAttendance::whereIn('user_id', $staffIds)->whereDate('date', Carbon::today())->where('status', 'present')->count();
@@ -345,7 +345,7 @@ class StaffController extends Controller
         StaffAttendance::ensureStaffTables();
         $dairyId = $this->activeDairyId();
 
-        $advances = StaffAdvance::with('user')->latest()->paginate(15);
+        $advances = StaffAdvance::with('user')->latest()->paginate(min(500, max(10, (int) request('per_page', 25))));
         $staff = $this->scopedStaffQuery($dairyId)->get();
         $totalAdvances = StaffAdvance::where('status', 'approved')->sum('amount');
 

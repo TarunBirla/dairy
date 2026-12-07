@@ -109,7 +109,7 @@
             </table>
         </div>
 
-        @if($bills->hasPages())
+        @if($bills->total() > 0)
             <div class="p-3.5 border-t border-slate-100">
                 {{ $bills->links() }}
             </div>

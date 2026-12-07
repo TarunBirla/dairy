@@ -126,7 +126,7 @@ class PurchaseController extends Controller
         // Paginate results
         $purchases = $query->orderBy('purchase_date', 'desc')
                            ->orderBy('id', 'desc')
-                           ->paginate(15)
+                           ->paginate(min(500, max(10, (int) request('per_page', 25))))
                            ->withQueryString();
 
         // Data for Add/Edit Modal

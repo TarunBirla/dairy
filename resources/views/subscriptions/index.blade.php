@@ -108,7 +108,7 @@
             </table>
         </div>
 
-        @if($subscriptions->hasPages())
+        @if($subscriptions->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $subscriptions->links() }}
             </div>

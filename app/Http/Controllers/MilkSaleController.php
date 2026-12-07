@@ -100,7 +100,7 @@ class MilkSaleController extends Controller
             });
         }
 
-        $sales = $query->latest('id')->paginate(30)->withQueryString();
+        $sales = $query->latest('id')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         // Calculate Totals for the Summary Row
         $summaryQuery = clone $query;

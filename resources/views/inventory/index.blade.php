@@ -374,7 +374,7 @@
                 </table>
             </div>
 
-            @if($stockProducts->hasPages())
+            @if($stockProducts->total() > 0)
                 <div class="p-4 border-t border-slate-100">
                     {{ $stockProducts->links() }}
                 </div>
@@ -479,7 +479,7 @@
                 </table>
             </div>
 
-            @if($transactions->hasPages())
+            @if($transactions->total() > 0)
                 <div class="p-4 border-t border-slate-100">
                     {{ $transactions->links() }}
                 </div>

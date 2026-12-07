@@ -314,7 +314,7 @@
             </table>
         </div>
 
-        @if($purchases->hasPages())
+        @if($purchases->total() > 0)
             <div class="px-5 py-4 border-t border-slate-100 bg-white">
                 {{ $purchases->links() }}
             </div>

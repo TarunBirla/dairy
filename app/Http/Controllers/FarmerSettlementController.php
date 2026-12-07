@@ -89,7 +89,7 @@ class FarmerSettlementController extends Controller
         }
 
         $totalPendingPayable = (clone $pendingQuery)->sum('net_payment');
-        $pendingInvoices = $pendingQuery->latest('period_end')->latest('id')->paginate(50, ['*'], 'pending_page')->withQueryString();
+        $pendingInvoices = $pendingQuery->latest('period_end')->latest('id')->paginate(min(500, max(10, (int) request('per_page', 25))), ['*'], 'pending_page')->withQueryString();
 
         // 2. Settled History Query
         $settledQuery = FarmerSettlement::with(['farmer', 'settler'])
@@ -120,7 +120,7 @@ class FarmerSettlementController extends Controller
         }
 
         $totalSettledAmount = (clone $settledQuery)->where('status', 'paid')->sum('paid_amount');
-        $settlements = $settledQuery->latest('settled_at')->latest('id')->paginate(20, ['*'], 'settled_page')->withQueryString();
+        $settlements = $settledQuery->latest('settled_at')->latest('id')->paginate(min(500, max(10, (int) request('per_page', 25))), ['*'], 'settled_page')->withQueryString();
         $farmers = Farmer::where('status', 'active')->orderBy('name')->get();
 
         return view('farmers.settlements.index', compact(

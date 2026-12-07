@@ -13,7 +13,7 @@ class ProductBookingController extends Controller
 {
     public function index(Request $request)
     {
-        $bookings = ProductBooking::with(['product', 'customer'])->latest()->paginate(15);
+        $bookings = ProductBooking::with(['product', 'customer'])->latest()->paginate(min(500, max(10, (int) request('per_page', 25))));
         $totalBookings = ProductBooking::count();
         $confirmedCount = ProductBooking::where('status', 'confirmed')->count();
         $products = Product::where('status', 'active')->get();

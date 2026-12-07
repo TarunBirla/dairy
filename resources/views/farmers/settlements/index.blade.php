@@ -208,7 +208,7 @@
                 </table>
             </div>
 
-            @if($pendingInvoices->hasPages())
+            @if($pendingInvoices->total() > 0)
                 <div class="p-4 border-t border-slate-100">
                     {{ $pendingInvoices->links() }}
                 </div>
@@ -364,7 +364,7 @@
                 </table>
             </div>
 
-            @if($settlements->hasPages())
+            @if($settlements->total() > 0)
                 <div class="p-4 border-t border-slate-100">
                     {{ $settlements->links() }}
                 </div>

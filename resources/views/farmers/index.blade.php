@@ -378,7 +378,7 @@
             </table>
         </div>
 
-        @if($farmers->hasPages())
+        @if($farmers->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $farmers->links() }}
             </div>

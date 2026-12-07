@@ -47,7 +47,7 @@ class DairyController extends Controller
             $query->where('status', $status);
         }
 
-        $dairies = $query->orderBy('id', 'asc')->paginate(15)->withQueryString();
+        $dairies = $query->orderBy('id', 'asc')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         $totalDairies = Dairy::count();
         $activeDairies = Dairy::where('status', 'active')->count();

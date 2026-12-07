@@ -68,7 +68,7 @@
             </table>
         </div>
 
-        @if($payments->hasPages())
+        @if($payments->total() > 0)
             <div class="p-4 border-t border-slate-100">
                 {{ $payments->links() }}
             </div>

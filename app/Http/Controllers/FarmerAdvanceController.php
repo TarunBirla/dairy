@@ -135,7 +135,7 @@ class FarmerAdvanceController extends Controller
         }
 
         $allFarmers = Farmer::orderBy('name')->get();
-        $farmers = $farmersQuery->orderBy('name')->paginate(15)->withQueryString();
+        $farmers = $farmersQuery->orderBy('name')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         // Calculate summary cards across advances (respecting date range if applied)
         $summaryAdvQuery = FarmerAdvance::query();

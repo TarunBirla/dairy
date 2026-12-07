@@ -87,7 +87,7 @@ class ReportController extends Controller
         $avgFat = (clone $query)->avg('fat_percentage') ?: 0;
         $avgSnf = (clone $query)->avg('snf_percentage') ?: 0;
 
-        $sales = $query->latest('sale_date')->paginate(20)->withQueryString();
+        $sales = $query->latest('sale_date')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         return view('reports.milk_sales.date_wise', compact(
             'sales', 'centers', 'startDate', 'endDate',
@@ -193,7 +193,7 @@ class ReportController extends Controller
             }));
         }
 
-        $bills = $query->latest('sale_date')->paginate(20)->withQueryString();
+        $bills = $query->latest('sale_date')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         return view('reports.milk_sales.sale_bill_customer_wise', compact('bills', 'buyers', 'startDate', 'endDate'));
     }
@@ -275,62 +275,190 @@ class ReportController extends Controller
 
     public function collectionsDateWise(Request $request)
     {
-        $startDate = $request->get('start_date', Carbon::today()->subDays(7)->format('Y-m-d'));
+        $startDate = $request->get('start_date', Carbon::today()->subDays(9)->format('Y-m-d'));
         $endDate = $request->get('end_date', Carbon::today()->format('Y-m-d'));
         $centers = CollectionCenter::all();
+        $drillDate = $request->get('drill_date');
 
-        $query = MilkCollection::with(['farmer', 'collectionCenter'])
-            ->whereBetween('collection_date', [$startDate, $endDate]);
+        $baseQuery = MilkCollection::with(['farmer', 'collectionCenter'])
+            ->whereBetween('collection_date', [$drillDate ?: $startDate, $drillDate ?: $endDate]);
 
         if ($request->filled('shift') && $request->shift !== 'all') {
-            $query->where('shift', $request->shift);
+            $baseQuery->where('shift', $request->shift);
+        } elseif ($request->filled('start_shift') && $request->start_shift !== 'all' && $request->filled('end_shift') && $request->end_shift !== 'all' && $request->start_shift === $request->end_shift) {
+            $baseQuery->where('shift', $request->start_shift);
         }
 
         if ($request->filled('milk_type') && $request->milk_type !== 'all') {
-            $query->where('milk_type', $request->milk_type);
+            $baseQuery->where('milk_type', $request->milk_type);
+        }
+
+        $zeroType = $request->get('zero_type', 'non_zeros');
+        if ($zeroType === 'non_zeros') {
+            $baseQuery->where('quantity_liters', '>', 0);
+        } elseif ($zeroType === 'zeros') {
+            $baseQuery->where('quantity_liters', '<=', 0);
         }
 
         if ($request->filled('farmer_id')) {
-            $query->where('farmer_id', $request->farmer_id);
+            $baseQuery->where('farmer_id', $request->farmer_id);
         }
 
-        $paginator = $query->latest('collection_date')->paginate(20)->withQueryString();
+        // Drill-down: clicked a specific date row (e.g. 01/05/2026) -> show farmer-level entries for that date
+        if (!empty($drillDate)) {
+            $paginator = (clone $baseQuery)->orderBy('shift')->orderBy('id')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
+            $items = ($request->get('export') === 'excel') ? (clone $baseQuery)->orderBy('shift')->orderBy('id')->get() : collect($paginator->items());
 
-        $rows = collect($paginator->items())->map(function ($c, $idx) use ($paginator) {
-            return [
-                'sr_no' => $paginator->firstItem() + $idx,
-                'date' => $c->collection_date ? Carbon::parse($c->collection_date)->format('d/m/Y') : '-',
-                'shift' => ucfirst($c->shift),
-                'farmer' => '<b>' . ($c->farmer->name ?? 'N/A') . '</b><br><span class="text-[10px] text-slate-400 font-mono">' . ($c->farmer->farmer_code ?? '') . '</span>',
-                'milk_type' => ucfirst($c->milk_type),
-                'liters' => number_format($c->quantity_liters, 2),
-                'fat' => number_format($c->fat, 2) . '%',
-                'snf' => number_format($c->snf, 2) . '%',
-                'clr' => number_format($c->clr, 1),
-                'rate' => '₹ ' . number_format($c->rate, 2),
-                'amount' => '<b class="text-emerald-700">₹ ' . number_format($c->net_amount, 2) . '</b>',
+            $rows = $items->map(function ($c, $idx) use ($paginator, $request) {
+                $sr = ($request->get('export') === 'excel') ? ($idx + 1) : ($paginator->firstItem() + $idx);
+                return [
+                    'sr_no' => $sr,
+                    'date' => $c->collection_date ? Carbon::parse($c->collection_date)->format('d/m/Y') : '-',
+                    'shift' => ucfirst($c->shift),
+                    'farmer' => '<b>' . ($c->farmer->name ?? 'N/A') . '</b> <span class="text-[10px] text-slate-400 font-mono">(' . ($c->farmer->farmer_code ?? '') . ')</span>',
+                    'milk_type' => ucfirst($c->milk_type),
+                    'fat' => number_format((float) $c->fat, 1),
+                    'snf' => number_format((float) $c->snf, 1),
+                    'clr' => number_format((float) ($c->clr ?? 0), 1),
+                    'rate' => number_format((float) ($c->applied_rate ?: $c->rate ?: 0), 2),
+                    'liters' => number_format((float) $c->quantity_liters, 2),
+                    'amount' => '<b class="text-emerald-700">' . number_format((float) $c->net_amount, 2) . '</b>',
+                ];
+            });
+
+            $columns = [
+                ['key' => 'sr_no', 'label' => 'SrNo', 'align' => 'center'],
+                ['key' => 'date', 'label' => 'Date'],
+                ['key' => 'shift', 'label' => 'Shift'],
+                ['key' => 'farmer', 'label' => 'Farmer Name & Code'],
+                ['key' => 'milk_type', 'label' => 'Milk Type'],
+                ['key' => 'fat', 'label' => 'FAT', 'align' => 'right'],
+                ['key' => 'snf', 'label' => 'SNF', 'align' => 'right'],
+                ['key' => 'clr', 'label' => 'CLR', 'align' => 'right'],
+                ['key' => 'rate', 'label' => 'Rate', 'align' => 'right'],
+                ['key' => 'liters', 'label' => 'Liter', 'align' => 'right'],
+                ['key' => 'amount', 'label' => 'Amount', 'align' => 'right'],
             ];
-        });
+
+            $totLiters = (float) (clone $baseQuery)->sum('quantity_liters');
+            $totAmt = (float) (clone $baseQuery)->sum('net_amount');
+            $avgFat = (float) ((clone $baseQuery)->avg('fat') ?: 0);
+            $avgSnf = (float) ((clone $baseQuery)->avg('snf') ?: 0);
+            $avgClr = (float) ((clone $baseQuery)->avg('clr') ?: 0);
+            $avgRate = $totLiters > 0 ? round($totAmt / $totLiters, 2) : 0;
+
+            $totalsRow = [
+                'sr_no' => '',
+                'date' => 'Total',
+                'shift' => '',
+                'farmer' => (clone $baseQuery)->count() . ' Entries',
+                'milk_type' => '',
+                'fat' => number_format($avgFat, 1),
+                'snf' => number_format($avgSnf, 1),
+                'clr' => number_format($avgClr, 1),
+                'rate' => number_format($avgRate, 2),
+                'liters' => number_format($totLiters, 2),
+                'amount' => number_format($totAmt, 2),
+            ];
+
+            $backUrl = url()->current() . '?' . http_build_query($request->except(['drill_date', 'page']));
+
+            return $this->renderGenericReport($request, [
+                'title' => 'Date Wise (' . Carbon::parse($drillDate)->format('d/m/Y') . ')',
+                'subtitle' => 'Collection Report (Date Drill-Down)',
+                'backToSummaryUrl' => $backUrl,
+                'category' => 'Collection Reports',
+                'filterType' => 'date_wise',
+                'startDate' => $startDate,
+                'endDate' => $endDate,
+                'hasCenterFilter' => true,
+                'hasShiftFilter' => true,
+                'hasMilkTypeFilter' => true,
+                'centers' => $centers,
+                'farmers' => Farmer::orderBy('name')->get(),
+                'columns' => $columns,
+                'rows' => $rows,
+                'totalsRow' => $totalsRow,
+                'paginator' => $paginator,
+                'summaryCards' => [
+                    ['label' => 'Total Liters Procured', 'value' => number_format($totLiters, 2) . ' Ltr', 'color' => 'text-slate-900'],
+                    ['label' => 'Average FAT / SNF', 'value' => number_format($avgFat, 1) . '% / ' . number_format($avgSnf, 1) . '%', 'color' => 'text-slate-900'],
+                    ['label' => 'Total Farmer Payout', 'value' => '₹ ' . number_format($totAmt, 2), 'color' => 'text-emerald-700'],
+                    ['label' => 'Total Collection Records', 'value' => (clone $baseQuery)->count(), 'color' => 'text-blue-700'],
+                ],
+            ]);
+        }
+
+        // Default Mobile Dairy View: Date-wise grouped summary (Date | Farmer Count | FAT | SNF | CLR | Rate | Liter | Amount)
+        $allItems = (clone $baseQuery)->orderBy('collection_date', 'asc')->get();
+        $grouped = $allItems->groupBy(fn($c) => $c->collection_date ? Carbon::parse($c->collection_date)->format('Y-m-d') : 'unknown');
+
+        $rows = [];
+        $sumFarmerCount = 0;
+        $sumLiters = 0.0;
+        $sumAmount = 0.0;
+
+        foreach ($grouped as $dKey => $items) {
+            if ($dKey === 'unknown') continue;
+            $fCount = $items->pluck('farmer_id')->unique()->count();
+            $liters = (float) $items->sum('quantity_liters');
+            $amt = (float) $items->sum('net_amount');
+            $avgFat = $liters > 0 ? ($items->sum(fn($i) => (float) $i->fat * (float) $i->quantity_liters) / $liters) : ($items->avg('fat') ?: 0);
+            $avgSnf = $liters > 0 ? ($items->sum(fn($i) => (float) $i->snf * (float) $i->quantity_liters) / $liters) : ($items->avg('snf') ?: 0);
+            $avgClr = $liters > 0 ? ($items->sum(fn($i) => (float) ($i->clr ?? 0) * (float) $i->quantity_liters) / $liters) : ($items->avg('clr') ?: 0);
+            $avgRate = $liters > 0 ? ($amt / $liters) : 0;
+
+            $sumFarmerCount += $fCount;
+            $sumLiters += $liters;
+            $sumAmount += $amt;
+
+            $drillUrl = url()->current() . '?' . http_build_query(array_merge($request->except(['page']), ['drill_date' => $dKey]));
+            $dispDate = Carbon::parse($dKey)->format('d/m/Y');
+
+            $rows[] = [
+                'date' => '<a href="' . e($drillUrl) . '" class="text-emerald-700 font-bold hover:underline">' . $dispDate . '</a>',
+                'farmer_count' => $fCount,
+                'fat' => number_format($avgFat, 1),
+                'snf' => number_format($avgSnf, 1),
+                'clr' => number_format($avgClr, 1),
+                'rate' => number_format($avgRate, 2),
+                'liters' => number_format($liters, 2),
+                'amount' => '<b class="text-slate-900">' . number_format($amt, 2) . '</b>',
+            ];
+        }
+
+        $grandFat = $sumLiters > 0 ? ($allItems->sum(fn($i) => (float) $i->fat * (float) $i->quantity_liters) / $sumLiters) : ($allItems->avg('fat') ?: 0);
+        $grandSnf = $sumLiters > 0 ? ($allItems->sum(fn($i) => (float) $i->snf * (float) $i->quantity_liters) / $sumLiters) : ($allItems->avg('snf') ?: 0);
+        $grandClr = $sumLiters > 0 ? ($allItems->sum(fn($i) => (float) ($i->clr ?? 0) * (float) $i->quantity_liters) / $sumLiters) : ($allItems->avg('clr') ?: 0);
+        $grandRate = $sumLiters > 0 ? ($sumAmount / $sumLiters) : 0;
 
         $columns = [
-            ['key' => 'sr_no', 'label' => 'SrNo', 'align' => 'center'],
             ['key' => 'date', 'label' => 'Date'],
-            ['key' => 'shift', 'label' => 'Shift'],
-            ['key' => 'farmer', 'label' => 'Farmer Name & Code'],
-            ['key' => 'milk_type', 'label' => 'Milk Type'],
-            ['key' => 'liters', 'label' => 'Qty (Ltr)', 'align' => 'right'],
+            ['key' => 'farmer_count', 'label' => 'Farmer Count', 'align' => 'right'],
             ['key' => 'fat', 'label' => 'FAT', 'align' => 'right'],
             ['key' => 'snf', 'label' => 'SNF', 'align' => 'right'],
             ['key' => 'clr', 'label' => 'CLR', 'align' => 'right'],
             ['key' => 'rate', 'label' => 'Rate', 'align' => 'right'],
-            ['key' => 'amount', 'label' => 'Net Amount', 'align' => 'right'],
+            ['key' => 'liters', 'label' => 'Liter', 'align' => 'right'],
+            ['key' => 'amount', 'label' => 'Amount', 'align' => 'right'],
+        ];
+
+        $totalsRow = [
+            'date' => 'Total',
+            'farmer_count' => $sumFarmerCount,
+            'fat' => number_format($grandFat, 1),
+            'snf' => number_format($grandSnf, 1),
+            'clr' => number_format($grandClr, 1),
+            'rate' => number_format($grandRate, 2),
+            'liters' => number_format($sumLiters, 2),
+            'amount' => number_format($sumAmount, 2),
         ];
 
         $summaryCards = [
-            ['label' => 'Total Liters Procured', 'value' => number_format((clone $query)->sum('quantity_liters'), 2) . ' Ltr', 'color' => 'text-slate-900'],
-            ['label' => 'Average FAT / SNF', 'value' => number_format((clone $query)->avg('fat') ?: 0, 2) . '% / ' . number_format((clone $query)->avg('snf') ?: 0, 2) . '%', 'color' => 'text-slate-900'],
-            ['label' => 'Total Farmer Payout', 'value' => '₹ ' . number_format((clone $query)->sum('net_amount'), 2), 'color' => 'text-emerald-700'],
-            ['label' => 'Total Collection Records', 'value' => (clone $query)->count(), 'color' => 'text-blue-700'],
+            ['label' => 'Total Liters Procured', 'value' => number_format($sumLiters, 2) . ' Ltr', 'color' => 'text-slate-900'],
+            ['label' => 'Average FAT / SNF', 'value' => number_format($grandFat, 1) . '% / ' . number_format($grandSnf, 1) . '%', 'color' => 'text-slate-900'],
+            ['label' => 'Total Farmer Payout', 'value' => '₹ ' . number_format($sumAmount, 2), 'color' => 'text-emerald-700'],
+            ['label' => 'Total Collection Records', 'value' => $allItems->count(), 'color' => 'text-blue-700'],
         ];
 
         return $this->renderGenericReport($request, [
@@ -347,7 +475,8 @@ class ReportController extends Controller
             'farmers' => Farmer::orderBy('name')->get(),
             'columns' => $columns,
             'rows' => $rows,
-            'paginator' => $paginator,
+            'totalsRow' => $totalsRow,
+            'paginator' => null,
             'summaryCards' => $summaryCards,
         ]);
     }
@@ -390,7 +519,7 @@ class ReportController extends Controller
             $query->orderBy('collection_date', $dir);
         }
 
-        $paginator = $query->paginate(20)->withQueryString();
+        $paginator = $query->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         $rows = collect($paginator->items())->map(function ($c, $idx) use ($paginator) {
             return [
@@ -589,7 +718,7 @@ class ReportController extends Controller
         $invoices = FarmerInvoice::with('farmer')
             ->whereBetween('start_date', [$startDate, $endDate])
             ->latest()
-            ->paginate(20);
+            ->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($invoices->items())->map(function ($inv) {
             return [
@@ -656,7 +785,7 @@ class ReportController extends Controller
         $sales = ProductSale::with(['farmer', 'product'])
             ->whereBetween('sale_date', [$startDate, $endDate])
             ->latest()
-            ->paginate(20);
+            ->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($sales->items())->map(function ($s) {
             return [
@@ -753,7 +882,7 @@ class ReportController extends Controller
         $purchases = ProductPurchase::with(['dealer', 'product'])
             ->whereBetween('purchase_date', [$startDate, $endDate])
             ->latest()
-            ->paginate(20);
+            ->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($purchases->items())->map(function ($p) {
             return [
@@ -836,7 +965,7 @@ class ReportController extends Controller
 
     public function advancesFarmerWise(Request $request)
     {
-        $farmers = Farmer::with('advances')->has('advances')->paginate(20);
+        $farmers = Farmer::with('advances')->has('advances')->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($farmers->items())->map(function ($f) {
             $totalAdv = $f->advances->sum('amount');
@@ -875,7 +1004,7 @@ class ReportController extends Controller
 
     public function advancesFarmerAdvanceWise(Request $request)
     {
-        $advances = FarmerAdvance::with('farmer')->latest('advance_date')->paginate(20);
+        $advances = FarmerAdvance::with('farmer')->latest('advance_date')->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($advances->items())->map(function ($adv) {
             return [
@@ -937,7 +1066,7 @@ class ReportController extends Controller
 
         $isExport = $request->get('export') === 'excel';
         $farmersQuery = Farmer::with(['route', 'collectionCenter'])->orderBy('farmer_code');
-        $farmers = $isExport ? $farmersQuery->get() : $farmersQuery->paginate(25);
+        $farmers = $isExport ? $farmersQuery->get() : $farmersQuery->paginate(min(500, max(10, (int) request('per_page', 25))));
         $farmerItems = $isExport ? $farmers : collect($farmers->items());
 
         $rows = $farmerItems->map(function ($f) {
@@ -977,7 +1106,7 @@ class ReportController extends Controller
 
     public function masterMilkSaleFarmerList(Request $request)
     {
-        $buyers = Buyer::orderBy('name')->paginate(25);
+        $buyers = Buyer::orderBy('name')->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($buyers->items())->map(function ($b) {
             return [
@@ -1089,7 +1218,7 @@ class ReportController extends Controller
         $expenses = Expense::with('category')
             ->whereBetween('expense_date', [$startDate, $endDate])
             ->latest('expense_date')
-            ->paginate(20);
+            ->paginate(min(500, max(10, (int) request('per_page', 25))));
 
         $rows = collect($expenses->items())->map(function ($e) {
             return [
@@ -1150,6 +1279,17 @@ class ReportController extends Controller
                 }
                 return $out;
             });
+
+            if (!empty($data['totalsRow']) && is_array($data['totalsRow'])) {
+                $totOut = [];
+                foreach ($columns as $col) {
+                    $key = $col['key'] ?? '';
+                    $val = $data['totalsRow'][$key] ?? '';
+                    $clean = trim(html_entity_decode(strip_tags((string) $val), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                    $totOut[] = preg_replace('/\s+/', ' ', $clean);
+                }
+                $exportRows->push($totOut);
+            }
 
             return $this->exportCsv($filename, $headers, $exportRows);
         }

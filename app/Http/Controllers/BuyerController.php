@@ -112,7 +112,7 @@ class BuyerController extends Controller
             $query->where('status', $status);
         }
 
-        $buyers = $query->latest('id')->paginate(20)->withQueryString();
+        $buyers = $query->latest('id')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         // Active Rate Charts for Buyer pricing modes (rate_chart, penalty, bonus)
         $rateCharts = \App\Models\RateChart::where('status', 'active')->orderBy('name')->get();

@@ -42,7 +42,7 @@ class UserController extends Controller
             $query->where('status', $status);
         }
 
-        $users = $query->paginate(20)->withQueryString();
+        $users = $query->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
         $dairies = Dairy::orderBy('name')->get();
 
         // System-wide statistics

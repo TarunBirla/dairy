@@ -225,7 +225,7 @@
             </table>
         </div>
 
-        @if(isset($deductionFarmers) && $deductionFarmers->hasPages())
+        @if(isset($deductionFarmers) && $deductionFarmers->total() > 0)
             <div class="p-3 border-t border-slate-100 bg-slate-50/50 flex justify-end">
                 {{ $deductionFarmers->links() }}
             </div>

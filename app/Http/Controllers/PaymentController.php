@@ -15,7 +15,7 @@ class PaymentController extends Controller
 {
     public function index()
     {
-        $payments = Payment::with(['customer', 'invoice', 'collector'])->latest()->paginate(20);
+        $payments = Payment::with(['customer', 'invoice', 'collector'])->latest()->paginate(min(500, max(10, (int) request('per_page', 25))));
         $totalCollected = Payment::sum('amount');
         $customers = Customer::where('status', 'active')->get();
 
