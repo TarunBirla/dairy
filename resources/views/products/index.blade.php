@@ -407,11 +407,23 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1.5">Product Name *</label>
-                        <input type="text" name="name" required placeholder="e.g. सादा दूध / Fresh Paneer / Cow Milk" value="{{ old('name') }}" class="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition">
+                        <input type="text" name="name" required x-model="productName" @input="onProductNameInput()" placeholder="e.g. सादा दूध / Fresh Paneer / Cow Milk" class="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Product Code / SKU *</label>
-                        <input type="text" name="code" required value="{{ old('code', $nextCode ?? 'PRD-001') }}" class="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl bg-slate-50 text-slate-600 focus:outline-none">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label class="block text-xs font-semibold text-slate-700">Product Code / SKU *</label>
+                            <button type="button" @click="regenerateProductCode()" class="text-[11px] font-bold text-emerald-600 hover:text-emerald-700 cursor-pointer">
+                                ↻ Auto SKU
+                            </button>
+                        </div>
+                        <div class="relative">
+                            <input type="text" name="code" required x-model="productCode" @input="onManualCodeInput()" placeholder="e.g. PRD-001"
+                                   :class="isDuplicateCode ? 'border-rose-400 bg-rose-50/40 text-rose-700 focus:ring-rose-500/20 focus:border-rose-500' : 'border-slate-200 bg-white text-slate-800 focus:ring-emerald-500/20 focus:border-emerald-500'"
+                                   class="w-full px-3.5 py-2.5 text-xs font-mono font-bold uppercase border rounded-xl focus:ring-2 focus:outline-none transition">
+                        </div>
+                        <p x-show="isDuplicateCode" x-cloak class="text-[10px] font-semibold text-rose-600 mt-1">
+                            यह Code / SKU पहले से मौजूद है — कृपया बदलें या "Auto SKU" दबाएँ।
+                        </p>
                     </div>
                 </div>
 
@@ -1089,6 +1101,11 @@
             quickModalOpen: false,
             quickProduct: null,
             selectedProductFor: '{{ old('product_for', 'customer') }}',
+            productName: @json(old('name', '')),
+            productCode: @json(old('code', $nextCode ?? 'PRD-001')),
+            defaultNextCode: @json($nextCode ?? 'PRD-001'),
+            existingCodes: @json($existingCodes ?? []),
+            codeManuallyEdited: {{ old('code') ? 'true' : 'false' }},
 
             // Dynamic Switches matching screenshots
             manageStock: {{ old('manage_stock', '1') ? 'true' : 'false' }},
@@ -1221,11 +1238,50 @@
                 this.productImagePreview = null;
                 this.catDropdownOpen = false;
                 this.unitDropdownOpen = false;
+                this.codeManuallyEdited = false;
+                if (!this.productName) {
+                    this.productCode = this.defaultNextCode;
+                }
                 this.createModalOpen = true;
                 this.syncCategoriesFromServer();
                 setTimeout(() => {
                     if (window.lucide) window.lucide.createIcons();
                 }, 50);
+            },
+
+            get isDuplicateCode() {
+                const c = (this.productCode || '').trim().toUpperCase();
+                return c !== '' && this.existingCodes.includes(c);
+            },
+
+            buildUniqueSkuFromName(name) {
+                const clean = (name || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+                const prefix = clean.length >= 2 ? clean.slice(0, 4) : 'PRD';
+                let seq = 1;
+                let candidate = '';
+                do {
+                    candidate = `${prefix}-${String(seq).padStart(3, '0')}`;
+                    seq++;
+                } while (this.existingCodes.includes(candidate));
+                return candidate;
+            },
+
+            onProductNameInput() {
+                if (!this.codeManuallyEdited) {
+                    const trimmed = (this.productName || '').trim();
+                    this.productCode = trimmed ? this.buildUniqueSkuFromName(trimmed) : this.defaultNextCode;
+                }
+            },
+
+            onManualCodeInput() {
+                this.productCode = (this.productCode || '').toUpperCase();
+                this.codeManuallyEdited = this.productCode.trim() !== '';
+            },
+
+            regenerateProductCode() {
+                this.codeManuallyEdited = false;
+                const trimmed = (this.productName || '').trim();
+                this.productCode = trimmed ? this.buildUniqueSkuFromName(trimmed) : this.defaultNextCode;
             },
 
             syncCategoriesFromServer() {

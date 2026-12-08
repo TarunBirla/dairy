@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use App\Models\Dairy;
 use App\Models\Product;
 use App\Models\Category;
 use App\Models\InventoryTransaction;
@@ -13,16 +16,61 @@ use Illuminate\Database\Schema\Blueprint;
 
 class ProductController extends Controller
 {
+    protected static bool $productSchemaVerified = false;
+
     public function __construct()
     {
         $this->ensureColumnsExist();
     }
 
+    protected function activeDairyId(): int
+    {
+        return (int) (Dairy::current()?->id ?? session('active_dairy_id') ?? auth()->user()?->dairy_id ?? 1);
+    }
+
     private function ensureColumnsExist(): void
     {
+        if (self::$productSchemaVerified) {
+            return;
+        }
+        self::$productSchemaVerified = true;
+
         try {
             if (!Schema::hasTable('products')) {
                 return;
+            }
+            if (!Schema::hasColumn('products', 'dairy_id')) {
+                Schema::table('products', function (Blueprint $table) {
+                    $table->unsignedBigInteger('dairy_id')->default(1)->after('id')->index();
+                });
+            }
+            DB::table('products')->whereNull('dairy_id')->orWhere('dairy_id', 0)->update(['dairy_id' => 1]);
+
+            $driver = DB::getDriverName();
+            if (in_array($driver, ['mysql', 'mariadb'], true)) {
+                $indexes = DB::select('SHOW INDEX FROM `products` WHERE Non_unique = 0');
+                $byKeyName = [];
+                foreach ($indexes as $idx) {
+                    $keyName = $idx->Key_name ?? '';
+                    if ($keyName === 'PRIMARY') {
+                        continue;
+                    }
+                    $byKeyName[$keyName][] = $idx->Column_name ?? '';
+                }
+
+                $hasComposite = false;
+                foreach ($byKeyName as $keyName => $cols) {
+                    if ($cols === ['code']) {
+                        DB::statement("ALTER TABLE `products` DROP INDEX `{$keyName}`");
+                    }
+                    if ($cols === ['dairy_id', 'code']) {
+                        $hasComposite = true;
+                    }
+                }
+
+                if (!$hasComposite) {
+                    DB::statement('ALTER TABLE `products` ADD UNIQUE INDEX `products_dairy_code_unique` (`dairy_id`, `code`)');
+                }
             }
             if (!Schema::hasColumn('products', 'product_for')) {
                 Schema::table('products', function (Blueprint $table) {
@@ -171,7 +219,19 @@ class ProductController extends Controller
             Category::firstOrCreate(['name' => 'Cattle Feed & Supplements'], ['slug' => 'cattle-feed', 'description' => 'Nutritional feed for dairy cattle']);
         }
         $categories = Category::orderBy('name', 'asc')->get();
-        $nextCode = 'PRD-' . sprintf('%03d', (Product::max('id') ?? 0) + 1);
+
+        $existingCodes = Product::withTrashed()
+            ->pluck('code')
+            ->filter()
+            ->map(fn ($c) => strtoupper(trim((string) $c)))
+            ->values()
+            ->toArray();
+
+        $seq = 1;
+        do {
+            $nextCode = 'PRD-' . sprintf('%03d', $seq);
+            $seq++;
+        } while (in_array($nextCode, $existingCodes, true));
 
         return view('products.index', [
             'products' => $products,
@@ -180,6 +240,7 @@ class ProductController extends Controller
             'outOfStockCount' => $outOfStockCount,
             'categories' => $categories,
             'nextCode' => $nextCode,
+            'existingCodes' => $existingCodes,
         ]);
     }
 
@@ -190,9 +251,30 @@ class ProductController extends Controller
 
     public function store(Request $request)
     {
+        $dairyId = $this->activeDairyId();
+        $codeInput = strtoupper(trim((string) $request->input('code', '')));
+        $request->merge(['code' => $codeInput]);
+
+        // Clear any soft-deleted product holding the same SKU within this dairy
+        if ($codeInput !== '') {
+            $trashedSame = Product::onlyTrashed()
+                ->where('dairy_id', $dairyId)
+                ->where('code', $codeInput)
+                ->first();
+            if ($trashedSame) {
+                $trashedSame->code = $trashedSame->code . '_DEL_' . $trashedSame->id . '_' . time();
+                $trashedSame->save();
+            }
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'code' => 'required|string|unique:products,code',
+            'code' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('products', 'code')->where(fn ($q) => $q->where('dairy_id', $dairyId)->whereNull('deleted_at')),
+            ],
             'product_for' => 'nullable|in:farmer,customer,both',
             'category_id' => 'nullable|exists:categories,id',
             'product_type' => 'nullable|string|max:50',
@@ -205,7 +287,18 @@ class ProductController extends Controller
             'min_stock_alert' => 'nullable|numeric|min:0',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif|max:3072',
             'description' => 'nullable|string',
+        ], [
+            'code.unique' => 'यह Product Code / SKU (' . $codeInput . ') आपकी डेयरी में पहले से मौजूद है। कृपया अलग कोड दर्ज करें।',
         ]);
+
+        // Ensure NOT NULL numeric DB columns never receive null
+        $validated['dairy_id'] = $dairyId;
+        $validated['cost_price'] = (float) ($validated['cost_price'] ?? 0);
+        $validated['current_stock'] = (float) ($validated['current_stock'] ?? 0);
+        $validated['min_stock_alert'] = (float) ($validated['min_stock_alert'] ?? 5);
+        $validated['subscription_price'] = isset($validated['subscription_price']) && $validated['subscription_price'] !== ''
+            ? (float) $validated['subscription_price']
+            : null;
 
         if (empty($validated['product_for'])) {
             $validated['product_for'] = 'customer';
@@ -279,8 +372,18 @@ class ProductController extends Controller
 
     public function update(Request $request, Product $product)
     {
+        $dairyId = $this->activeDairyId();
+        $codeInput = $request->filled('code') ? strtoupper(trim((string) $request->input('code'))) : $product->code;
+        $request->merge(['code' => $codeInput]);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'code' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('products', 'code')->ignore($product->id)->where(fn ($q) => $q->where('dairy_id', $dairyId)->whereNull('deleted_at')),
+            ],
             'product_for' => 'nullable|in:farmer,customer,both',
             'category_id' => 'nullable|exists:categories,id',
             'product_type' => 'nullable|string|max:50',
@@ -292,7 +395,15 @@ class ProductController extends Controller
             'min_stock_alert' => 'nullable|numeric|min:0',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif|max:3072',
             'description' => 'nullable|string',
+        ], [
+            'code.unique' => 'यह Product Code / SKU (' . $codeInput . ') आपकी डेयरी में पहले से मौजूद है।',
         ]);
+
+        $validated['cost_price'] = (float) ($validated['cost_price'] ?? 0);
+        $validated['min_stock_alert'] = (float) ($validated['min_stock_alert'] ?? 5);
+        $validated['subscription_price'] = isset($validated['subscription_price']) && $validated['subscription_price'] !== ''
+            ? (float) $validated['subscription_price']
+            : null;
 
         if (empty($validated['product_for'])) {
             $validated['product_for'] = $product->product_for ?: 'customer';

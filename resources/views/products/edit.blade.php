@@ -60,8 +60,8 @@
                     <input type="text" name="name" required value="{{ old('name', $product->name) }}" class="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Product Code</label>
-                    <input type="text" readonly value="{{ $product->code }}" class="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl bg-slate-50 text-slate-500">
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Product Code / SKU *</label>
+                    <input type="text" name="code" required value="{{ old('code', $product->code) }}" class="w-full px-3.5 py-2.5 text-xs font-mono font-bold uppercase border border-slate-200 rounded-xl bg-white text-slate-800 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition">
                 </div>
             </div>
 

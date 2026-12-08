@@ -710,25 +710,44 @@ class ReportController extends Controller
      * 3. BILL REPORTS
      * ========================================================================= */
 
-    public function billsDateWise(Request $request)
+    protected function scopedBillInvoicesQuery(string $startDate, string $endDate)
+    {
+        return FarmerInvoice::with('farmer')
+            ->where(function ($q) use ($startDate, $endDate) {
+                $q->whereBetween('period_start', [$startDate, $endDate])
+                  ->orWhereBetween('period_end', [$startDate, $endDate]);
+            });
+    }
+
+    protected function renderStandardBillReport(Request $request, string $title)
     {
         $startDate = $request->get('start_date', Carbon::today()->subDays(30)->format('Y-m-d'));
         $endDate = $request->get('end_date', Carbon::today()->format('Y-m-d'));
 
-        $invoices = FarmerInvoice::with('farmer')
-            ->whereBetween('start_date', [$startDate, $endDate])
-            ->latest()
-            ->paginate(min(500, max(10, (int) request('per_page', 25))));
+        $baseQuery = $this->scopedBillInvoicesQuery($startDate, $endDate);
+        $totMilk = (float) (clone $baseQuery)->sum('milk_amount');
+        $totDed = (float) (clone $baseQuery)->sum('total_deduction');
+        $totNet = (float) (clone $baseQuery)->sum('net_payment');
+
+        $invoices = $baseQuery
+            ->orderByDesc('period_start')
+            ->latest('id')
+            ->paginate(min(500, max(10, (int) request('per_page', 25))))
+            ->withQueryString();
 
         $rows = collect($invoices->items())->map(function ($inv) {
+            $pStart = $inv->period_start ? Carbon::parse($inv->period_start)->format('d/m/Y') : '-';
+            $pEnd = $inv->period_end ? Carbon::parse($inv->period_end)->format('d/m/Y') : '-';
+
             return [
                 'invoice_no' => $inv->invoice_number,
-                'farmer' => ($inv->farmer->farmer_code ?? '') . ' - ' . ($inv->farmer->name ?? ''),
-                'period' => Carbon::parse($inv->start_date)->format('d/m/Y') . ' - ' . Carbon::parse($inv->end_date)->format('d/m/Y'),
-                'milk_total' => '₹ ' . number_format($inv->milk_amount, 2),
-                'deductions' => '₹ ' . number_format($inv->deductions_amount, 2),
-                'net_payable' => '<b class="text-emerald-700">₹ ' . number_format($inv->net_payable, 2) . '</b>',
-                'status' => ucfirst($inv->status),
+                'farmer' => trim(($inv->farmer->farmer_code ?? '') . ' - ' . ($inv->farmer->name ?? ''), ' -'),
+                'period' => $pStart . ' - ' . $pEnd,
+                'qty' => number_format((float) $inv->total_quantity, 2) . ' L',
+                'milk_total' => '₹ ' . number_format((float) $inv->milk_amount, 2),
+                'deductions' => '₹ ' . number_format((float) $inv->total_deduction, 2),
+                'net_payment' => '<b class="text-emerald-700">₹ ' . number_format((float) $inv->net_payment, 2) . '</b>',
+                'status' => ucfirst($inv->status ?? 'generated'),
             ];
         });
 
@@ -736,14 +755,125 @@ class ReportController extends Controller
             ['key' => 'invoice_no', 'label' => 'Bill No'],
             ['key' => 'farmer', 'label' => 'Farmer'],
             ['key' => 'period', 'label' => 'Billing Period'],
+            ['key' => 'qty', 'label' => 'Milk (L)', 'align' => 'right'],
             ['key' => 'milk_total', 'label' => 'Milk Total', 'align' => 'right'],
             ['key' => 'deductions', 'label' => 'Deductions', 'align' => 'right'],
-            ['key' => 'net_payable', 'label' => 'Net Payable', 'align' => 'right'],
+            ['key' => 'net_payment', 'label' => 'Net Payable', 'align' => 'right'],
             ['key' => 'status', 'label' => 'Status'],
         ];
 
         return $this->renderGenericReport($request, [
-            'title' => 'Date Wise Bill Report',
+            'title' => $title,
+            'category' => 'Bill Reports',
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'columns' => $columns,
+            'rows' => $rows,
+            'paginator' => $invoices,
+            'totalsRow' => [
+                'invoice_no' => '<b>TOTAL</b>',
+                'farmer' => '',
+                'period' => '',
+                'qty' => '',
+                'milk_total' => '<b>₹ ' . number_format($totMilk, 2) . '</b>',
+                'deductions' => '<b>₹ ' . number_format($totDed, 2) . '</b>',
+                'net_payment' => '<b class="text-emerald-700">₹ ' . number_format($totNet, 2) . '</b>',
+                'status' => '',
+            ],
+        ]);
+    }
+
+    public function billsDateWise(Request $request)
+    {
+        return $this->renderStandardBillReport($request, 'Date Wise Bill Report');
+    }
+
+    public function billsFarmerWise(Request $request)
+    {
+        $startDate = $request->get('start_date', Carbon::today()->subDays(30)->format('Y-m-d'));
+        $endDate = $request->get('end_date', Carbon::today()->format('Y-m-d'));
+
+        $invoices = $this->scopedBillInvoicesQuery($startDate, $endDate)->get();
+        $grouped = $invoices->groupBy('farmer_id');
+
+        $rows = $grouped->map(function ($list) {
+            $first = $list->first();
+            $farmer = $first?->farmer;
+            return [
+                'farmer' => trim(($farmer->farmer_code ?? '') . ' - ' . ($farmer->name ?? 'Unknown'), ' -'),
+                'bills_count' => $list->count(),
+                'qty' => number_format((float) $list->sum('total_quantity'), 2) . ' L',
+                'milk_total' => '₹ ' . number_format((float) $list->sum('milk_amount'), 2),
+                'credits' => '₹ ' . number_format((float) $list->sum('total_credit'), 2),
+                'deductions' => '₹ ' . number_format((float) $list->sum('total_deduction'), 2),
+                'net_payment' => '<b class="text-emerald-700">₹ ' . number_format((float) $list->sum('net_payment'), 2) . '</b>',
+            ];
+        })->values();
+
+        $columns = [
+            ['key' => 'farmer', 'label' => 'Farmer'],
+            ['key' => 'bills_count', 'label' => 'Total Bills', 'align' => 'right'],
+            ['key' => 'qty', 'label' => 'Total Milk (L)', 'align' => 'right'],
+            ['key' => 'milk_total', 'label' => 'Milk Total', 'align' => 'right'],
+            ['key' => 'credits', 'label' => 'Additions', 'align' => 'right'],
+            ['key' => 'deductions', 'label' => 'Deductions', 'align' => 'right'],
+            ['key' => 'net_payment', 'label' => 'Net Payable', 'align' => 'right'],
+        ];
+
+        return $this->renderGenericReport($request, [
+            'title' => 'Farmer Wise Bill Summary',
+            'category' => 'Bill Reports',
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'columns' => $columns,
+            'rows' => $rows,
+            'paginator' => null,
+        ]);
+    }
+
+    public function billsFarmerBills(Request $request)
+    {
+        return $this->renderStandardBillReport($request, 'Farmer Wise Bills');
+    }
+
+    public function billsPaymentRegister(Request $request)
+    {
+        $startDate = $request->get('start_date', Carbon::today()->subDays(30)->format('Y-m-d'));
+        $endDate = $request->get('end_date', Carbon::today()->format('Y-m-d'));
+
+        $invoices = $this->scopedBillInvoicesQuery($startDate, $endDate)
+            ->orderByDesc('period_start')
+            ->latest('id')
+            ->paginate(min(500, max(10, (int) request('per_page', 25))))
+            ->withQueryString();
+
+        $rows = collect($invoices->items())->map(function ($inv) {
+            $pStart = $inv->period_start ? Carbon::parse($inv->period_start)->format('d/m/Y') : '-';
+            $pEnd = $inv->period_end ? Carbon::parse($inv->period_end)->format('d/m/Y') : '-';
+
+            return [
+                'invoice_no' => $inv->invoice_number,
+                'farmer' => trim(($inv->farmer->farmer_code ?? '') . ' - ' . ($inv->farmer->name ?? ''), ' -'),
+                'period' => $pStart . ' - ' . $pEnd,
+                'payment_mode' => $inv->payment_mode ?: 'Bank Transfer',
+                'reference' => $inv->payment_reference ?: '—',
+                'net_payment' => '<b class="text-emerald-700">₹ ' . number_format((float) $inv->net_payment, 2) . '</b>',
+                'status' => ucfirst($inv->status ?? 'generated'),
+            ];
+        });
+
+        $columns = [
+            ['key' => 'invoice_no', 'label' => 'Bill No'],
+            ['key' => 'farmer', 'label' => 'Farmer'],
+            ['key' => 'period', 'label' => 'Billing Period'],
+            ['key' => 'payment_mode', 'label' => 'Payment Mode'],
+            ['key' => 'reference', 'label' => 'Reference No'],
+            ['key' => 'net_payment', 'label' => 'Net Payable', 'align' => 'right'],
+            ['key' => 'status', 'label' => 'Status'],
+        ];
+
+        return $this->renderGenericReport($request, [
+            'title' => 'Bill Payment Register',
             'category' => 'Bill Reports',
             'startDate' => $startDate,
             'endDate' => $endDate,
@@ -753,24 +883,53 @@ class ReportController extends Controller
         ]);
     }
 
-    public function billsFarmerWise(Request $request)
-    {
-        return $this->billsDateWise($request);
-    }
-
-    public function billsFarmerBills(Request $request)
-    {
-        return $this->billsDateWise($request);
-    }
-
-    public function billsPaymentRegister(Request $request)
-    {
-        return $this->billsDateWise($request);
-    }
-
     public function billsBankFile(Request $request)
     {
-        return $this->billsDateWise($request);
+        $startDate = $request->get('start_date', Carbon::today()->subDays(30)->format('Y-m-d'));
+        $endDate = $request->get('end_date', Carbon::today()->format('Y-m-d'));
+
+        $invoices = $this->scopedBillInvoicesQuery($startDate, $endDate)
+            ->orderByDesc('period_start')
+            ->latest('id')
+            ->paginate(min(500, max(10, (int) request('per_page', 25))))
+            ->withQueryString();
+
+        $rows = collect($invoices->items())->map(function ($inv) {
+            $farmer = $inv->farmer;
+            return [
+                'invoice_no' => $inv->invoice_number,
+                'farmer_code' => $farmer->farmer_code ?? '-',
+                'farmer_name' => $farmer->name ?? '-',
+                'bank_name' => $farmer->bank_name ?: '—',
+                'account_number' => $farmer->account_number ?: '—',
+                'ifsc_code' => $farmer->ifsc_code ?: '—',
+                'upi_id' => $farmer->upi_id ?: '—',
+                'net_payment' => '<b class="text-emerald-700">₹ ' . number_format((float) $inv->net_payment, 2) . '</b>',
+                'status' => ucfirst($inv->status ?? 'generated'),
+            ];
+        });
+
+        $columns = [
+            ['key' => 'invoice_no', 'label' => 'Bill No'],
+            ['key' => 'farmer_code', 'label' => 'Code'],
+            ['key' => 'farmer_name', 'label' => 'Farmer Name'],
+            ['key' => 'bank_name', 'label' => 'Bank Name'],
+            ['key' => 'account_number', 'label' => 'Account No'],
+            ['key' => 'ifsc_code', 'label' => 'IFSC Code'],
+            ['key' => 'upi_id', 'label' => 'UPI ID'],
+            ['key' => 'net_payment', 'label' => 'Amount', 'align' => 'right'],
+            ['key' => 'status', 'label' => 'Status'],
+        ];
+
+        return $this->renderGenericReport($request, [
+            'title' => 'Bank Payment File Report',
+            'category' => 'Bill Reports',
+            'startDate' => $startDate,
+            'endDate' => $endDate,
+            'columns' => $columns,
+            'rows' => $rows,
+            'paginator' => $invoices,
+        ]);
     }
 
     /* =========================================================================
