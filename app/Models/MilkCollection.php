@@ -65,12 +65,23 @@ class MilkCollection extends Model
         'deduction_amount',
     ];
 
+    public static function generateNextReceiptNumber(): string
+    {
+        $maxId = (int) (\Illuminate\Support\Facades\DB::table('milk_collections')->max('id') ?? 0);
+        $num = $maxId + 1001;
+        $candidate = 'COL-' . $num;
+        while (\Illuminate\Support\Facades\DB::table('milk_collections')->where('receipt_number', $candidate)->exists()) {
+            $num++;
+            $candidate = 'COL-' . $num;
+        }
+        return $candidate;
+    }
+
     protected static function booted()
     {
         static::creating(function ($model) {
             if (empty($model->receipt_number)) {
-                $nextId = (static::max('id') ?? 0) + 1001;
-                $model->receipt_number = 'COL-' . $nextId;
+                $model->receipt_number = static::generateNextReceiptNumber();
             }
         });
     }

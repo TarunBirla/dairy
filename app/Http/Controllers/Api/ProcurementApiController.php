@@ -699,7 +699,7 @@ class ProcurementApiController extends Controller
             'success' => true,
             'message' => 'Milk collections fetched successfully.',
             'sample_no' => $stats['sample_no'],
-            'next_receipt' => 'COL-' . ((MilkCollection::max('id') ?? 0) + 1001),
+            'next_receipt' => MilkCollection::generateNextReceiptNumber(),
             'shift_summary' => $stats['shift_summary'],
             'previous_collection' => $stats['previous_collection'],
             'data' => $items,
@@ -798,7 +798,7 @@ class ProcurementApiController extends Controller
                 'recent_milk_sales' => $recentMilkSales,
                 'products' => $products,
                 'recent_product_sales' => $recentProductSales,
-                'next_receipt' => 'COL-' . ((MilkCollection::max('id') ?? 0) + 1001),
+                'next_receipt' => MilkCollection::generateNextReceiptNumber(),
                 'collection_config' => $config,
                 'live_stats' => $liveStats,
                 'initial_rate_info' => $initialRateInfo,
@@ -1223,8 +1223,7 @@ class ProcurementApiController extends Controller
 
         $receiptNumber = $request->input('receipt_number') ?: $request->input('slip_number');
         if (empty($receiptNumber)) {
-            $nextId = (MilkCollection::max('id') ?? 0) + 1001;
-            $receiptNumber = 'COL-' . $nextId;
+            $receiptNumber = MilkCollection::generateNextReceiptNumber();
         }
 
         $collection = new MilkCollection();
@@ -1307,7 +1306,7 @@ class ProcurementApiController extends Controller
         return response()->json(array_merge([
             'success' => true,
             'message' => "Collection {$receiptNumber} saved successfully! Amount: ₹{$netAmount}",
-            'next_receipt' => 'COL-' . ((MilkCollection::max('id') ?? 0) + 1001),
+            'next_receipt' => MilkCollection::generateNextReceiptNumber(),
             'data' => $collection,
             'dairy' => [
                 'dairy_name' => SystemSetting::get('dairy_name', 'SMARTDAIRYWALA'),

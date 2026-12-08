@@ -789,7 +789,7 @@ class MilkCollectionController extends Controller
         $collectionConfig = $this->getCollectionConfig();
         $currentShift = $collectionConfig['default_shift'];
         $today = Carbon::today()->format('Y-m-d');
-        $nextReceipt = 'COL-' . (MilkCollection::max('id') + 1001);
+        $nextReceipt = MilkCollection::generateNextReceiptNumber();
 
         $liveStats = $this->getShiftAndPreviousStats($today, $currentShift, null);
         $initialRateInfo = $this->resolveCollectionRate(
@@ -926,7 +926,7 @@ class MilkCollectionController extends Controller
         $collectionConfig = $this->getCollectionConfig();
         $currentShift = $collectionConfig['default_shift'];
         $today = Carbon::today()->format('Y-m-d');
-        $nextReceipt = 'COL-' . (MilkCollection::max('id') + 1001);
+        $nextReceipt = MilkCollection::generateNextReceiptNumber();
 
         return view('collections.create', compact('farmers', 'centers', 'rateCharts', 'currentShift', 'today', 'nextReceipt', 'collectionConfig'));
     }
@@ -1100,7 +1100,7 @@ class MilkCollectionController extends Controller
 
         $net = max(0, round($gross + $bonus - $deduction, 2));
 
-        $receiptNumber = 'COL-' . (MilkCollection::max('id') + 1001);
+        $receiptNumber = MilkCollection::generateNextReceiptNumber();
 
         $collection = MilkCollection::create([
             'receipt_number' => $receiptNumber,
@@ -1166,7 +1166,7 @@ class MilkCollectionController extends Controller
                 'success' => true,
                 'message' => "Collection {$receiptNumber} saved successfully! Amount: ₹{$net}",
                 'collection' => $collection,
-                'next_receipt' => 'COL-' . (MilkCollection::max('id') + 1001),
+                'next_receipt' => MilkCollection::generateNextReceiptNumber(),
                 'slip_url' => route('collections.slip', $collection),
             ], $stats));
         }
