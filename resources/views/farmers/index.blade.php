@@ -134,6 +134,15 @@
                         <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
                         <span>Download Excel</span>
                     </a>
+                    @if(\Illuminate\Support\Facades\Route::has('farmers.sync-logins'))
+                        <form method="POST" action="{{ route('farmers.sync-logins') }}" class="inline" onsubmit="return confirm('सभी मौजूदा किसानों (जिनका मोबाइल नंबर दर्ज है) के लॉगिन अकाउंट Users टेबल में बनाए जाएं?\n\nDefault Password = किसान का 10-अंकीय मोबाइल नंबर होगा।');">
+                            @csrf
+                            <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition cursor-pointer">
+                                <i data-lucide="key-round" class="w-3.5 h-3.5 text-indigo-600"></i>
+                                <span>Sync Farmer Logins</span>
+                            </button>
+                        </form>
+                    @endif
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2">

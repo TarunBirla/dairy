@@ -306,6 +306,12 @@ class FarmerController extends Controller
         $farmer = Farmer::create($saveData);
         if ($request->filled('password')) {
             $farmer->syncLoginPassword($request->input('password'));
+        } elseif (!empty($farmer->phone)) {
+            $digits = preg_replace('/\D+/', '', (string) $farmer->phone);
+            $defaultPass = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+            if (strlen($defaultPass) >= 6) {
+                $farmer->syncLoginPassword($defaultPass);
+            }
         }
         AuditLog::log('Created Farmer', 'Farmer', $farmer->id, ['code' => $farmer->farmer_code, 'name' => $farmer->name]);
 
@@ -1032,7 +1038,14 @@ class FarmerController extends Controller
                 $updatedCount++;
             } else {
                 $filteredData['farmer_code'] = $code;
-                Farmer::create($filteredData);
+                $createdFarmer = Farmer::create($filteredData);
+                if (!empty($createdFarmer->phone)) {
+                    $digits = preg_replace('/\D+/', '', (string) $createdFarmer->phone);
+                    $defaultPass = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+                    if (strlen($defaultPass) >= 6) {
+                        $createdFarmer->syncLoginPassword($defaultPass);
+                    }
+                }
                 $createdCount++;
             }
         }
@@ -1227,5 +1240,78 @@ class FarmerController extends Controller
         }
 
         return back()->with('success', 'Installment preferences updated successfully.');
+    }
+
+    /**
+     * Bulk create/link login accounts in `users` table for all existing farmers without a linked user.
+     * Default password is the farmer's 10-digit mobile number.
+     */
+    public function syncLogins(Request $request)
+    {
+        $farmers = Farmer::where(function ($q) {
+                $q->whereNull('user_id')
+                  ->orWhereNotIn('user_id', function ($uq) {
+                      $uq->select('id')->from('users');
+                  });
+            })
+            ->get();
+
+        $created = 0;
+        $skippedNoPhone = 0;
+        $skippedConflict = 0;
+
+        foreach ($farmers as $farmer) {
+            $phone = trim((string) ($farmer->phone ?? ''));
+            $digits = preg_replace('/\D+/', '', $phone);
+            if (strlen($digits) < 6) {
+                $skippedNoPhone++;
+                continue;
+            }
+            $defaultPass = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+            $err = $farmer->syncLoginPassword($defaultPass, $phone);
+            if ($err === null) {
+                $created++;
+            } else {
+                $skippedConflict++;
+            }
+        }
+
+        AuditLog::log('Synced Farmer Logins', 'Farmer', null, [
+            'created' => $created,
+            'skipped_no_phone' => $skippedNoPhone,
+            'skipped_conflict' => $skippedConflict,
+        ]);
+
+        $msg = "{$created} किसान(ओं) के लॉगिन अकाउंट (Users table में) बन गए हैं! (Default Password = किसान का 10-अंकीय मोबाइल नंबर)";
+        if ($skippedNoPhone > 0) {
+            $msg .= " | {$skippedNoPhone} बिना मोबाइल नंबर के स्किप हुए।";
+        }
+        if ($skippedConflict > 0) {
+            $msg .= " | {$skippedConflict} अन्य स्टाफ/अकाउंट से मोबाइल टकराने के कारण स्किप हुए।";
+        }
+
+        return back()->with($created > 0 ? 'success' : 'error', $msg);
+    }
+
+    /**
+     * Enable or reset individual farmer's login (Phone + Password) from Farmer Profile.
+     */
+    public function provisionLogin(Request $request, Farmer $farmer)
+    {
+        $validated = $request->validate([
+            'phone' => 'required|string|max:30',
+            'password' => 'required|string|min:6|max:100',
+        ]);
+
+        $err = $farmer->syncLoginPassword($validated['password'], $validated['phone']);
+        if ($err !== null) {
+            return back()->with('error', $err);
+        }
+
+        AuditLog::log('Provisioned Farmer Login', 'Farmer', $farmer->id, [
+            'phone' => $farmer->phone,
+        ]);
+
+        return back()->with('success', "किसान {$farmer->name} का लॉगिन (Mobile: {$farmer->phone}) सक्रिय/अपडेट हो गया है।");
     }
 }

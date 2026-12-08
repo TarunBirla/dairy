@@ -1146,6 +1146,7 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
         Route::post('/', [FarmerController::class, 'store'])->name('store');
         Route::get('/sample-template', [FarmerController::class, 'sampleTemplate'])->name('sample-template');
         Route::get('/export-excel', [FarmerController::class, 'exportExcel'])->name('export-excel');
+        Route::post('/sync-logins', [FarmerController::class, 'syncLogins'])->name('sync-logins');
         Route::post('/bulk-import', [FarmerController::class, 'bulkImport'])->name('bulk-import');
         Route::get('/{farmer}', [FarmerController::class, 'show'])->name('show');
         Route::get('/{farmer}/passbook-statement', [FarmerController::class, 'printPassbookStatement'])->name('passbook.statement');
@@ -1154,6 +1155,7 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
         Route::delete('/{farmer}', [FarmerController::class, 'destroy'])->name('destroy');
         Route::post('/{farmer}/advance', [FarmerController::class, 'storeAdvance'])->name('advance.store');
         Route::post('/{farmer}/installment', [FarmerController::class, 'updateInstallment'])->name('update-installment');
+        Route::post('/{farmer}/provision-login', [FarmerController::class, 'provisionLogin'])->name('provision-login');
         Route::get('/{farmer}/mobile-dairy', [MobileDairyController::class, 'show'])->name('mobile-dairy');
     });
 
