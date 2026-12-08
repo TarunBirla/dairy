@@ -37,6 +37,9 @@ class FarmerSettlementController extends Controller
                 })
                 ->update(['status' => 'settled']);
 
+            // Unlock any invoices still marked settled after their settlement record was deleted
+            FarmerInvoice::reconcileOrphanedSettledInvoices();
+
             // Auto-settle any generated invoices where net payable amount is zero (fully deducted against loans/deductions)
             $zeroInvs = FarmerInvoice::where('status', 'generated')
                 ->where('net_payment', '<=', 0)
@@ -508,21 +511,25 @@ class FarmerSettlementController extends Controller
         $paidAmount = (float) $settlement->paid_amount;
 
         DB::transaction(function () use ($settlement, $settleNumber, $farmerId, $paidAmount) {
-            // Find linked invoice if exists
-            $invoice = FarmerInvoice::where('farmer_id', $farmerId)
-                ->whereDate('period_start', $settlement->period_start)
-                ->whereDate('period_end', $settlement->period_end)
-                ->where('status', 'settled')
-                ->first();
+            // Find linked settled invoice(s) if exist (exact match, covered period, or matching reference)
+            $revertedInvoices = FarmerInvoice::where('farmer_id', $farmerId)
+                ->whereIn('status', ['settled', 'paid'])
+                ->where(function ($q) use ($settlement, $settleNumber) {
+                    $q->where(function ($pq) use ($settlement) {
+                        $pq->whereDate('period_start', '>=', $settlement->period_start)
+                           ->whereDate('period_end', '<=', $settlement->period_end);
+                    })->orWhere('payment_reference', $settleNumber);
+                })
+                ->get();
 
-            if ($invoice) {
-                // Revert invoice back to 'generated'
-                $invoice->update([
+            foreach ($revertedInvoices as $inv) {
+                $inv->update([
                     'status' => 'generated',
                     'payment_mode' => null,
                     'payment_reference' => null,
                 ]);
             }
+            $invoice = $revertedInvoices->first();
 
             // Revert milk collections in this period back to pending
             MilkCollection::where('farmer_id', $farmerId)

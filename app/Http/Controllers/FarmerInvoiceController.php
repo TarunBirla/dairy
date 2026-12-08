@@ -711,6 +711,9 @@ class FarmerInvoiceController extends Controller
                 })
                 ->update(['status' => 'settled']);
 
+            // Unlock any invoices still marked settled after their settlement record was deleted
+            FarmerInvoice::reconcileOrphanedSettledInvoices();
+
             // Auto-settle any generated invoices where net payable amount is zero (fully deducted against loans/deductions)
             $zeroInvs = FarmerInvoice::where('status', 'generated')
                 ->where('net_payment', '<=', 0)
@@ -1721,8 +1724,8 @@ class FarmerInvoiceController extends Controller
         $invNum = $invoice->invoice_number;
         $farmerName = $invoice->farmer->name ?? 'Farmer';
 
-        // Requirement 4: Settled invoice CANNOT be deleted or reverted unless it was a zero-payout auto-settlement.
-        if ($invoice->status === 'settled') {
+        // Requirement 4: Settled invoice with an active settlement CANNOT be deleted or reverted unless it was a zero-payout auto-settlement.
+        if (in_array($invoice->status, ['settled', 'paid'], true)) {
             if ((float) $invoice->net_payment <= 0) {
                 // If it's a zero payout auto-settlement, allow reverting by removing the zero settlement record
                 try {
@@ -1732,7 +1735,7 @@ class FarmerInvoiceController extends Controller
                         ->whereDate('period_end', $invoice->period_end)
                         ->delete();
                 } catch (\Throwable $e) {}
-            } else {
+            } elseif ($invoice->hasActiveSettlement()) {
                 return back()->with('error', "यह इनवॉइस (#{$invNum}) सेटल (Paid) हो चुका है। इनवॉइस डिलीट या रिवर्ट करने से पहले कृपया इसका सेटलमेंट डिलीट करें।");
             }
         }
@@ -1812,8 +1815,8 @@ class FarmerInvoiceController extends Controller
         $settledSkipped = 0;
 
         foreach ($invoices as $inv) {
-            // Settled invoice CANNOT be deleted or reverted. Must delete settlement first!
-            if ($inv->status === 'settled') {
+            // Settled invoice with active settlement CANNOT be deleted or reverted. Must delete settlement first!
+            if ($inv->hasActiveSettlement()) {
                 $settledSkipped++;
                 continue;
             }

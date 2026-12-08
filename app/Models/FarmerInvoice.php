@@ -94,6 +94,72 @@ class FarmerInvoice extends Model
     }
 
     /**
+     * Check whether this invoice actually has an active settlement payout record.
+     */
+    public function hasActiveSettlement(): bool
+    {
+        if (!in_array($this->status, ['settled', 'paid'], true) || (float) $this->net_payment <= 0) {
+            return false;
+        }
+
+        return FarmerSettlement::where('farmer_id', $this->farmer_id)
+            ->whereDate('period_start', '<=', $this->period_start)
+            ->whereDate('period_end', '>=', $this->period_end)
+            ->exists();
+    }
+
+    /**
+     * Revert any invoices stuck in 'settled'/'paid' status whose settlement record was deleted.
+     */
+    public static function reconcileOrphanedSettledInvoices(): int
+    {
+        try {
+            $orphans = self::whereIn('status', ['settled', 'paid'])
+                ->where('net_payment', '>', 0)
+                ->whereNotExists(function ($sq) {
+                    $sq->select(\Illuminate\Support\Facades\DB::raw(1))
+                        ->from('farmer_settlements')
+                        ->whereColumn('farmer_settlements.farmer_id', 'farmer_invoices.farmer_id')
+                        ->where(function ($dq) {
+                            $dq->whereColumn('farmer_settlements.dairy_id', 'farmer_invoices.dairy_id')
+                               ->orWhereNull('farmer_settlements.dairy_id');
+                        })
+                        ->whereColumn('farmer_settlements.period_start', '<=', 'farmer_invoices.period_start')
+                        ->whereColumn('farmer_settlements.period_end', '>=', 'farmer_invoices.period_end');
+                })
+                ->get();
+
+            foreach ($orphans as $inv) {
+                $inv->update([
+                    'status' => 'generated',
+                    'payment_mode' => null,
+                    'payment_reference' => null,
+                ]);
+
+                if (\Illuminate\Support\Facades\Schema::hasTable('milk_collections')) {
+                    $colQuery = MilkCollection::where('farmer_id', $inv->farmer_id)
+                        ->where('payment_status', 'settled');
+
+                    if (\Illuminate\Support\Facades\Schema::hasColumn('milk_collections', 'farmer_invoice_id')) {
+                        $colQuery->where(function ($q) use ($inv) {
+                            $q->where('farmer_invoice_id', $inv->id)
+                              ->orWhereBetween('collection_date', [$inv->period_start, $inv->period_end]);
+                        });
+                    } else {
+                        $colQuery->whereBetween('collection_date', [$inv->period_start, $inv->period_end]);
+                    }
+
+                    $colQuery->update(['payment_status' => 'pending']);
+                }
+            }
+
+            return $orphans->count();
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    /**
      * Get milk collection records linked directly or within invoice billing period
      */
     public function getMilkCollectionsAttribute()
