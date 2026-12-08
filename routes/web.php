@@ -612,6 +612,54 @@ HTML;
     }
 })->name('migrate-settings-scope');
 
+// Dedicated 1-Click Per-Dairy Products SKU Scope Upgrade Route
+Route::match(['get', 'post'], '/migrate-products-scope', function () {
+    try {
+        $result = \App\Models\Product::ensureScopedCodeSchema();
+        foreach (['config:clear', 'cache:clear', 'view:clear', 'route:clear'] as $cmd) {
+            try {
+                \Illuminate\Support\Facades\Artisan::call($cmd);
+            } catch (\Throwable $e) {
+                // ignore
+            }
+        }
+        $logsHtml = implode('', array_map(fn ($r) => '<div class="py-1 font-mono text-xs text-slate-700">• ' . htmlspecialchars($r) . '</div>', $result['logs'] ?? []));
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Products SKU Isolation | SmartDairyWala</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex items-center justify-center">
+    <div class="max-w-xl w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-5">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black text-lg">✓</div>
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-900">Products Table Per-Dairy SKU Updated!</h1>
+                <p class="text-xs text-slate-500">अब हर डेयरी में Product Code / SKU अलग-अलग रहेंगे और डुप्लीकेट कोड की समस्या नहीं आएगी।</p>
+            </div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-1">{$logsHtml}</div>
+        <div class="flex gap-3">
+            <a href="/products?open_create=1" class="flex-1 py-2.5 px-4 text-center rounded-xl bg-[#002e79] text-white text-xs font-bold">Add New Product</a>
+            <a href="/products" class="flex-1 py-2.5 px-4 text-center rounded-xl bg-emerald-600 text-white text-xs font-bold">Open Products List</a>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+        return response($html);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+})->name('migrate-products-scope');
+
 
 // Dedicated 1-Click Direct SQL Sync for Existing Farmers -> Users Table
 Route::match(['get', 'post'], '/sync-farmer-users', function () {
@@ -927,6 +975,16 @@ Route::match(['get', 'post'], '/migrate', function (\Illuminate\Http\Request $re
             $settingsSetup = \App\Models\SystemSetting::ensureScopedSettingsSchema();
             if (!empty($settingsSetup['logs'])) {
                 $logs = array_merge($logs, $settingsSetup['logs']);
+            }
+        } catch (\Throwable $e) {
+            // ignore
+        }
+
+        // Also ensure products.code is scoped per dairy_id
+        try {
+            $productSetup = \App\Models\Product::ensureScopedCodeSchema();
+            if (!empty($productSetup['logs'])) {
+                $logs = array_merge($logs, $productSetup['logs']);
             }
         } catch (\Throwable $e) {
             // ignore

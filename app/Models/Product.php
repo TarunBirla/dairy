@@ -5,11 +5,81 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use App\Traits\BelongsToDairy;
 
 class Product extends Model
 {
     use HasFactory, SoftDeletes, BelongsToDairy;
+
+    /**
+     * Scope products.code uniqueness per dairy_id so every dairy can have PRD-001 independently.
+     */
+    public static function ensureScopedCodeSchema(): array
+    {
+        $logs = [];
+
+        try {
+            if (!Schema::hasTable('products')) {
+                $logs[] = 'ℹ️ Table `products` does not exist yet.';
+                return ['status' => 'success', 'logs' => $logs];
+            }
+
+            if (!Schema::hasColumn('products', 'dairy_id')) {
+                Schema::table('products', function (Blueprint $table) {
+                    $table->unsignedBigInteger('dairy_id')->default(1)->after('id')->index();
+                });
+                $logs[] = '✅ Added `dairy_id` column to `products` table.';
+            } else {
+                $logs[] = 'ℹ️ Column `dairy_id` already exists on `products` table.';
+            }
+
+            $backfilled = DB::table('products')
+                ->whereNull('dairy_id')
+                ->orWhere('dairy_id', 0)
+                ->update(['dairy_id' => 1]);
+            if ($backfilled > 0) {
+                $logs[] = "✅ Backfilled {$backfilled} product row(s) with default dairy_id = 1.";
+            }
+
+            $driver = DB::getDriverName();
+            if (in_array($driver, ['mysql', 'mariadb'], true)) {
+                $indexes = DB::select('SHOW INDEX FROM `products` WHERE Non_unique = 0');
+                $byKeyName = [];
+                foreach ($indexes as $idx) {
+                    $keyName = $idx->Key_name ?? '';
+                    if ($keyName === 'PRIMARY') {
+                        continue;
+                    }
+                    $byKeyName[$keyName][] = $idx->Column_name ?? '';
+                }
+
+                $hasComposite = false;
+                foreach ($byKeyName as $keyName => $cols) {
+                    if ($cols === ['code']) {
+                        DB::statement("ALTER TABLE `products` DROP INDEX `{$keyName}`");
+                        $logs[] = "✅ Dropped old global unique index `{$keyName}` on `products.code`.";
+                    }
+                    if ($cols === ['dairy_id', 'code']) {
+                        $hasComposite = true;
+                    }
+                }
+
+                if (!$hasComposite) {
+                    DB::statement('ALTER TABLE `products` ADD UNIQUE INDEX `products_dairy_code_unique` (`dairy_id`, `code`)');
+                    $logs[] = '✅ Added per-dairy composite unique index (`dairy_id`, `code`) on `products`.';
+                } else {
+                    $logs[] = 'ℹ️ Composite unique index (`dairy_id`, `code`) already active on `products`.';
+                }
+            }
+
+            return ['status' => 'success', 'logs' => $logs];
+        } catch (\Throwable $e) {
+            return ['status' => 'error', 'message' => $e->getMessage(), 'logs' => $logs];
+        }
+    }
 
     protected $fillable = [
         'dairy_id',
