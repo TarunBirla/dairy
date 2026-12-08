@@ -1248,6 +1248,8 @@ class FarmerController extends Controller
      */
     public function syncLogins(Request $request)
     {
+        @set_time_limit(300);
+
         $farmers = Farmer::where(function ($q) {
                 $q->whereNull('user_id')
                   ->orWhereNotIn('user_id', function ($uq) {
@@ -1261,17 +1263,21 @@ class FarmerController extends Controller
         $skippedConflict = 0;
 
         foreach ($farmers as $farmer) {
-            $phone = trim((string) ($farmer->phone ?? ''));
-            $digits = preg_replace('/\D+/', '', $phone);
-            if (strlen($digits) < 6) {
-                $skippedNoPhone++;
-                continue;
-            }
-            $defaultPass = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
-            $err = $farmer->syncLoginPassword($defaultPass, $phone);
-            if ($err === null) {
-                $created++;
-            } else {
+            try {
+                $phone = trim((string) ($farmer->phone ?? ''));
+                $digits = preg_replace('/\D+/', '', $phone);
+                if (strlen($digits) < 6) {
+                    $skippedNoPhone++;
+                    continue;
+                }
+                $defaultPass = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+                $err = $farmer->syncLoginPassword($defaultPass, $phone, true);
+                if ($err === null) {
+                    $created++;
+                } else {
+                    $skippedConflict++;
+                }
+            } catch (\Throwable $e) {
                 $skippedConflict++;
             }
         }

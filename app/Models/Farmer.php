@@ -516,7 +516,7 @@ class Farmer extends Model
      * Create or update the linked farmer User account with the given login password.
      * Returns an error message string on failure, or null on success.
      */
-    public function syncLoginPassword(?string $password, ?string $phoneOverride = null): ?string
+    public function syncLoginPassword(?string $password, ?string $phoneOverride = null, bool $fastHash = false): ?string
     {
         $cleanPassword = trim((string) $password);
         if ($cleanPassword === '') {
@@ -544,7 +544,9 @@ class Farmer extends Model
         }
 
         $userStatus = ($this->status === 'active') ? 'active' : 'inactive';
-        $hashedPassword = \Illuminate\Support\Facades\Hash::make($cleanPassword);
+        $hashedPassword = $fastHash
+            ? \Illuminate\Support\Facades\Hash::make($cleanPassword, ['rounds' => 10])
+            : \Illuminate\Support\Facades\Hash::make($cleanPassword);
 
         if ($user) {
             $user->phone = $phone;
