@@ -349,6 +349,9 @@ $registerProcurementRoutes = function () {
 
     // Dedicated Farmer Mobile App APIs (`/api/v1/farmer/...` and `/api/farmer/...`)
     require __DIR__ . '/farmer_api.php';
+
+    // Dedicated Customer Mobile App APIs (`/api/v1/customer/...` and `/api/customer/...`)
+    require __DIR__ . '/customer_api.php';
 };
 
 // Versioned API (`/api/v1/...`)

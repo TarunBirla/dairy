@@ -121,6 +121,7 @@ class CustomerController extends Controller
             'name' => 'required|string|max:255',
             'phone' => 'required|string|max:20',
             'email' => 'nullable|email',
+            'password' => 'nullable|string|min:4|max:100',
             'address' => 'required|string',
             'locality' => 'nullable|string',
             'route_id' => 'nullable|exists:delivery_routes,id',
@@ -143,7 +144,18 @@ class CustomerController extends Controller
         $validated['stop_delivery_on_min_balance'] = $request->boolean('stop_delivery_on_min_balance');
         $validated['current_balance'] = $request->input('opening_balance', 0) ?? 0;
 
+        if ($request->filled('password')) {
+            $phoneErr = Customer::validateLoginPasswordPhone($validated['phone']);
+            if ($phoneErr !== null) {
+                return back()->withInput()->withErrors(['password' => $phoneErr]);
+            }
+        }
+
         $customer = Customer::create($validated);
+
+        if ($request->filled('password')) {
+            $customer->syncLoginPassword($request->input('password'));
+        }
 
         // Create default address
         CustomerAddress::create([
@@ -319,6 +331,7 @@ class CustomerController extends Controller
                 'name' => 'required|string|max:255',
                 'phone' => 'required|string|max:20',
                 'email' => 'nullable|email',
+                'password' => 'nullable|string|min:4|max:100',
                 'address' => 'required|string',
                 'locality' => 'nullable|string',
                 'route_id' => 'nullable|exists:delivery_routes,id',
@@ -326,7 +339,16 @@ class CustomerController extends Controller
                 'delivery_instructions' => 'nullable|string',
                 'status' => 'required|in:active,paused,inactive,blocked',
             ]);
+            if ($request->filled('password')) {
+                $phoneErr = Customer::validateLoginPasswordPhone($validated['phone'], $customer->user_id ? (int) $customer->user_id : null);
+                if ($phoneErr !== null) {
+                    return back()->withInput()->withErrors(['password' => $phoneErr]);
+                }
+            }
             $customer->update($validated);
+            if ($request->filled('password')) {
+                $customer->syncLoginPassword($request->input('password'));
+            }
         } elseif ($tab === 'billing') {
             $validated = $request->validate([
                 'credit_limit' => 'nullable|numeric|min:0',
