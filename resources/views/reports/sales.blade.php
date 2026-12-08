@@ -57,7 +57,7 @@
                     @forelse($orders as $o)
                         <tr class="hover:bg-slate-50/50">
                             <td class="py-3.5 px-4 font-mono font-bold">{{ $o->order_number }}</td>
-                            <td class="py-3.5 px-4 font-mono">{{ $o->created_at->format('d M Y, h:i A') }}</td>
+                            <td class="py-3.5 px-4 font-mono">{{ $o->created_at->format('d/m/y, h:i A') }}</td>
                             <td class="py-3.5 px-4 font-bold text-slate-900">{{ $o->customer_name }}</td>
                             <td class="py-3.5 px-4 uppercase font-bold text-emerald-700">{{ $o->payment_mode }}</td>
                             <td class="py-3.5 px-4 text-right font-black text-sm text-slate-900">

@@ -211,11 +211,11 @@ class SubscriptionController extends Controller
                 'payment_method' => $paymentMethod,
                 'transaction_id' => $transactionId,
                 'status' => 'completed',
-                'notes' => 'Self-Service Plan Renewal till ' . Carbon::parse($newEndDate)->format('d M, Y') . ' (+' . $durationMonths . ' Months)',
+                'notes' => 'Self-Service Plan Renewal till ' . Carbon::parse($newEndDate)->format('d/m/y') . ' (+' . $durationMonths . ' Months)',
                 'received_by' => auth()->id(),
             ]);
 
-            return back()->with('success', '🎉 प्लान सफलतापूर्वक ' . Carbon::parse($newEndDate)->format('d M, Y') . ' तक रिन्यू कर दिया गया!');
+            return back()->with('success', '🎉 प्लान सफलतापूर्वक ' . Carbon::parse($newEndDate)->format('d/m/y') . ' तक रिन्यू कर दिया गया!');
 
         } elseif ($actionType === 'new') {
             // ==========================================

@@ -57,7 +57,7 @@
                                 <span class="block text-[10px] text-slate-400">{{ $inv->customer->locality }}</span>
                             </td>
                             <td class="py-3.5 px-4 font-medium text-slate-700">
-                                {{ $inv->period_start->format('d M') }} to {{ $inv->period_end->format('d M Y') }}
+                                {{ $inv->period_start->format('d/m') }} to {{ $inv->period_end->format('d/m/y') }}
                             </td>
                             <td class="py-3.5 px-4 font-bold text-slate-900">₹ {{ number_format($inv->total_amount, 2) }}</td>
                             <td class="py-3.5 px-4 font-semibold text-emerald-700">₹ {{ number_format($inv->paid_amount, 2) }}</td>

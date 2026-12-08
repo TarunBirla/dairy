@@ -14,7 +14,7 @@
                 <span class="font-mono font-bold text-xs text-emerald-700">{{ $ticket->ticket_number }}</span>
                 <h3 class="text-base font-bold text-slate-900 mt-1">{{ $ticket->subject }}</h3>
                 <p class="text-xs text-slate-500 mt-0.5">
-                    Raised by <b>{{ $ticket->customer ? $ticket->customer->name : 'Staff / User' }}</b> • {{ $ticket->created_at->format('d M Y, h:i A') }}
+                    Raised by <b>{{ $ticket->customer ? $ticket->customer->name : 'Staff / User' }}</b> • {{ $ticket->created_at->format('d/m/y, h:i A') }}
                 </p>
             </div>
             <div class="flex items-center gap-2">

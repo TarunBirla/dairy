@@ -142,7 +142,7 @@ class SettingController extends Controller
 
         $subscriptionInfoRaw = json_decode($settings['center_subscription_info'] ?? '{}', true) ?: [];
         $subPeriod = $activeSub
-            ? ($activeSub->start_date?->format('d M Y') . ' To ' . $activeSub->end_date?->format('d M Y'))
+            ? ($activeSub->start_date?->format('d/m/y') . ' To ' . $activeSub->end_date?->format('d/m/y'))
             : '-';
         $subscriptionInfo = array_merge([
             'plan' => $activeSub?->plan_name ?? '7 Days Free Trial',

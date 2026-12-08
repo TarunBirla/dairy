@@ -192,8 +192,8 @@
                                        x-model="collectionDateDisplay"
                                        @input="onCollectionDateDisplayInput()"
                                        @blur="syncCollectionDateDisplay()"
-                                       placeholder="DD/MM/YYYY"
-                                       maxlength="10"
+                                       placeholder="DD/MM/YY"
+                                       maxlength="8"
                                        required
                                        class="w-full h-7 pl-2 pr-7 text-[11px] font-bold text-slate-800 border border-slate-200 rounded-md bg-slate-50 focus:bg-white focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none transition">
                                 <button type="button"
@@ -754,16 +754,16 @@
 
                 <div x-data="{
                          iso: '{{ request('from_date') }}',
-                         disp: '{{ request('from_date') ? \Carbon\Carbon::parse(request('from_date'))->format('d/m/Y') : '' }}',
-                         toDisp(v) { if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const p = v.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; },
+                         disp: '{{ request('from_date') ? \Carbon\Carbon::parse(request('from_date'))->format('d/m/y') : '' }}',
+                         toDisp(v) { if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const p = v.split('-'); return p[2]+'/'+p[1]+'/'+p[0].slice(-2); },
                          onDisp() {
-                             const m = this.disp.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-                             if (m) this.iso = m[3]+'-'+m[2]+'-'+m[1];
+                             const m = this.disp.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
+                             if (m) this.iso = (m[3].length === 2 ? '20' + m[3] : m[3])+'-'+m[2]+'-'+m[1];
                              else if (!this.disp.trim()) this.iso = '';
                          }
                      }" class="relative flex items-center">
                     <input type="hidden" name="from_date" :value="iso">
-                    <input type="text" x-model="disp" @input="onDisp()" placeholder="dd/mm/yyyy" maxlength="10" title="From Date (DD/MM/YYYY)"
+                    <input type="text" x-model="disp" @input="onDisp()" placeholder="dd/mm/yy" maxlength="8" title="From Date (DD/MM/YY)"
                            class="h-7 w-24 pl-1.5 pr-5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
                     <button type="button" @click="$refs.pkFrom.showPicker ? $refs.pkFrom.showPicker() : $refs.pkFrom.click()" class="absolute right-1 text-slate-400 hover:text-emerald-600 cursor-pointer" tabindex="-1">
                         <i data-lucide="calendar" class="w-3 h-3"></i>
@@ -773,16 +773,16 @@
 
                 <div x-data="{
                          iso: '{{ request('to_date') }}',
-                         disp: '{{ request('to_date') ? \Carbon\Carbon::parse(request('to_date'))->format('d/m/Y') : '' }}',
-                         toDisp(v) { if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const p = v.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; },
+                         disp: '{{ request('to_date') ? \Carbon\Carbon::parse(request('to_date'))->format('d/m/y') : '' }}',
+                         toDisp(v) { if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const p = v.split('-'); return p[2]+'/'+p[1]+'/'+p[0].slice(-2); },
                          onDisp() {
-                             const m = this.disp.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-                             if (m) this.iso = m[3]+'-'+m[2]+'-'+m[1];
+                             const m = this.disp.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
+                             if (m) this.iso = (m[3].length === 2 ? '20' + m[3] : m[3])+'-'+m[2]+'-'+m[1];
                              else if (!this.disp.trim()) this.iso = '';
                          }
                      }" class="relative flex items-center">
                     <input type="hidden" name="to_date" :value="iso">
-                    <input type="text" x-model="disp" @input="onDisp()" placeholder="dd/mm/yyyy" maxlength="10" title="To Date (DD/MM/YYYY)"
+                    <input type="text" x-model="disp" @input="onDisp()" placeholder="dd/mm/yy" maxlength="8" title="To Date (DD/MM/YY)"
                            class="h-7 w-24 pl-1.5 pr-5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
                     <button type="button" @click="$refs.pkTo.showPicker ? $refs.pkTo.showPicker() : $refs.pkTo.click()" class="absolute right-1 text-slate-400 hover:text-emerald-600 cursor-pointer" tabindex="-1">
                         <i data-lucide="calendar" class="w-3 h-3"></i>
@@ -1322,7 +1322,7 @@ function milkCollectionManager() {
 
         activeChart: {
             name: @json($initialRateInfo['chart_name'] ?? 'Cow Collection Rate'),
-            effective_date: @json($initialRateInfo['effective_date'] ?? date('d/m/Y')),
+            effective_date: @json($initialRateInfo['effective_date'] ?? date('d/m/y')),
             rate_structure: @json($initialRateInfo['rate_structure'] ?? 'Standard Rate'),
             details: @json($initialRateInfo['chart_details'] ?? null)
         },
@@ -1359,7 +1359,7 @@ function milkCollectionManager() {
             animal: '{{ $collectionConfig['default_milk_type'] }}'
         },
 
-        collectionDateDisplay: '{{ \Carbon\Carbon::parse($today)->format('d/m/Y') }}',
+        collectionDateDisplay: '{{ \Carbon\Carbon::parse($today)->format('d/m/y') }}',
 
         form: {
             id: null,
@@ -1382,7 +1382,7 @@ function milkCollectionManager() {
         formatDateToDisplay(isoDate) {
             if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return '';
             const parts = isoDate.split('-');
-            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+            return `${parts[2]}/${parts[1]}/${parts[0].slice(-2)}`;
         },
 
         syncCollectionDateDisplay() {
@@ -1398,13 +1398,14 @@ function milkCollectionManager() {
                 val = digits.slice(0, 2) + '/' + digits.slice(2, 4) + '/' + digits.slice(4, 8);
             }
             this.collectionDateDisplay = val;
-            const m = val.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+            const m = val.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
             if (m) {
                 const dd = parseInt(m[1], 10);
                 const mm = parseInt(m[2], 10);
-                const yyyy = parseInt(m[3], 10);
+                const yrStr = m[3].length === 2 ? '20' + m[3] : m[3];
+                const yyyy = parseInt(yrStr, 10);
                 if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31 && yyyy >= 2000) {
-                    const iso = `${m[3]}-${m[2]}-${m[1]}`;
+                    const iso = `${yrStr}-${m[2]}-${m[1]}`;
                     if (this.form.collection_date !== iso) {
                         this.form.collection_date = iso;
                         this.triggerRateCalculation();
@@ -1857,7 +1858,7 @@ function milkCollectionManager() {
                     this.activeChartId = data.chart_id || null;
                     this.activeChart = {
                         name: data.chart_name || 'Rate Chart',
-                        effective_date: data.effective_date || '{{ date("d/m/Y") }}',
+                        effective_date: data.effective_date || '{{ date("d/m/y") }}',
                         rate_structure: data.rate_structure || this.config.collection_type,
                         details: data.chart_details || null
                     };

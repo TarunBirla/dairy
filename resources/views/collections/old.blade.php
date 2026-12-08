@@ -944,7 +944,7 @@ function milkCollectionManager() {
 
         activeChart: {
             name: @json($initialRateInfo['chart_name'] ?? 'Cow Collection Rate'),
-            effective_date: @json($initialRateInfo['effective_date'] ?? date('d/m/Y')),
+            effective_date: @json($initialRateInfo['effective_date'] ?? date('d/m/y')),
             rate_structure: @json($initialRateInfo['rate_structure'] ?? 'Standard Rate'),
             details: @json($initialRateInfo['chart_details'] ?? null)
         },
@@ -1250,7 +1250,7 @@ function milkCollectionManager() {
                     this.activeChartId = data.chart_id || null;
                     this.activeChart = {
                         name: data.chart_name || 'Standard Rate Chart',
-                        effective_date: data.effective_date || '{{ date("d/m/Y") }}',
+                        effective_date: data.effective_date || '{{ date("d/m/y") }}',
                         rate_structure: data.rate_structure || this.config.collection_type,
                         details: data.chart_details || null
                     };

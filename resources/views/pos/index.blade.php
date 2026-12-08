@@ -625,7 +625,7 @@
 
                             <!-- Date & Time -->
                             <td class="py-3.5 px-4 whitespace-nowrap">
-                                <span class="font-semibold text-slate-700">{{ $order->created_at->format('d M Y') }}</span>
+                                <span class="font-semibold text-slate-700">{{ $order->created_at->format('d/m/y') }}</span>
                                 <span class="block text-[10px] text-slate-400">{{ $order->created_at->format('h:i A') }}</span>
                             </td>
 

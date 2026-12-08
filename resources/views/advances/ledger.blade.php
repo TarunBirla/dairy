@@ -93,7 +93,7 @@
 
                             <!-- Date (e.g. 08 Oct 2026) -->
                             <td class="py-3 px-3 font-mono text-slate-800">
-                                {{ $adv->advance_date->format('d M Y') }}
+                                {{ $adv->advance_date->format('d/m/y') }}
                             </td>
 
                             <!-- Voucher (e.g. 001) -->
@@ -118,7 +118,7 @@
 
                             <!-- Paid Date (-) -->
                             <td class="py-3 px-3 text-slate-500">
-                                {{ $adv->paid_date ? $adv->paid_date->format('d M Y') : '-' }}
+                                {{ $adv->paid_date ? $adv->paid_date->format('d/m/y') : '-' }}
                             </td>
 
                             <!-- Principal Balance (Rs. 500.00) -->

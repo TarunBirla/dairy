@@ -568,8 +568,8 @@ class FarmerController extends Controller
                         ? $st->settled_at->format('Y-m-d')
                         : ($st->period_end ? $st->period_end->format('Y-m-d') : $st->created_at->format('Y-m-d'));
                     $amt = (float) ($st->paid_amount > 0 ? $st->paid_amount : $st->net_payable);
-                    $pStart = $st->period_start ? $st->period_start->format('d/m/Y') : '';
-                    $pEnd = $st->period_end ? $st->period_end->format('d/m/Y') : '';
+                    $pStart = $st->period_start ? $st->period_start->format('d/m/y') : '';
+                    $pEnd = $st->period_end ? $st->period_end->format('d/m/y') : '';
                     $rawEntries[] = [
                         'date' => $dt,
                         'seq' => ++$seq,
@@ -672,7 +672,7 @@ class FarmerController extends Controller
                     'month_key' => $ym,
                     'month_name' => $carbonDate->format('F'),
                     'month_year' => $carbonDate->format('F Y'),
-                    'first_date_full' => $carbonDate->format('d F Y'),
+                    'first_date_full' => $carbonDate->format('d/m/y'),
                     'opening_balance' => $runningBalance,
                     'entries' => [],
                     'total_debit' => 0.0,
@@ -685,7 +685,7 @@ class FarmerController extends Controller
             $totalDebit = round($totalDebit + $entry['debit'], 2);
             $totalCredit = round($totalCredit + $entry['credit'], 2);
 
-            $entry['date_short'] = $carbonDate->format('d M');
+            $entry['date_short'] = $carbonDate->format('d/m');
             $entry['balance'] = $runningBalance;
             $entry['running_balance'] = $runningBalance;
             $filteredEntries[$idx] = $entry;
@@ -714,8 +714,8 @@ class FarmerController extends Controller
             'passbookTotalDebit' => $totalDebit,
             'passbookTotalCredit' => $totalCredit,
             'passbookNetBalance' => $netBalance,
-            'passbookStartDateFormatted' => $startDateObj->format('d M Y'),
-            'passbookEndDateFormatted' => $endDateObj->format('d M Y'),
+            'passbookStartDateFormatted' => $startDateObj->format('d/m/y'),
+            'passbookEndDateFormatted' => $endDateObj->format('d/m/y'),
             'passbookFrom' => $fromDate ?? '',
             'passbookTo' => $toDate ?? '',
             'passbookMonth' => $month ?? '',

@@ -914,7 +914,7 @@ class MobileDairyApiController extends Controller
         $newRecovered = round((float) $emergencyFund->recovered_amount + $recovery, 2);
         $emergencyFund->update([
             'recovered_amount' => $newRecovered,
-            'notes' => ($emergencyFund->notes ? $emergencyFund->notes . " | " : "") . "Recovered ₹{$recovery} on " . date('d M Y'),
+            'notes' => ($emergencyFund->notes ? $emergencyFund->notes . " | " : "") . "Recovered ₹{$recovery} on " . date('d/m/y'),
         ]);
 
         AuditLog::log('Recovered Emergency Fund Amount via API', 'FarmerEmergencyFund', $emergencyFund->id, [

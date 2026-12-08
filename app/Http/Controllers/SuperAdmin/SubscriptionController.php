@@ -152,12 +152,12 @@ class SubscriptionController extends Controller
                     'payment_method' => $paymentMethod,
                     'transaction_id' => $request->input('transaction_id') ?: ('RNW-' . $subscription->id . '-' . time()),
                     'status' => 'completed',
-                    'notes' => 'Subscription Renewal (वैधता नवीनीकरण): Extended till ' . Carbon::parse($validated['end_date'])->format('d M, Y'),
+                    'notes' => 'Subscription Renewal (वैधता नवीनीकरण): Extended till ' . Carbon::parse($validated['end_date'])->format('d/m/y'),
                     'received_by' => auth()->id(),
                 ]);
             }
 
-            $msg = "डेयरी '{$dairy->name}' का प्लान सफलतापूर्वक " . Carbon::parse($validated['end_date'])->format('d M, Y') . " तक रिन्यू कर दिया गया!";
+            $msg = "डेयरी '{$dairy->name}' का प्लान सफलतापूर्वक " . Carbon::parse($validated['end_date'])->format('d/m/y') . " तक रिन्यू कर दिया गया!";
         } else {
             // ==========================================
             // FRESH / NEW PLAN MODE

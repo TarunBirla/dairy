@@ -345,7 +345,7 @@ class AuthController extends Controller
                     'from' => config('mail.from.address'),
                     'to' => $user->email,
                     'ack' => $smtpAck ?: ($messageId ?: 'Accepted by mail server'),
-                    'time' => now()->format('d M Y, h:i A'),
+                    'time' => now()->format('d/m/y, h:i A'),
                 ]);
         } catch (\Throwable $e) {
             return back()

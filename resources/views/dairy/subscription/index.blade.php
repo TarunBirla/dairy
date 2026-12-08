@@ -76,7 +76,7 @@
                             @if($dairy->id == 1)
                                 ✨ Lifetime Unlimited Plan
                             @elseif($activeSubscription && $activeSubscription->end_date)
-                                {{ $daysRemaining }} days remaining (Till {{ \Carbon\Carbon::parse($activeSubscription->end_date)->format('d M, Y') }})
+                                {{ $daysRemaining }} days remaining (Till {{ \Carbon\Carbon::parse($activeSubscription->end_date)->format('d/m/y') }})
                             @else
                                 Active
                             @endif
@@ -192,7 +192,7 @@
                     @forelse($payments as $p)
                         <tr class="hover:bg-slate-50">
                             <td class="py-3 px-4 font-mono font-bold text-slate-900">{{ $p->payment_number }}</td>
-                            <td class="py-3 px-4">{{ \Carbon\Carbon::parse($p->payment_date)->format('d M, Y') }}</td>
+                            <td class="py-3 px-4">{{ \Carbon\Carbon::parse($p->payment_date)->format('d/m/y') }}</td>
                             <td class="py-3 px-4 font-bold text-emerald-700">₹{{ number_format($p->amount, 2) }}</td>
                             <td class="py-3 px-4 uppercase text-[10px] font-semibold">{{ str_replace('_', ' ', $p->payment_method) }}</td>
                             <td class="py-3 px-4 font-mono text-[11px]">{{ $p->transaction_id ?: '—' }}</td>

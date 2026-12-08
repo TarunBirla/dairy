@@ -152,7 +152,7 @@
             "🧾 *Farmer Milk Bill / किसान दूध बिल*",
             "Bill No: *" . $invoice->invoice_number . "*",
             "Farmer: " . $farmer->farmer_code . " - " . strtoupper($farmer->name),
-            "Period: " . $invoice->period_start->format('d/m/Y') . " to " . $invoice->period_end->format('d/m/Y'),
+            "Period: " . $invoice->period_start->format('d/m/y') . " to " . $invoice->period_end->format('d/m/y'),
             "------------------------",
             "🥛 Total Milk: *" . number_format($grandQuantity, 2) . " Ltr*",
             "📊 Avg FAT: " . number_format($grandAvgFat, 1) . "% | CLR/SNF: " . number_format($grandAvgClr, 1),
@@ -234,7 +234,7 @@
                 {{ $farmer->farmer_code }} - {{ strtoupper($farmer->name) }}
             </div>
             <div>
-                Date: {{ $invoice->period_start->format('d/m/Y') }} To {{ $invoice->period_end->format('d/m/Y') }}
+                Date: {{ $invoice->period_start->format('d/m/y') }} To {{ $invoice->period_end->format('d/m/y') }}
             </div>
         </div>
 

@@ -191,7 +191,7 @@
                         <tr class="hover:bg-slate-50/80 transition group">
                             <!-- Date -->
                             <td class="py-4 px-4 font-mono font-medium text-slate-900 whitespace-nowrap">
-                                {{ $item->purchase_date->format('d-m-Y') }}
+                                {{ $item->purchase_date->format('d/m/y') }}
                             </td>
 
                             <!-- Shift -->

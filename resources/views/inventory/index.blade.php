@@ -447,7 +447,7 @@
                     <tbody class="divide-y divide-slate-100">
                         @forelse($transactions as $tx)
                             <tr class="hover:bg-slate-50/50">
-                                <td class="py-3.5 px-4 font-mono">{{ $tx->created_at->format('d M Y, h:i A') }}</td>
+                                <td class="py-3.5 px-4 font-mono">{{ $tx->created_at->format('d/m/y, h:i A') }}</td>
                                 <td class="py-3.5 px-4 font-bold text-slate-900">
                                     {{ $tx->product ? $tx->product->name : 'Product' }}
                                 </td>
@@ -724,7 +724,7 @@
                                         <span class="font-semibold text-slate-800 uppercase text-[10px] px-1.5 py-0.5 rounded"
                                               :class="tx.transaction_type.includes('inward') ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'"
                                               x-text="tx.transaction_type.replace('_', ' ')"></span>
-                                        <span class="text-[10px] text-slate-400 ml-2" x-text="new Date(tx.created_at).toLocaleDateString() + ' ' + new Date(tx.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})"></span>
+                                        <span class="text-[10px] text-slate-400 ml-2" x-text="new Date(tx.created_at).toLocaleDateString('en-GB', {day:'2-digit', month:'2-digit', year:'2-digit'}) + ' ' + new Date(tx.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})"></span>
                                     </div>
                                     <div class="text-right">
                                         <span class="font-bold" :class="tx.transaction_type.includes('inward') ? 'text-emerald-700' : 'text-slate-800'"

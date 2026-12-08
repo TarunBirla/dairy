@@ -142,7 +142,7 @@
                     @forelse($recentProductSales ?? [] as $ps)
                         <tr class="hover:bg-slate-50/60">
                             <td class="py-2 px-3 font-mono font-bold text-slate-800">{{ $ps->sale_number }}</td>
-                            <td class="py-2 px-3 font-medium">{{ $ps->sale_date ? date('d M', strtotime($ps->sale_date)) : '—' }}</td>
+                            <td class="py-2 px-3 font-medium">{{ $ps->sale_date ? date('d/m', strtotime($ps->sale_date)) : '—' }}</td>
                             <td class="py-2 px-3 font-bold text-slate-900">
                                 {{ $ps->farmer_name ?? ($ps->farmer->name ?? 'Walk-in') }}
                                 @if(!empty($ps->farmer_code))

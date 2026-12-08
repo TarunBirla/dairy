@@ -47,7 +47,7 @@
                         <tr class="hover:bg-slate-50/50">
                             <td class="py-3.5 px-4 font-mono font-bold text-slate-900">{{ $b->booking_number }}</td>
                             <td class="py-3.5 px-4">
-                                <span class="font-bold text-slate-800">{{ $b->delivery_date->format('d M Y') }}</span>
+                                <span class="font-bold text-slate-800">{{ $b->delivery_date->format('d/m/y') }}</span>
                                 <span class="capitalize text-[11px] text-slate-400 block">{{ $b->shift }}</span>
                             </td>
                             <td class="py-3.5 px-4">

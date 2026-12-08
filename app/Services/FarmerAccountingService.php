@@ -270,8 +270,8 @@ class FarmerAccountingService
 
                 foreach ($invoices as $inv) {
                     $dt = $inv->created_at ? $inv->created_at->format('Y-m-d') : ($inv->period_end ? $inv->period_end->format('Y-m-d') : date('Y-m-d'));
-                    $pStart = $inv->period_start ? $inv->period_start->format('d M') : '';
-                    $pEnd = $inv->period_end ? $inv->period_end->format('d M Y') : '';
+                    $pStart = $inv->period_start ? $inv->period_start->format('d/m') : '';
+                    $pEnd = $inv->period_end ? $inv->period_end->format('d/m/y') : '';
 
                     // A. Credit for loan installment recovered in this invoice (Reconciles the loan debit)
                     $advDeducted = (float) ($inv->advance_deduction ?? 0);
@@ -459,8 +459,8 @@ class FarmerAccountingService
 
                 foreach ($invoices as $inv) {
                     $dt = $inv->created_at ? $inv->created_at->format('Y-m-d') : ($inv->period_end ? $inv->period_end->format('Y-m-d') : date('Y-m-d'));
-                    $pStart = $inv->period_start ? $inv->period_start->format('d M') : '';
-                    $pEnd = $inv->period_end ? $inv->period_end->format('d M Y') : '';
+                    $pStart = $inv->period_start ? $inv->period_start->format('d/m') : '';
+                    $pEnd = $inv->period_end ? $inv->period_end->format('d/m/y') : '';
 
                     // Bill Deductions (Installment, feed, etc.)
                     $totalDed = round((float) $inv->total_deduction, 2);

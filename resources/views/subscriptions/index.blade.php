@@ -79,7 +79,7 @@
                                     {{ $sub->status }}
                                 </span>
                                 @if($sub->status === 'paused' && $sub->pause_from)
-                                    <span class="block text-[10px] text-slate-400 mt-0.5">Resume: {{ $sub->pause_until->format('d M') }}</span>
+                                    <span class="block text-[10px] text-slate-400 mt-0.5">Resume: {{ $sub->pause_until->format('d/m') }}</span>
                                 @endif
                             </td>
                             <td class="py-3.5 px-4 text-right pr-6">

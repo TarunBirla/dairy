@@ -421,7 +421,7 @@
                                     <span class="font-semibold text-emerald-700">Lifetime Active</span>
                                     <span class="text-[10px] text-slate-400 block">Unlimited access</span>
                                 @elseif($sub && $sub->end_date)
-                                    <div class="font-bold text-slate-900">{{ \Carbon\Carbon::parse($sub->end_date)->format('d M, Y') }}</div>
+                                    <div class="font-bold text-slate-900">{{ \Carbon\Carbon::parse($sub->end_date)->format('d/m/y') }}</div>
                                     @php
                                         $daysLeft = \Carbon\Carbon::today()->diffInDays(\Carbon\Carbon::parse($sub->end_date), false);
                                     @endphp

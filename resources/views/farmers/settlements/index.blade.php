@@ -162,7 +162,7 @@
                                 <td class="py-3.5 px-4">
                                     <span class="font-mono font-bold text-slate-800">#{{ $inv->invoice_number }}</span>
                                     <span class="block text-[11px] text-slate-400">
-                                        {{ $inv->period_start ? $inv->period_start->format('d M') : '-' }} to {{ $inv->period_end ? $inv->period_end->format('d M Y') : '-' }}
+                                        {{ $inv->period_start ? $inv->period_start->format('d/m') : '-' }} to {{ $inv->period_end ? $inv->period_end->format('d/m/y') : '-' }}
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-4 text-right font-bold text-slate-800">
@@ -302,7 +302,7 @@
                             <tr class="hover:bg-slate-50/50">
                                 <td class="py-3.5 px-4 font-mono font-bold text-slate-900">
                                     {{ $s->settlement_number }}
-                                    <span class="block text-[10px] text-slate-400 font-sans">{{ $s->settled_at ? $s->settled_at->format('d M Y, h:i A') : '-' }}</span>
+                                    <span class="block text-[10px] text-slate-400 font-sans">{{ $s->settled_at ? $s->settled_at->format('d/m/y, h:i A') : '-' }}</span>
                                 </td>
                                 <td class="py-3.5 px-4">
                                     @if($s->farmer)
@@ -316,7 +316,7 @@
                                     @endif
                                 </td>
                                 <td class="py-3.5 px-4 font-medium text-slate-700">
-                                    {{ $s->period_start ? $s->period_start->format('d M') : '-' }} to {{ $s->period_end ? $s->period_end->format('d M Y') : '-' }}
+                                    {{ $s->period_start ? $s->period_start->format('d/m') : '-' }} to {{ $s->period_end ? $s->period_end->format('d/m/y') : '-' }}
                                 </td>
                                 <td class="py-3.5 px-4 font-bold">{{ number_format($s->total_liters, 2) }} L</td>
                                 <td class="py-3.5 px-4">₹ {{ number_format($s->gross_amount, 2) }}</td>

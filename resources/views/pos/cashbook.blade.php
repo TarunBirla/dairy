@@ -32,7 +32,7 @@
     <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs" x-data="cashDenominationApp({!! json_encode($savedDenoms) !!}, {{ old('actual_counted_cash', $cashbook ? $cashbook->actual_counted_cash : '') ?: 'null' }})">
         <div class="border-b border-slate-100 pb-3 mb-4 flex items-center justify-between">
             <div>
-                <h3 class="text-base font-bold text-slate-900">Today's Counter Cashbook ({{ $today->format('d M Y') }})</h3>
+                <h3 class="text-base font-bold text-slate-900">Today's Counter Cashbook ({{ $today->format('d/m/y') }})</h3>
                 <p class="text-xs text-slate-500">Record physical counter drawer opening cash, tally daily collections, and calculate variance.</p>
             </div>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase {{ $cashbook && $cashbook->status === 'closed' ? 'bg-slate-100 text-slate-700' : 'bg-emerald-100 text-emerald-800' }}">
@@ -360,7 +360,7 @@
                             }
                         @endphp
                         <tr class="hover:bg-slate-50/50">
-                            <td class="py-3 px-4 font-mono">{{ $cb->entry_date->format('d M Y') }}</td>
+                            <td class="py-3 px-4 font-mono">{{ $cb->entry_date->format('d/m/y') }}</td>
                             <td class="py-3 px-4">₹ {{ number_format($cb->opening_cash, 2) }}</td>
                             <td class="py-3 px-4 text-emerald-700 font-bold">₹ {{ number_format($cb->cash_sales, 2) }}</td>
                             <td class="py-3 px-4 text-rose-600">₹ {{ number_format($cb->cash_expenses, 2) }}</td>

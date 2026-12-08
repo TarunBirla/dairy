@@ -844,7 +844,7 @@ class FarmerWalletService
                                 'balance_after' => $runningBalance,
                                 'reference_type' => 'farmer_invoice',
                                 'reference_id' => (string) $invoice->id,
-                                'remarks' => "Deducted in Invoice #{$invoice->invoice_number} ({$invoice->period_start->format('d/m/Y')} - {$invoice->period_end->format('d/m/Y')})",
+                                'remarks' => "Deducted in Invoice #{$invoice->invoice_number} ({$invoice->period_start->format('d/m/y')} - {$invoice->period_end->format('d/m/y')})",
                                 'created_by' => $createdBy,
                             ]);
                         }
@@ -906,7 +906,7 @@ class FarmerWalletService
                         'balance_after' => $runningBalance,
                         'reference_type' => 'farmer_invoice',
                         'reference_id' => (string) $invoice->id,
-                        'remarks' => "Deducted in Invoice #{$invoice->invoice_number} ({$invoice->period_start->format('d/m/Y')} - {$invoice->period_end->format('d/m/Y')})",
+                        'remarks' => "Deducted in Invoice #{$invoice->invoice_number} ({$invoice->period_start->format('d/m/y')} - {$invoice->period_end->format('d/m/y')})",
                         'created_by' => $createdBy,
                     ]);
 

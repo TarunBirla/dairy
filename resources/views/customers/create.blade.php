@@ -433,7 +433,7 @@
                                         </div>
                                         <div>
                                             <label class="block text-xs font-semibold text-slate-700 mb-1" :class="!sched.stop_on_date ? 'text-slate-400' : 'text-slate-700'">End date</label>
-                                            <input type="date" :name="'schedules[' + idx + '][end_date]'" :disabled="!sched.stop_on_date" x-model="sched.end_date" placeholder="DD/MM/YYYY" class="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none font-medium" :class="!sched.stop_on_date ? 'bg-slate-50 text-slate-400 cursor-not-allowed' : 'bg-white text-slate-800'">
+                                            <input type="date" :name="'schedules[' + idx + '][end_date]'" :disabled="!sched.stop_on_date" x-model="sched.end_date" placeholder="DD/MM/YY" class="w-full px-3.5 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none font-medium" :class="!sched.stop_on_date ? 'bg-slate-50 text-slate-400 cursor-not-allowed' : 'bg-white text-slate-800'">
                                         </div>
                                     </div>
 

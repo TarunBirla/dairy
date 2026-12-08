@@ -43,7 +43,7 @@
                     @forelse($orders as $o)
                         <tr class="hover:bg-slate-50/50">
                             <td class="py-3.5 px-4 font-mono font-bold text-slate-900">{{ $o->order_number }}</td>
-                            <td class="py-3.5 px-4">{{ $o->created_at->format('d M Y, h:i A') }}</td>
+                            <td class="py-3.5 px-4">{{ $o->created_at->format('d/m/y, h:i A') }}</td>
                             <td class="py-3.5 px-4 font-bold text-slate-800">{{ $o->customer_name }}</td>
                             <td class="py-3.5 px-4">
                                 @foreach($o->items as $it)

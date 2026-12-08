@@ -94,7 +94,7 @@
                     Customer Bill / Invoices
                 </span>
                 <div class="font-mono font-extrabold text-sm text-slate-900 mt-1">#{{ $invoice->invoice_number }}</div>
-                <div class="text-[9.5px] text-slate-500">Date: {{ \Carbon\Carbon::parse($invoice->created_at)->format('d/m/Y') }}</div>
+                <div class="text-[9.5px] text-slate-500">Date: {{ \Carbon\Carbon::parse($invoice->created_at)->format('d/m/y') }}</div>
             </div>
         </div>
 
@@ -115,7 +115,7 @@
             <div class="text-right">
                 <span class="text-[9.5px] font-bold uppercase tracking-wider text-slate-500 block">Billing Period</span>
                 <div class="font-mono font-extrabold text-xs text-slate-900 mt-0.5">
-                    {{ \Carbon\Carbon::parse($invoice->period_start)->format('d M Y') }} &mdash; {{ \Carbon\Carbon::parse($invoice->period_end)->format('d M Y') }}
+                    {{ \Carbon\Carbon::parse($invoice->period_start)->format('d/m/y') }} &mdash; {{ \Carbon\Carbon::parse($invoice->period_end)->format('d/m/y') }}
                 </div>
                 <div class="text-[10px] text-slate-600 mt-1">
                     Status: <b class="uppercase font-bold {{ $invoice->status === 'generated' ? 'text-emerald-700' : 'text-amber-700' }}">{{ $invoice->status }}</b>
@@ -147,7 +147,7 @@
                     @forelse($sales as $idx => $s)
                         <tr>
                             <td class="py-1.5 px-2 border border-slate-200 text-center font-mono text-slate-400">{{ $idx + 1 }}</td>
-                            <td class="py-1.5 px-2.5 border border-slate-200 font-medium">{{ \Carbon\Carbon::parse($s->sale_date)->format('d M Y') }}</td>
+                            <td class="py-1.5 px-2.5 border border-slate-200 font-medium">{{ \Carbon\Carbon::parse($s->sale_date)->format('d/m/y') }}</td>
                             <td class="py-1.5 px-2 border border-slate-200 text-center uppercase text-[9px] font-bold">{{ $s->shift }}</td>
                             <td class="py-1.5 px-2.5 border border-slate-200 font-semibold">{{ ucfirst($s->milk_type) }}</td>
                             <td class="py-1.5 px-2.5 border border-slate-200 text-right font-mono font-bold text-slate-900">{{ number_format($s->quantity_liters, 2) }}</td>
@@ -181,7 +181,7 @@
                     <div class="space-y-1 text-[10px]">
                         @foreach($payments as $p)
                             <div class="flex justify-between items-center border-b border-slate-200/60 pb-1">
-                                <span>{{ \Carbon\Carbon::parse($p->payment_date)->format('d M') }} ({{ $p->receipt_number }}) - {{ $p->payment_mode }}</span>
+                                <span>{{ \Carbon\Carbon::parse($p->payment_date)->format('d/m') }} ({{ $p->receipt_number }}) - {{ $p->payment_mode }}</span>
                                 <b class="font-mono text-amber-800">₹{{ number_format($p->amount, 2) }}</b>
                             </div>
                         @endforeach

@@ -43,7 +43,7 @@
                     @forelse($payments as $p)
                         <tr class="hover:bg-slate-50/50">
                             <td class="py-3.5 px-4 font-mono font-bold text-slate-900">{{ $p->payment_number }}</td>
-                            <td class="py-3.5 px-4 font-mono">{{ $p->payment_date->format('d M Y') }}</td>
+                            <td class="py-3.5 px-4 font-mono">{{ $p->payment_date->format('d/m/y') }}</td>
                             <td class="py-3.5 px-4">
                                 <a href="{{ route('customers.show', $p->customer) }}" class="font-bold text-slate-900 hover:text-emerald-700">
                                     {{ $p->customer->name }}

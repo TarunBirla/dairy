@@ -364,19 +364,19 @@ class MilkSaleController extends Controller
         $cycles = [];
         for ($m = 0; $m < 4; $m++) {
             $mo = Carbon::today()->subMonths($m);
-            $c3_start = $mo->copy()->day(21)->format('d M Y');
-            $c3_end = $mo->copy()->endOfMonth()->format('d M Y');
-            $c2_start = $mo->copy()->day(11)->format('d M Y');
-            $c2_end = $mo->copy()->day(min(20, $mo->daysInMonth))->format('d M Y');
-            $c1_start = $mo->copy()->startOfMonth()->format('d M Y');
-            $c1_end = $mo->copy()->day(min(10, $mo->daysInMonth))->format('d M Y');
+            $c3_start = $mo->copy()->day(21)->format('d/m/y');
+            $c3_end = $mo->copy()->endOfMonth()->format('d/m/y');
+            $c2_start = $mo->copy()->day(11)->format('d/m/y');
+            $c2_end = $mo->copy()->day(min(20, $mo->daysInMonth))->format('d/m/y');
+            $c1_start = $mo->copy()->startOfMonth()->format('d/m/y');
+            $c1_end = $mo->copy()->day(min(10, $mo->daysInMonth))->format('d/m/y');
 
             $cycles["{$c3_start} - {$c3_end}"] = "{$c3_start} - {$c3_end}";
             $cycles["{$c2_start} - {$c2_end}"] = "{$c2_start} - {$c2_end}";
             $cycles["{$c1_start} - {$c1_end}"] = "{$c1_start} - {$c1_end}";
         }
 
-        $activeCycleKey = Carbon::parse($startDate)->format('d M Y') . ' - ' . Carbon::parse($endDate)->format('d M Y');
+        $activeCycleKey = Carbon::parse($startDate)->format('d/m/y') . ' - ' . Carbon::parse($endDate)->format('d/m/y');
         if (!isset($cycles[$activeCycleKey])) {
             $cycles[$activeCycleKey] = $activeCycleKey . " (Custom)";
         }

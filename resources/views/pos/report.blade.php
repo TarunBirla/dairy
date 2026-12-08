@@ -165,7 +165,7 @@
                                         <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
                                     </div>
                                     <span class="font-medium font-mono text-slate-700">
-                                        {{ $ord->created_at->format('d M, Y h:i A') }}
+                                        {{ $ord->created_at->format('d/m/y h:i A') }}
                                     </span>
                                 </div>
                             </td>

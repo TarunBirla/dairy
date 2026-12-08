@@ -42,9 +42,52 @@
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
 
+    <!-- jQuery & Select2 for Searchable Dropdowns -->
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+
     <style>
         * { font-family: 'Plus Jakarta Sans', sans-serif !important; }
         [x-cloak] { display: none !important; }
+        .select2-container { width: 100% !important; }
+        .select2-container--default .select2-selection--single {
+            height: 38px !important;
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 0.75rem !important;
+            background-color: #ffffff !important;
+            display: flex !important;
+            align-items: center !important;
+            padding: 0 0.5rem !important;
+            font-size: 0.75rem !important;
+            font-weight: 500 !important;
+        }
+        .select2-container--default .select2-selection--single .select2-selection__rendered {
+            color: #1e293b !important;
+            line-height: 1.25rem !important;
+            padding-left: 0.25rem !important;
+        }
+        .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 36px !important;
+            right: 6px !important;
+        }
+        .select2-dropdown {
+            border-color: #cbd5e1 !important;
+            border-radius: 0.75rem !important;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12) !important;
+            overflow: hidden !important;
+            font-size: 0.75rem !important;
+        }
+        .select2-search--dropdown .select2-search__field {
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 0.5rem !important;
+            padding: 6px 10px !important;
+            font-size: 0.75rem !important;
+            outline: none !important;
+        }
+        .select2-results__option--highlighted[aria-selected] {
+            background-color: #002e79 !important;
+        }
     </style>
 </head>
 <body class="bg-[#f0f4f9] text-slate-800 antialiased min-h-screen py-6 px-3 sm:px-6 flex flex-col items-center justify-center"
@@ -699,6 +742,31 @@
 
         document.addEventListener('DOMContentLoaded', function() {
             if (window.lucide) window.lucide.createIcons();
+            if (window.jQuery && jQuery.fn.select2) {
+                jQuery('select').each(function() {
+                    const $sel = jQuery(this);
+                    if ($sel.hasClass('select2-hidden-accessible')) return;
+                    $sel.select2({
+                        width: '100%',
+                        minimumResultsForSearch: 0,
+                        placeholder: 'Tap To Select'
+                    });
+                    $sel.on('select2:open', function() {
+                        setTimeout(function() {
+                            const f = document.querySelector('.select2-container--open .select2-search__field');
+                            if (f) f.focus();
+                        }, 15);
+                    });
+                    $sel.on('select2:select select2:clear', function() {
+                        const nativeEl = this;
+                        if (nativeEl._x_model && typeof nativeEl._x_model.set === 'function') {
+                            nativeEl._x_model.set(nativeEl.value);
+                        }
+                        nativeEl.dispatchEvent(new Event('input', { bubbles: true }));
+                        nativeEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+                });
+            }
         });
     </script>
 </body>

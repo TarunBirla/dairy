@@ -41,7 +41,7 @@
                     <tbody class="divide-y divide-slate-100">
                         @forelse($myCollections as $mc)
                             <tr class="hover:bg-slate-50/50">
-                                <td class="py-2.5 px-3 font-mono">{{ $mc->collection_date->format('d M') }}</td>
+                                <td class="py-2.5 px-3 font-mono">{{ $mc->collection_date->format('d/m') }}</td>
                                 <td class="py-2.5 px-3 capitalize font-bold {{ $mc->shift === 'morning' ? 'text-amber-600' : 'text-indigo-600' }}">{{ $mc->shift }}</td>
                                 <td class="py-2.5 px-3 font-bold">{{ $mc->quantity_liters }} L</td>
                                 <td class="py-2.5 px-3">{{ $mc->fat }}% / {{ $mc->snf }}%</td>
@@ -72,7 +72,7 @@
                     <tbody class="divide-y divide-slate-100">
                         @forelse($myLedgers as $ml)
                             <tr class="hover:bg-slate-50/50">
-                                <td class="py-2.5 px-3 font-mono">{{ $ml->transaction_date->format('d M') }}</td>
+                                <td class="py-2.5 px-3 font-mono">{{ $ml->transaction_date->format('d/m') }}</td>
                                 <td class="py-2.5 px-3 text-slate-700">{{ $ml->description }}</td>
                                 <td class="py-2.5 px-3 text-right font-bold {{ $ml->type === 'credit' ? 'text-emerald-600' : 'text-rose-600' }}">
                                     {{ $ml->type === 'credit' ? '+' : '-' }}₹ {{ number_format($ml->amount, 2) }}

@@ -151,7 +151,7 @@
                             
                             <!-- 2. Challan Date -->
                             <td class="py-3 px-3 font-medium text-slate-800 whitespace-nowrap">
-                                {{ $d->challan_date ? $d->challan_date->format('d-m-Y') : ($d->dispatch_date ? $d->dispatch_date->format('d-m-Y') : '—') }}
+                                {{ $d->challan_date ? $d->challan_date->format('d/m/y') : ($d->dispatch_date ? $d->dispatch_date->format('d/m/y') : '—') }}
                             </td>
 
                             <!-- 3. Challan No (Cyan Badge matching Screenshot 4) -->
@@ -163,13 +163,13 @@
 
                             <!-- 4. From (Date + Shift) -->
                             <td class="py-3 px-3 whitespace-nowrap leading-tight">
-                                <span class="font-medium text-slate-800 text-[11px]">{{ $d->from_date ? $d->from_date->format('d-m-Y') : '—' }}</span>
+                                <span class="font-medium text-slate-800 text-[11px]">{{ $d->from_date ? $d->from_date->format('d/m/y') : '—' }}</span>
                                 <span class="block text-[11px] text-slate-500 capitalize">{{ $d->from_shift ?? $d->shift }}</span>
                             </td>
 
                             <!-- 5. To (Date + Shift) -->
                             <td class="py-3 px-3 whitespace-nowrap leading-tight">
-                                <span class="font-medium text-slate-800 text-[11px]">{{ $d->to_date ? $d->to_date->format('d-m-Y') : '—' }}</span>
+                                <span class="font-medium text-slate-800 text-[11px]">{{ $d->to_date ? $d->to_date->format('d/m/y') : '—' }}</span>
                                 <span class="block text-[11px] text-slate-500 capitalize">{{ $d->to_shift ?? $d->shift }}</span>
                             </td>
 

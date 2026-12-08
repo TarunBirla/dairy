@@ -61,10 +61,12 @@
         }
     </script>
     
-    <!-- jQuery & Select2 -->
+    <!-- jQuery, Select2 & Flatpickr (DD/MM/YY) -->
     <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" rel="stylesheet" />
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 
     <!-- Alpine.js & Lucide Icons -->
     <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
@@ -82,20 +84,34 @@
         .sidebar-scroll::-webkit-scrollbar-thumb { background-color: #e2e8f0; border-radius: 4px; }
 
         /* Select2 Custom Theme matching Plus Jakarta Sans and Tailwind */
+        .select2-container {
+            min-width: 110px;
+            max-width: 100%;
+        }
         .select2-container:not(.select2-container--open) {
             width: 100% !important;
         }
         .select2-container .select2-selection--single {
-            height: 42px !important;
-            padding: 6px 12px !important;
+            min-height: 36px !important;
+            height: auto !important;
+            padding: 4px 28px 4px 10px !important;
             font-size: 12px !important;
             font-family: 'Plus Jakarta Sans', sans-serif !important;
             border: 1px solid #e2e8f0 !important;
-            border-radius: 0.75rem !important;
+            border-radius: 0.65rem !important;
             background-color: #ffffff !important;
             display: flex !important;
             align-items: center !important;
             transition: all 0.15s ease-in-out !important;
+        }
+        .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 100% !important;
+            right: 8px !important;
+            top: 0 !important;
+        }
+        .flatpickr-calendar {
+            z-index: 999999 !important;
+            font-family: 'Plus Jakarta Sans', sans-serif !important;
         }
         #collection-entry-section .select2-selection--single {
             height: 32px !important;
@@ -1280,37 +1296,183 @@
             });
         }
 
-        // Global Select2 Initializer with search + modal support
+        // Global Select2 Initializer (Searchable on ALL <select> elements + Alpine x-model sync)
         window.initSelect2 = function(selector, options) {
-            if (typeof jQuery !== 'undefined' && jQuery.fn.select2) {
-                $(selector || '.select2').each(function() {
-                    var $this = $(this);
-                    if ($this.hasClass('select2-hidden-accessible')) {
-                        $this.select2('destroy');
-                    }
-                    var placeholderText = $this.attr('placeholder') || $this.data('placeholder') || ($this.find('option[value=""]').first().text().trim() || 'Select an option');
-                    var hasEmptyOption = $this.find('option[value=""]').length > 0;
-                    var config = Object.assign({
-                        width: '100%',
-                        placeholder: placeholderText,
-                        allowClear: !$this.prop('required') && hasEmptyOption,
-                    }, options || {});
+            if (typeof jQuery === 'undefined' || !jQuery.fn.select2) return;
 
-                    var modalParent = $this.closest('.fixed, .modal');
-                    if (modalParent.length) {
-                        config.dropdownParent = modalParent;
-                    }
+            const defaultSel = 'select:not(.no-select2):not([data-no-select2]):not([multiple]):not([name="per_page"])';
+            $(selector || defaultSel).each(function() {
+                const el = this;
+                const $this = $(el);
 
-                    $this.select2(config);
+                if ($this.closest('.select2-container').length) return;
+                if ($this.hasClass('select2-hidden-accessible')) {
+                    if (!selector) return; // Already enhanced during global pass
+                    $this.select2('destroy');
+                }
+
+                const placeholderText = $this.attr('placeholder') || $this.data('placeholder') || ($this.find('option[value=""]').first().text().trim() || 'Select an option');
+                const hasEmptyOption = $this.find('option[value=""]').length > 0;
+                const config = Object.assign({
+                    width: '100%',
+                    placeholder: placeholderText,
+                    minimumResultsForSearch: 0,
+                    allowClear: !$this.prop('required') && hasEmptyOption,
+                }, options || {});
+
+                const modalParent = $this.closest('.fixed, .modal, [role="dialog"]');
+                if (modalParent.length) {
+                    config.dropdownParent = modalParent;
+                }
+
+                $this.select2(config);
+
+                // Bridge Select2 -> native change/input for Alpine x-model and inline onchange
+                if (!el.dataset.s2Bridged) {
+                    el.dataset.s2Bridged = '1';
+
+                    $this.on('select2:select select2:clear', function() {
+                        if (el._s2Syncing) return;
+                        el._s2Syncing = true;
+                        try {
+                            el.dispatchEvent(new Event('input', { bubbles: true }));
+                            el.dispatchEvent(new Event('change', { bubbles: true }));
+                        } finally {
+                            el._s2Syncing = false;
+                        }
+                    });
+
+                    // Bridge programmatic Alpine x-model el.value updates -> Select2 UI
+                    const protoDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+                    if (protoDesc && protoDesc.set && protoDesc.get) {
+                        Object.defineProperty(el, 'value', {
+                            configurable: true,
+                            get() {
+                                return protoDesc.get.call(el);
+                            },
+                            set(v) {
+                                const prev = protoDesc.get.call(el);
+                                protoDesc.set.call(el, v);
+                                if (!el._s2Syncing && String(prev) !== String(v)) {
+                                    el._s2Syncing = true;
+                                    try {
+                                        $(el).trigger('change.select2');
+                                    } finally {
+                                        el._s2Syncing = false;
+                                    }
+                                }
+                            }
+                        });
+                    }
+                }
+            });
+        };
+
+        // Global DD/MM/YY Date Picker Initializer on all <input type="date">
+        window.initDatePickers = function(root) {
+            if (typeof window.flatpickr !== 'function') return;
+            const scope = root || document;
+            const inputs = scope.querySelectorAll('input[type="date"]:not(.no-flatpickr):not([data-no-flatpickr]):not(.sr-only):not([readonly]):not([disabled])');
+
+            inputs.forEach(function(el) {
+                if (el._flatpickr || el.dataset.fpInit) return;
+                el.dataset.fpInit = '1';
+
+                const baseClasses = (el.getAttribute('class') || 'px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white')
+                    .replace(/\bsr-only\b/g, '')
+                    .trim();
+
+                const fp = window.flatpickr(el, {
+                    dateFormat: 'Y-m-d',
+                    altInput: true,
+                    altFormat: 'd/m/y',
+                    allowInput: true,
+                    disableMobile: true,
+                    altInputClass: baseClasses + ' flatpickr-alt-ddmmyy',
+                    onReady: function(selectedDates, dateStr, instance) {
+                        if (instance.altInput) {
+                            instance.altInput.setAttribute('placeholder', 'DD/MM/YY');
+                            if (el.hasAttribute('required')) {
+                                instance.altInput.setAttribute('required', 'required');
+                            }
+                        }
+                    },
+                    onChange: function(selectedDates, dateStr) {
+                        if (el._fpSyncing) return;
+                        el._fpSyncing = true;
+                        try {
+                            el.dispatchEvent(new Event('input', { bubbles: true }));
+                            el.dispatchEvent(new Event('change', { bubbles: true }));
+                        } finally {
+                            el._fpSyncing = false;
+                        }
+                    }
                 });
-            }
+
+                // Bridge programmatic Alpine x-model el.value updates -> Flatpickr UI
+                const protoDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+                if (protoDesc && protoDesc.set && protoDesc.get) {
+                    Object.defineProperty(el, 'value', {
+                        configurable: true,
+                        get() {
+                            return protoDesc.get.call(el);
+                        },
+                        set(v) {
+                            const prev = protoDesc.get.call(el);
+                            protoDesc.set.call(el, v);
+                            if (!el._fpSyncing && el._flatpickr && String(prev) !== String(v)) {
+                                el._fpSyncing = true;
+                                try {
+                                    el._flatpickr.setDate(v || null, false);
+                                } finally {
+                                    el._fpSyncing = false;
+                                }
+                            }
+                        }
+                    });
+                }
+            });
         };
 
         $(document).ready(function() {
-            window.initSelect2('.select2');
+            window.initSelect2();
+            window.initDatePickers();
+
+            $(document).on('select2:open', function() {
+                setTimeout(function() {
+                    const f = document.querySelector('.select2-container--open .select2-search__field');
+                    if (f) f.focus();
+                }, 10);
+            });
+
             if (typeof window.initSortableTables === 'function') {
                 window.initSortableTables();
             }
+
+            // Automatically upgrade dynamically opened modals / Alpine conditional rows
+            let domRefreshTimer = null;
+            const globalWidgetObserver = new MutationObserver(function(mutations) {
+                let needsScan = false;
+                for (const m of mutations) {
+                    if (m.addedNodes && m.addedNodes.length > 0) {
+                        for (const node of m.addedNodes) {
+                            if (node.nodeType === 1 && !node.classList.contains('select2-container') && !node.classList.contains('flatpickr-calendar')) {
+                                needsScan = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (needsScan) break;
+                }
+                if (needsScan) {
+                    clearTimeout(domRefreshTimer);
+                    domRefreshTimer = setTimeout(function() {
+                        window.initSelect2();
+                        window.initDatePickers();
+                    }, 80);
+                }
+            });
+            globalWidgetObserver.observe(document.body, { childList: true, subtree: true });
         });
 
         // Universal Table Column Sorting (ASC / DESC) across all tables
@@ -1349,12 +1511,13 @@
                     return { type: 'empty', value: null };
                 }
 
-                // 1. Check DD/MM/YYYY or DD-MM-YYYY (with optional time)
-                const dmyMatch = val.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}):(\d{2})(?:\s*(AM|PM))?)?/i);
+                // 1. Check DD/MM/YY or DD/MM/YYYY (with optional time)
+                const dmyMatch = val.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2}|\d{4})(?:\s+(\d{1,2}):(\d{2})(?:\s*(AM|PM))?)?/i);
                 if (dmyMatch) {
                     const day = parseInt(dmyMatch[1], 10);
                     const month = parseInt(dmyMatch[2], 10) - 1;
-                    const year = parseInt(dmyMatch[3], 10);
+                    const yrRaw = parseInt(dmyMatch[3], 10);
+                    const year = dmyMatch[3].length === 2 ? (2000 + yrRaw) : yrRaw;
                     let hours = dmyMatch[4] ? parseInt(dmyMatch[4], 10) : 0;
                     const mins = dmyMatch[5] ? parseInt(dmyMatch[5], 10) : 0;
                     const ampm = (dmyMatch[6] || '').toUpperCase();

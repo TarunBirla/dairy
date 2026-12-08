@@ -26,7 +26,7 @@
                             {{ \Carbon\Carbon::parse($date)->format('D') }}
                         </span>
                         <span class="text-base font-extrabold text-slate-900 leading-none">
-                            {{ \Carbon\Carbon::parse($date)->format('d M') }}
+                            {{ \Carbon\Carbon::parse($date)->format('d/m') }}
                         </span>
                     </div>
                     <button type="button" @click="navigateDate(1)" class="w-8 h-8 rounded-lg hover:bg-white text-slate-600 flex items-center justify-center transition">

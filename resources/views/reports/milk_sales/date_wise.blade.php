@@ -76,22 +76,30 @@
     </div>
 
     <!-- Summary Statistics Bar -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Sales Qty</span>
             <p class="text-xl font-black text-slate-800 mt-0.5">{{ number_format($totalLiters, 2) }} <span class="text-xs font-semibold text-slate-500">Ltr</span></p>
         </div>
         <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Morning Milk (Count)</span>
+            <p class="text-lg font-black text-amber-700 mt-0.5">{{ number_format($morningLiters ?? 0, 2) }} <span class="text-xs font-semibold text-slate-500">Ltr ({{ $morningCount ?? 0 }})</span></p>
+        </div>
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Evening Milk (Count)</span>
+            <p class="text-lg font-black text-indigo-700 mt-0.5">{{ number_format($eveningLiters ?? 0, 2) }} <span class="text-xs font-semibold text-slate-500">Ltr ({{ $eveningCount ?? 0 }})</span></p>
+        </div>
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Avg FAT / Avg SNF</span>
-            <p class="text-xl font-black text-slate-800 mt-0.5">{{ number_format($avgFat, 2) }}% / {{ number_format($avgSnf, 2) }}%</p>
+            <p class="text-lg font-black text-slate-800 mt-0.5">{{ number_format($avgFat, 2) }}% / {{ number_format($avgSnf, 2) }}%</p>
         </div>
         <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Sales Amount</span>
-            <p class="text-xl font-black text-emerald-700 mt-0.5">₹ {{ number_format($totalAmount, 2) }}</p>
+            <p class="text-lg font-black text-emerald-700 mt-0.5">₹ {{ number_format($totalAmount, 2) }}</p>
         </div>
         <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Balance Due</span>
-            <p class="text-xl font-black text-rose-600 mt-0.5">₹ {{ number_format($totalBalance, 2) }}</p>
+            <p class="text-lg font-black text-rose-600 mt-0.5">₹ {{ number_format($totalBalance, 2) }}</p>
         </div>
     </div>
 
@@ -130,7 +138,7 @@
                     @forelse($sales as $idx => $s)
                         <tr class="hover:bg-slate-50/80 transition">
                             <td class="py-2.5 px-3 text-center text-slate-400 font-mono">{{ $sales->firstItem() + $idx }}</td>
-                            <td class="py-2.5 px-3 font-mono font-medium text-slate-800">{{ $s->sale_date ? $s->sale_date->format('d/m/Y') : '-' }}</td>
+                            <td class="py-2.5 px-3 font-mono font-medium text-slate-800">{{ $s->sale_date ? $s->sale_date->format('d/m/y') : '-' }}</td>
                             <td class="py-2.5 px-3 capitalize">
                                 <span class="px-2 py-0.5 rounded text-[10px] font-bold {{ $s->shift === 'morning' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-indigo-50 text-indigo-800 border border-indigo-200' }}">
                                     {{ $s->shift }}

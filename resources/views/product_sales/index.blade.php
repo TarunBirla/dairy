@@ -195,7 +195,7 @@
                         <tr class="hover:bg-slate-50/80 transition group">
                             <!-- Date -->
                             <td class="py-4 px-4 font-mono font-medium text-slate-900 whitespace-nowrap">
-                                {{ $item->sale_date->format('d-m-Y') }}
+                                {{ $item->sale_date->format('d/m/y') }}
                             </td>
 
                             <!-- Farmer Code -->

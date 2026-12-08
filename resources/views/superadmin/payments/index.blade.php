@@ -176,7 +176,7 @@
                             </td>
 
                             <td class="py-3 px-4 whitespace-nowrap">
-                                <div class="font-semibold text-slate-800">{{ \Carbon\Carbon::parse($p->payment_date)->format('d M, Y') }}</div>
+                                <div class="font-semibold text-slate-800">{{ \Carbon\Carbon::parse($p->payment_date)->format('d/m/y') }}</div>
                                 <span class="inline-block mt-0.5 px-2 py-0.2 rounded text-[9px] font-bold uppercase bg-slate-100 text-slate-600 border border-slate-200">
                                     {{ str_replace('_', ' ', $p->payment_method) }}
                                 </span>

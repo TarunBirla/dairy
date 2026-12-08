@@ -226,7 +226,7 @@ class AdminReportsApiController extends Controller
                         'title' => $slug === 'collections-farmer-wise' ? 'Farmer Wise Collection' : 'Date Wise Collection',
                         'columns' => ['Date', 'Shift', 'Farmer', 'Type', 'Liters', 'FAT%', 'SNF%', 'Rate', 'Net Amount'],
                         'rows' => $items->map(fn($c) => [
-                            $c->collection_date ? Carbon::parse($c->collection_date)->format('d/m/Y') : '-',
+                            $c->collection_date ? Carbon::parse($c->collection_date)->format('d/m/y') : '-',
                             ucfirst($c->shift),
                             ($c->farmer->name ?? '-') . ' (' . ($c->farmer->farmer_code ?? '') . ')',
                             ucfirst($c->milk_type),
@@ -293,7 +293,7 @@ class AdminReportsApiController extends Controller
                         'title' => 'Milk Sales Report',
                         'columns' => ['Date', 'Buyer', 'Shift', 'Type', 'Liters', 'Rate', 'Total', 'Paid', 'Balance'],
                         'rows' => $sales->map(fn($s) => [
-                            $s->sale_date ? Carbon::parse($s->sale_date)->format('d/m/Y') : '-',
+                            $s->sale_date ? Carbon::parse($s->sale_date)->format('d/m/y') : '-',
                             $s->buyer->name ?? '-',
                             ucfirst($s->shift),
                             ucfirst($s->milk_type),
@@ -346,7 +346,7 @@ class AdminReportsApiController extends Controller
                         'rows' => $advs->map(fn($a) => [
                             $a->advance_code,
                             $a->farmer->name ?? '-',
-                            $a->advance_date ? Carbon::parse($a->advance_date)->format('d/m/Y') : '-',
+                            $a->advance_date ? Carbon::parse($a->advance_date)->format('d/m/y') : '-',
                             ucfirst($a->type ?? 'advance'),
                             '₹' . number_format((float) $a->amount, 2),
                             '₹' . number_format((float) $a->recovered_amount, 2),
@@ -550,7 +550,7 @@ class AdminReportsApiController extends Controller
 
         $subscriptionInfoRaw = json_decode($settings['center_subscription_info'] ?? '{}', true) ?: [];
         $subPeriod = $activeSub
-            ? ($activeSub->start_date?->format('d M Y') . ' To ' . $activeSub->end_date?->format('d M Y'))
+            ? ($activeSub->start_date?->format('d/m/y') . ' To ' . $activeSub->end_date?->format('d/m/y'))
             : '-';
         $subscriptionInfo = array_merge([
             'plan' => $activeSub?->plan_name ?? '7 Days Free Trial',

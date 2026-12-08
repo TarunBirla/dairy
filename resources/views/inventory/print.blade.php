@@ -128,7 +128,7 @@
 
     <div class="meta-bar">
         <div>
-            <strong>Report Date:</strong> {{ now()->format('d M Y, h:i A') }}
+            <strong>Report Date:</strong> {{ now()->format('d/m/y, h:i A') }}
         </div>
         <div>
             <strong>Total Items:</strong> {{ $products->count() }} Products

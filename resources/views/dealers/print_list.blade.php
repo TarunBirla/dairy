@@ -22,7 +22,7 @@
                 <p class="text-xs text-slate-500">Dairy Product & Wholesale Suppliers Directory</p>
             </div>
             <div class="text-right">
-                <span class="text-xs text-slate-400">Printed: {{ now()->format('d M Y, h:i A') }}</span>
+                <span class="text-xs text-slate-400">Printed: {{ now()->format('d/m/y, h:i A') }}</span>
                 <div class="no-print mt-2">
                     <button onclick="window.print()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-xs font-semibold shadow">
                         Print List

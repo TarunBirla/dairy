@@ -189,7 +189,7 @@
                         <tr class="hover:bg-slate-50/70">
                             <td class="py-2 px-3.5 font-mono text-[11px] text-slate-400">#{{ $t->id }}</td>
                             <td class="py-2 px-3.5 font-mono text-[11px] text-slate-600">
-                                {{ $t->created_at->format('d M Y, h:i A') }}
+                                {{ $t->created_at->format('d/m/y, h:i A') }}
                             </td>
                             <td class="py-2 px-3.5">
                                 @if($t->transaction_type === 'credit')

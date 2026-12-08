@@ -236,7 +236,7 @@
             <div>
                 <h3 class="text-base font-bold text-slate-900">All Settlements Disbursed!</h3>
                 <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                    There are no pending milk collections with non-zero liters between <strong>{{ date('d M Y', strtotime($periodStart)) }}</strong> and <strong>{{ date('d M Y', strtotime($periodEnd)) }}</strong>.
+                    There are no pending milk collections with non-zero liters between <strong>{{ date('d/m/y', strtotime($periodStart)) }}</strong> and <strong>{{ date('d/m/y', strtotime($periodEnd)) }}</strong>.
                 </p>
             </div>
             <div class="pt-2 flex justify-center gap-3">

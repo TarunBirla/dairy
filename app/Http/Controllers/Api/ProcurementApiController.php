@@ -184,7 +184,7 @@ class ProcurementApiController extends Controller
         $rate = 0.0;
         $pricingType = 'rate_chart';
         $chartId = null;
-        $effectiveDate = date('d/m/Y');
+        $effectiveDate = date('d/m/y');
         $rateStructure = $collectionType . ' • Standard Rate';
         $chartDetails = null;
 
@@ -262,7 +262,7 @@ class ProcurementApiController extends Controller
                     $rate = 0.0;
                     $chartName = 'No Rate Chart Saved';
                     $chartId = null;
-                    $effectiveDate = date('d/m/Y');
+                    $effectiveDate = date('d/m/y');
                     $rateStructure = 'Rate Chart Missing';
                     $chartDetails = null;
                     $rateError = 'इस डेयरी के लिए कोई Rate Chart सेव नहीं है। Collection Entry करने से पहले कृपया Rate Chart बनाएं।';
@@ -339,7 +339,7 @@ class ProcurementApiController extends Controller
                             $chart = null;
                             $chartName = 'Fat Out of Range';
                             $chartId = null;
-                            $effectiveDate = date('d/m/Y');
+                            $effectiveDate = date('d/m/y');
                             $rateStructure = 'No Matching Rate Chart';
                             $chartDetails = null;
                             $ranges = [];
@@ -361,7 +361,7 @@ class ProcurementApiController extends Controller
                             $rate = 0.0;
                             $chartName = ucfirst($milkType) . ' Rate Chart Missing';
                             $chartId = null;
-                            $effectiveDate = date('d/m/Y');
+                            $effectiveDate = date('d/m/y');
                             $rateStructure = 'Rate Chart Missing';
                             $chartDetails = null;
                             $rateError = ucfirst($milkType) . ' Milk के लिए इस डेयरी में कोई सक्रिय Rate Chart सेव नहीं है।';
@@ -381,7 +381,7 @@ class ProcurementApiController extends Controller
                     : 0.00;
                 $chartName = $chart->name;
                 $chartId = $chart->id;
-                $effectiveDate = $chart->effective_date ? $chart->effective_date->format('d/m/Y') : date('d/m/Y');
+                $effectiveDate = $chart->effective_date ? $chart->effective_date->format('d/m/y') : date('d/m/y');
                 $formatLabel = match ($chart->format) {
                     'fat_only' => 'FAT Only',
                     'fat_clr' => 'FAT + CLR',
@@ -429,7 +429,7 @@ class ProcurementApiController extends Controller
                 }
                 $chartName = ucfirst($milkType) . ' Standard Rate (Chart Off)';
                 $chartId = null;
-                $effectiveDate = date('d/m/Y');
+                $effectiveDate = date('d/m/y');
                 $rateStructure = $collectionType . ' • Standard Rate';
                 $chartDetails = null;
             }
@@ -551,7 +551,7 @@ class ProcurementApiController extends Controller
         return [
             'sample_no' => $sampleNo,
             'shift_summary' => [
-                'date_label' => Carbon::parse($dateStr)->format('d/m/Y') . ' - ' . ucfirst($shift),
+                'date_label' => Carbon::parse($dateStr)->format('d/m/y') . ' - ' . ucfirst($shift),
                 'date' => $dateStr,
                 'shift' => $shift,
                 'total_entries' => (int) (clone $shiftBase)->count(),
@@ -585,10 +585,10 @@ class ProcurementApiController extends Controller
             ],
             'previous_collection' => [
                 'mode' => $showPrevSetting,
-                'yesterday_date' => $yesterday->format('d/m/Y'),
+                'yesterday_date' => $yesterday->format('d/m/y'),
                 'morning' => $morningText,
                 'evening' => $eveningText,
-                'prev_shift_date' => $prevShiftDateObj->format('d/m/Y'),
+                'prev_shift_date' => $prevShiftDateObj->format('d/m/y'),
                 'prev_shift_type' => $prevShiftType,
                 'prev_shift_text' => $prevShiftText,
                 'avg_fat_5_days' => number_format($avgFat5Days, 2, '.', '') . '%',
@@ -658,7 +658,7 @@ class ProcurementApiController extends Controller
             foreach ($rows as $r) {
                 $csvLines[] = implode(',', [
                     '"' . ($r->receipt_number ?? '') . '"',
-                    '"' . ($r->collection_date ? $r->collection_date->format('d-m-Y') : '') . '"',
+                    '"' . ($r->collection_date ? $r->collection_date->format('d/m/y') : '') . '"',
                     '"' . ucfirst($r->shift ?? '') . '"',
                     '"' . ($r->farmer->farmer_code ?? '') . '"',
                     '"' . str_replace('"', '""', $r->farmer->name ?? '') . '"',

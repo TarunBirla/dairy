@@ -64,7 +64,7 @@ class ReportController extends Controller
             ], $query->get()->map(function ($s, $idx) {
                 return [
                     $idx + 1,
-                    $s->sale_date ? $s->sale_date->format('d/m/Y') : '',
+                    $s->sale_date ? $s->sale_date->format('d/m/y') : '',
                     ucfirst($s->shift),
                     $s->buyer->name ?? 'Walk-in',
                     ucfirst($s->milk_type),
@@ -81,6 +81,10 @@ class ReportController extends Controller
         }
 
         $totalLiters = (clone $query)->sum('quantity_liters');
+        $morningLiters = (clone $query)->where('shift', 'morning')->sum('quantity_liters');
+        $morningCount = (clone $query)->where('shift', 'morning')->count();
+        $eveningLiters = (clone $query)->where('shift', 'evening')->sum('quantity_liters');
+        $eveningCount = (clone $query)->where('shift', 'evening')->count();
         $totalAmount = (clone $query)->sum('total_amount');
         $totalPaid = (clone $query)->sum('paid_amount');
         $totalBalance = (clone $query)->sum('balance_amount');
@@ -91,7 +95,8 @@ class ReportController extends Controller
 
         return view('reports.milk_sales.date_wise', compact(
             'sales', 'centers', 'startDate', 'endDate',
-            'totalLiters', 'totalAmount', 'totalPaid', 'totalBalance', 'avgFat', 'avgSnf'
+            'totalLiters', 'morningLiters', 'morningCount', 'eveningLiters', 'eveningCount',
+            'totalAmount', 'totalPaid', 'totalBalance', 'avgFat', 'avgSnf'
         ));
     }
 
@@ -180,7 +185,7 @@ class ReportController extends Controller
             ], $query->get()->map(function ($b) {
                 return [
                     $b->sale_number,
-                    $b->sale_date ? $b->sale_date->format('d/m/Y') : '',
+                    $b->sale_date ? $b->sale_date->format('d/m/y') : '',
                     $b->buyer->name ?? 'Walk-in',
                     ucfirst($b->shift),
                     ucfirst($b->milk_type),
@@ -225,7 +230,7 @@ class ReportController extends Controller
 
                 foreach ($sales as $s) {
                     $all->push([
-                        'date' => $s->sale_date ? $s->sale_date->format('d/m/Y') : '',
+                        'date' => $s->sale_date ? $s->sale_date->format('d/m/y') : '',
                         'raw_date' => $s->sale_date ? $s->sale_date->format('Y-m-d') : '',
                         'ref' => $s->sale_number,
                         'description' => "Milk Sale (" . ucfirst($s->shift) . " " . ucfirst($s->milk_type) . " " . number_format($s->quantity_liters, 2) . "L @ ₹" . number_format($s->rate_per_liter, 2) . ")",
@@ -236,7 +241,7 @@ class ReportController extends Controller
 
                 foreach ($payments as $p) {
                     $all->push([
-                        'date' => $p->payment_date ? Carbon::parse($p->payment_date)->format('d/m/Y') : '',
+                        'date' => $p->payment_date ? Carbon::parse($p->payment_date)->format('d/m/y') : '',
                         'raw_date' => $p->payment_date ? Carbon::parse($p->payment_date)->format('Y-m-d') : '',
                         'ref' => 'PAY-' . str_pad($p->id, 4, '0', STR_PAD_LEFT),
                         'description' => "Payment Received (" . ucfirst($p->payment_mode ?? 'Cash') . ") - " . ($p->notes ?? ''),
@@ -273,6 +278,29 @@ class ReportController extends Controller
      * 2. COLLECTION REPORTS
      * ========================================================================= */
 
+    protected function buildCollectionSummaryCards($items, array $leadingCards = [], array $trailingCards = []): array
+    {
+        $totLiters = (float) $items->sum('quantity_liters');
+        $morningItems = $items->filter(fn ($i) => strtolower((string) ($i->shift ?? '')) === 'morning');
+        $eveningItems = $items->filter(fn ($i) => strtolower((string) ($i->shift ?? '')) === 'evening');
+        $morningLiters = (float) $morningItems->sum('quantity_liters');
+        $eveningLiters = (float) $eveningItems->sum('quantity_liters');
+        $morningCount = $morningItems->count();
+        $eveningCount = $eveningItems->count();
+        $totAmt = (float) $items->sum('net_amount');
+
+        return array_merge(
+            $leadingCards,
+            [
+                ['label' => 'Total Liters Procured', 'value' => number_format($totLiters, 2) . ' Ltr', 'color' => 'text-slate-900'],
+                ['label' => 'Morning Milk (Count)', 'value' => number_format($morningLiters, 2) . ' Ltr (' . $morningCount . ')', 'color' => 'text-amber-700'],
+                ['label' => 'Evening Milk (Count)', 'value' => number_format($eveningLiters, 2) . ' Ltr (' . $eveningCount . ')', 'color' => 'text-indigo-700'],
+                ['label' => 'Total Farmer Payout', 'value' => '₹ ' . number_format($totAmt, 2), 'color' => 'text-emerald-700'],
+            ],
+            $trailingCards
+        );
+    }
+
     public function collectionsDateWise(Request $request)
     {
         $startDate = $request->get('start_date', Carbon::today()->subDays(9)->format('Y-m-d'));
@@ -304,7 +332,7 @@ class ReportController extends Controller
             $baseQuery->where('farmer_id', $request->farmer_id);
         }
 
-        // Drill-down: clicked a specific date row (e.g. 01/05/2026) -> show farmer-level entries for that date
+        // Drill-down: clicked a specific date row -> show farmer-level entries for that date
         if (!empty($drillDate)) {
             $paginator = (clone $baseQuery)->orderBy('shift')->orderBy('id')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
             $items = ($request->get('export') === 'excel') ? (clone $baseQuery)->orderBy('shift')->orderBy('id')->get() : collect($paginator->items());
@@ -313,15 +341,15 @@ class ReportController extends Controller
                 $sr = ($request->get('export') === 'excel') ? ($idx + 1) : ($paginator->firstItem() + $idx);
                 return [
                     'sr_no' => $sr,
-                    'date' => $c->collection_date ? Carbon::parse($c->collection_date)->format('d/m/Y') : '-',
+                    'date' => $c->collection_date ? Carbon::parse($c->collection_date)->format('d/m/y') : '-',
                     'shift' => ucfirst($c->shift),
                     'farmer' => '<b>' . ($c->farmer->name ?? 'N/A') . '</b> <span class="text-[10px] text-slate-400 font-mono">(' . ($c->farmer->farmer_code ?? '') . ')</span>',
                     'milk_type' => ucfirst($c->milk_type),
+                    'liters' => number_format((float) $c->quantity_liters, 2),
                     'fat' => number_format((float) $c->fat, 1),
                     'snf' => number_format((float) $c->snf, 1),
                     'clr' => number_format((float) ($c->clr ?? 0), 1),
                     'rate' => number_format((float) ($c->applied_rate ?: $c->rate ?: 0), 2),
-                    'liters' => number_format((float) $c->quantity_liters, 2),
                     'amount' => '<b class="text-emerald-700">' . number_format((float) $c->net_amount, 2) . '</b>',
                 ];
             });
@@ -332,39 +360,40 @@ class ReportController extends Controller
                 ['key' => 'shift', 'label' => 'Shift'],
                 ['key' => 'farmer', 'label' => 'Farmer Name & Code'],
                 ['key' => 'milk_type', 'label' => 'Milk Type'],
+                ['key' => 'liters', 'label' => 'Liter', 'align' => 'right'],
                 ['key' => 'fat', 'label' => 'FAT', 'align' => 'right'],
                 ['key' => 'snf', 'label' => 'SNF', 'align' => 'right'],
                 ['key' => 'clr', 'label' => 'CLR', 'align' => 'right'],
                 ['key' => 'rate', 'label' => 'Rate', 'align' => 'right'],
-                ['key' => 'liters', 'label' => 'Liter', 'align' => 'right'],
                 ['key' => 'amount', 'label' => 'Amount', 'align' => 'right'],
             ];
 
-            $totLiters = (float) (clone $baseQuery)->sum('quantity_liters');
-            $totAmt = (float) (clone $baseQuery)->sum('net_amount');
-            $avgFat = (float) ((clone $baseQuery)->avg('fat') ?: 0);
-            $avgSnf = (float) ((clone $baseQuery)->avg('snf') ?: 0);
-            $avgClr = (float) ((clone $baseQuery)->avg('clr') ?: 0);
+            $allDrillItems = (clone $baseQuery)->get();
+            $totLiters = (float) $allDrillItems->sum('quantity_liters');
+            $totAmt = (float) $allDrillItems->sum('net_amount');
+            $avgFat = (float) ($allDrillItems->avg('fat') ?: 0);
+            $avgSnf = (float) ($allDrillItems->avg('snf') ?: 0);
+            $avgClr = (float) ($allDrillItems->avg('clr') ?: 0);
             $avgRate = $totLiters > 0 ? round($totAmt / $totLiters, 2) : 0;
 
             $totalsRow = [
                 'sr_no' => '',
                 'date' => 'Total',
                 'shift' => '',
-                'farmer' => (clone $baseQuery)->count() . ' Entries',
+                'farmer' => $allDrillItems->count() . ' Entries',
                 'milk_type' => '',
+                'liters' => number_format($totLiters, 2),
                 'fat' => number_format($avgFat, 1),
                 'snf' => number_format($avgSnf, 1),
                 'clr' => number_format($avgClr, 1),
                 'rate' => number_format($avgRate, 2),
-                'liters' => number_format($totLiters, 2),
                 'amount' => number_format($totAmt, 2),
             ];
 
             $backUrl = url()->current() . '?' . http_build_query($request->except(['drill_date', 'page']));
 
             return $this->renderGenericReport($request, [
-                'title' => 'Date Wise (' . Carbon::parse($drillDate)->format('d/m/Y') . ')',
+                'title' => 'Date Wise (' . Carbon::parse($drillDate)->format('d/m/y') . ')',
                 'subtitle' => 'Collection Report (Date Drill-Down)',
                 'backToSummaryUrl' => $backUrl,
                 'category' => 'Collection Reports',
@@ -380,28 +409,35 @@ class ReportController extends Controller
                 'rows' => $rows,
                 'totalsRow' => $totalsRow,
                 'paginator' => $paginator,
-                'summaryCards' => [
-                    ['label' => 'Total Liters Procured', 'value' => number_format($totLiters, 2) . ' Ltr', 'color' => 'text-slate-900'],
+                'summaryCards' => $this->buildCollectionSummaryCards($allDrillItems, [], [
                     ['label' => 'Average FAT / SNF', 'value' => number_format($avgFat, 1) . '% / ' . number_format($avgSnf, 1) . '%', 'color' => 'text-slate-900'],
-                    ['label' => 'Total Farmer Payout', 'value' => '₹ ' . number_format($totAmt, 2), 'color' => 'text-emerald-700'],
-                    ['label' => 'Total Collection Records', 'value' => (clone $baseQuery)->count(), 'color' => 'text-blue-700'],
-                ],
+                ]),
             ]);
         }
 
-        // Default Mobile Dairy View: Date-wise grouped summary (Date | Farmer Count | FAT | SNF | CLR | Rate | Liter | Amount)
+        // Default View: Date-wise grouped summary with Morning & Evening milk breakdown
         $allItems = (clone $baseQuery)->orderBy('collection_date', 'asc')->get();
         $grouped = $allItems->groupBy(fn($c) => $c->collection_date ? Carbon::parse($c->collection_date)->format('Y-m-d') : 'unknown');
 
         $rows = [];
         $sumFarmerCount = 0;
         $sumLiters = 0.0;
+        $sumMorningLiters = 0.0;
+        $sumMorningCount = 0;
+        $sumEveningLiters = 0.0;
+        $sumEveningCount = 0;
         $sumAmount = 0.0;
 
         foreach ($grouped as $dKey => $items) {
             if ($dKey === 'unknown') continue;
             $fCount = $items->pluck('farmer_id')->unique()->count();
             $liters = (float) $items->sum('quantity_liters');
+            $mItems = $items->filter(fn ($i) => strtolower((string) ($i->shift ?? '')) === 'morning');
+            $eItems = $items->filter(fn ($i) => strtolower((string) ($i->shift ?? '')) === 'evening');
+            $mLiters = (float) $mItems->sum('quantity_liters');
+            $eLiters = (float) $eItems->sum('quantity_liters');
+            $mCnt = $mItems->count();
+            $eCnt = $eItems->count();
             $amt = (float) $items->sum('net_amount');
             $avgFat = $liters > 0 ? ($items->sum(fn($i) => (float) $i->fat * (float) $i->quantity_liters) / $liters) : ($items->avg('fat') ?: 0);
             $avgSnf = $liters > 0 ? ($items->sum(fn($i) => (float) $i->snf * (float) $i->quantity_liters) / $liters) : ($items->avg('snf') ?: 0);
@@ -410,19 +446,25 @@ class ReportController extends Controller
 
             $sumFarmerCount += $fCount;
             $sumLiters += $liters;
+            $sumMorningLiters += $mLiters;
+            $sumMorningCount += $mCnt;
+            $sumEveningLiters += $eLiters;
+            $sumEveningCount += $eCnt;
             $sumAmount += $amt;
 
             $drillUrl = url()->current() . '?' . http_build_query(array_merge($request->except(['page']), ['drill_date' => $dKey]));
-            $dispDate = Carbon::parse($dKey)->format('d/m/Y');
+            $dispDate = Carbon::parse($dKey)->format('d/m/y');
 
             $rows[] = [
                 'date' => '<a href="' . e($drillUrl) . '" class="text-emerald-700 font-bold hover:underline">' . $dispDate . '</a>',
                 'farmer_count' => $fCount,
+                'morning' => number_format($mLiters, 2) . ' L <span class="text-[10px] text-slate-400">(' . $mCnt . ')</span>',
+                'evening' => number_format($eLiters, 2) . ' L <span class="text-[10px] text-slate-400">(' . $eCnt . ')</span>',
+                'liters' => '<b class="text-slate-900">' . number_format($liters, 2) . '</b>',
                 'fat' => number_format($avgFat, 1),
                 'snf' => number_format($avgSnf, 1),
                 'clr' => number_format($avgClr, 1),
                 'rate' => number_format($avgRate, 2),
-                'liters' => number_format($liters, 2),
                 'amount' => '<b class="text-slate-900">' . number_format($amt, 2) . '</b>',
             ];
         }
@@ -435,31 +477,32 @@ class ReportController extends Controller
         $columns = [
             ['key' => 'date', 'label' => 'Date'],
             ['key' => 'farmer_count', 'label' => 'Farmer Count', 'align' => 'right'],
+            ['key' => 'morning', 'label' => 'Morning (L / Cnt)', 'align' => 'right'],
+            ['key' => 'evening', 'label' => 'Evening (L / Cnt)', 'align' => 'right'],
+            ['key' => 'liters', 'label' => 'Total Liter', 'align' => 'right'],
             ['key' => 'fat', 'label' => 'FAT', 'align' => 'right'],
             ['key' => 'snf', 'label' => 'SNF', 'align' => 'right'],
             ['key' => 'clr', 'label' => 'CLR', 'align' => 'right'],
             ['key' => 'rate', 'label' => 'Rate', 'align' => 'right'],
-            ['key' => 'liters', 'label' => 'Liter', 'align' => 'right'],
             ['key' => 'amount', 'label' => 'Amount', 'align' => 'right'],
         ];
 
         $totalsRow = [
             'date' => 'Total',
             'farmer_count' => $sumFarmerCount,
+            'morning' => number_format($sumMorningLiters, 2) . ' L (' . $sumMorningCount . ')',
+            'evening' => number_format($sumEveningLiters, 2) . ' L (' . $sumEveningCount . ')',
+            'liters' => number_format($sumLiters, 2),
             'fat' => number_format($grandFat, 1),
             'snf' => number_format($grandSnf, 1),
             'clr' => number_format($grandClr, 1),
             'rate' => number_format($grandRate, 2),
-            'liters' => number_format($sumLiters, 2),
             'amount' => number_format($sumAmount, 2),
         ];
 
-        $summaryCards = [
-            ['label' => 'Total Liters Procured', 'value' => number_format($sumLiters, 2) . ' Ltr', 'color' => 'text-slate-900'],
+        $summaryCards = $this->buildCollectionSummaryCards($allItems, [], [
             ['label' => 'Average FAT / SNF', 'value' => number_format($grandFat, 1) . '% / ' . number_format($grandSnf, 1) . '%', 'color' => 'text-slate-900'],
-            ['label' => 'Total Farmer Payout', 'value' => '₹ ' . number_format($sumAmount, 2), 'color' => 'text-emerald-700'],
-            ['label' => 'Total Collection Records', 'value' => $allItems->count(), 'color' => 'text-blue-700'],
-        ];
+        ]);
 
         return $this->renderGenericReport($request, [
             'title' => 'Date Wise',
@@ -524,16 +567,16 @@ class ReportController extends Controller
         $rows = collect($paginator->items())->map(function ($c, $idx) use ($paginator) {
             return [
                 'sr_no' => $paginator->firstItem() + $idx,
-                'date' => $c->collection_date ? Carbon::parse($c->collection_date)->format('d/m/Y') : '-',
+                'date' => $c->collection_date ? Carbon::parse($c->collection_date)->format('d/m/y') : '-',
                 'shift' => ucfirst($c->shift),
                 'farmer' => '<b>' . ($c->farmer->name ?? 'N/A') . '</b><br><span class="text-[10px] text-slate-400 font-mono">' . ($c->farmer->farmer_code ?? '') . '</span>',
                 'milk_type' => ucfirst($c->milk_type),
-                'liters' => number_format($c->quantity_liters, 2),
-                'fat' => number_format($c->fat, 2) . '%',
-                'snf' => number_format($c->snf, 2) . '%',
-                'clr' => number_format($c->clr, 1),
-                'rate' => '₹ ' . number_format($c->rate, 2),
-                'amount' => '<b class="text-emerald-700">₹ ' . number_format($c->net_amount, 2) . '</b>',
+                'liters' => number_format((float) $c->quantity_liters, 2),
+                'fat' => number_format((float) $c->fat, 2) . '%',
+                'snf' => number_format((float) $c->snf, 2) . '%',
+                'clr' => number_format((float) ($c->clr ?? 0), 1),
+                'rate' => '₹ ' . number_format((float) ($c->applied_rate ?: $c->rate ?: 0), 2),
+                'amount' => '<b class="text-emerald-700">₹ ' . number_format((float) $c->net_amount, 2) . '</b>',
             ];
         });
 
@@ -543,13 +586,15 @@ class ReportController extends Controller
             ['key' => 'shift', 'label' => 'Shift'],
             ['key' => 'farmer', 'label' => 'Farmer Name & Code'],
             ['key' => 'milk_type', 'label' => 'Milk Type'],
-            ['key' => 'liters', 'label' => 'Qty (Ltr)', 'align' => 'right'],
+            ['key' => 'liters', 'label' => 'Liter', 'align' => 'right'],
             ['key' => 'fat', 'label' => 'FAT', 'align' => 'right'],
             ['key' => 'snf', 'label' => 'SNF', 'align' => 'right'],
             ['key' => 'clr', 'label' => 'CLR', 'align' => 'right'],
             ['key' => 'rate', 'label' => 'Rate', 'align' => 'right'],
             ['key' => 'amount', 'label' => 'Net Amount', 'align' => 'right'],
         ];
+
+        $allFarmerWiseItems = (clone $query)->reorder()->get();
 
         return $this->renderGenericReport($request, [
             'title' => 'Farmer Wise',
@@ -562,10 +607,7 @@ class ReportController extends Controller
             'columns' => $columns,
             'rows' => $rows,
             'paginator' => $paginator,
-            'summaryCards' => [
-                ['label' => 'Total Liters Procured', 'value' => number_format((clone $query)->sum('quantity_liters'), 2) . ' Ltr', 'color' => 'text-slate-900'],
-                ['label' => 'Total Farmer Payout', 'value' => '₹ ' . number_format((clone $query)->sum('net_amount'), 2), 'color' => 'text-emerald-700'],
-            ],
+            'summaryCards' => $this->buildCollectionSummaryCards($allFarmerWiseItems),
         ]);
     }
 
@@ -591,21 +633,43 @@ class ReportController extends Controller
             $query->where('milk_type', $request->milk_type);
         }
 
-        $grouped = $query->get()->groupBy('farmer_id');
+        $allItems = $query->get();
+        $grouped = $allItems->groupBy('farmer_id');
         $rows = [];
+        $sumMorningLiters = 0.0;
+        $sumMorningCount = 0;
+        $sumEveningLiters = 0.0;
+        $sumEveningCount = 0;
+        $sumTotalLiters = 0.0;
+        $sumTotalAmount = 0.0;
 
         foreach ($grouped as $farmerId => $items) {
             $farmer = $items->first()->farmer;
-            $liters = $items->sum('quantity_liters');
-            $amt = $items->sum('net_amount');
+            $liters = (float) $items->sum('quantity_liters');
+            $mItems = $items->filter(fn ($i) => strtolower((string) ($i->shift ?? '')) === 'morning');
+            $eItems = $items->filter(fn ($i) => strtolower((string) ($i->shift ?? '')) === 'evening');
+            $mLiters = (float) $mItems->sum('quantity_liters');
+            $eLiters = (float) $eItems->sum('quantity_liters');
+            $mCnt = $mItems->count();
+            $eCnt = $eItems->count();
+            $amt = (float) $items->sum('net_amount');
             $avgFat = $items->avg('fat') ?: 0;
             $avgSnf = $items->avg('snf') ?: 0;
+
+            $sumMorningLiters += $mLiters;
+            $sumMorningCount += $mCnt;
+            $sumEveningLiters += $eLiters;
+            $sumEveningCount += $eCnt;
+            $sumTotalLiters += $liters;
+            $sumTotalAmount += $amt;
 
             $rows[] = [
                 'code' => $farmer->farmer_code ?? '-',
                 'name' => '<b>' . ($farmer->name ?? 'N/A') . '</b>',
                 'phone' => $farmer->phone ?? '-',
                 'shifts_count' => $items->count(),
+                'morning' => number_format($mLiters, 2) . ' L (' . $mCnt . ')',
+                'evening' => number_format($eLiters, 2) . ' L (' . $eCnt . ')',
                 'liters' => number_format($liters, 2),
                 'fat' => number_format($avgFat, 2) . '%',
                 'snf' => number_format($avgSnf, 2) . '%',
@@ -618,6 +682,8 @@ class ReportController extends Controller
             ['key' => 'name', 'label' => 'Farmer Name'],
             ['key' => 'phone', 'label' => 'Phone'],
             ['key' => 'shifts_count', 'label' => 'Shifts', 'align' => 'right'],
+            ['key' => 'morning', 'label' => 'Morning (L / Cnt)', 'align' => 'right'],
+            ['key' => 'evening', 'label' => 'Evening (L / Cnt)', 'align' => 'right'],
             ['key' => 'liters', 'label' => 'Total Milk (Ltr)', 'align' => 'right'],
             ['key' => 'fat', 'label' => 'Avg FAT', 'align' => 'right'],
             ['key' => 'snf', 'label' => 'Avg SNF', 'align' => 'right'],
@@ -634,11 +700,22 @@ class ReportController extends Controller
             'farmers' => $farmers,
             'columns' => $columns,
             'rows' => $rows,
-            'paginator' => null,
-            'summaryCards' => [
-                ['label' => 'Farmers Active', 'value' => count($rows), 'color' => 'text-slate-900'],
-                ['label' => 'Total Milk Procured', 'value' => number_format(collect($rows)->sum('liters'), 2) . ' Ltr', 'color' => 'text-slate-900'],
+            'totalsRow' => [
+                'code' => 'Total',
+                'name' => count($rows) . ' Farmers',
+                'phone' => '',
+                'shifts_count' => $allItems->count(),
+                'morning' => number_format($sumMorningLiters, 2) . ' L (' . $sumMorningCount . ')',
+                'evening' => number_format($sumEveningLiters, 2) . ' L (' . $sumEveningCount . ')',
+                'liters' => number_format($sumTotalLiters, 2),
+                'fat' => '',
+                'snf' => '',
+                'amount' => '₹ ' . number_format($sumTotalAmount, 2),
             ],
+            'paginator' => null,
+            'summaryCards' => $this->buildCollectionSummaryCards($allItems, [
+                ['label' => 'Farmers Active', 'value' => count($rows), 'color' => 'text-slate-900'],
+            ]),
         ]);
     }
 
@@ -655,19 +732,41 @@ class ReportController extends Controller
             $query->where('milk_type', $request->milk_type);
         }
 
-        $grouped = $query->get()->groupBy('collection_center_id');
+        $allItems = $query->get();
+        $grouped = $allItems->groupBy('collection_center_id');
         $rows = [];
+        $sumMorningLiters = 0.0;
+        $sumMorningCount = 0;
+        $sumEveningLiters = 0.0;
+        $sumEveningCount = 0;
+        $sumTotalLiters = 0.0;
+        $sumTotalAmount = 0.0;
 
         foreach ($grouped as $centerId => $items) {
             $center = $items->first()->collectionCenter;
-            $liters = $items->sum('quantity_liters');
-            $amt = $items->sum('net_amount');
+            $liters = (float) $items->sum('quantity_liters');
+            $mItems = $items->filter(fn ($i) => strtolower((string) ($i->shift ?? '')) === 'morning');
+            $eItems = $items->filter(fn ($i) => strtolower((string) ($i->shift ?? '')) === 'evening');
+            $mLiters = (float) $mItems->sum('quantity_liters');
+            $eLiters = (float) $eItems->sum('quantity_liters');
+            $mCnt = $mItems->count();
+            $eCnt = $eItems->count();
+            $amt = (float) $items->sum('net_amount');
             $avgFat = $items->avg('fat') ?: 0;
             $avgSnf = $items->avg('snf') ?: 0;
+
+            $sumMorningLiters += $mLiters;
+            $sumMorningCount += $mCnt;
+            $sumEveningLiters += $eLiters;
+            $sumEveningCount += $eCnt;
+            $sumTotalLiters += $liters;
+            $sumTotalAmount += $amt;
 
             $rows[] = [
                 'center_name' => '<b>' . ($center->name ?? 'Main Center') . '</b>',
                 'collections_count' => $items->count(),
+                'morning' => number_format($mLiters, 2) . ' L (' . $mCnt . ')',
+                'evening' => number_format($eLiters, 2) . ' L (' . $eCnt . ')',
                 'liters' => number_format($liters, 2),
                 'fat' => number_format($avgFat, 2) . '%',
                 'snf' => number_format($avgSnf, 2) . '%',
@@ -678,6 +777,8 @@ class ReportController extends Controller
         $columns = [
             ['key' => 'center_name', 'label' => 'Collection Center'],
             ['key' => 'collections_count', 'label' => 'Total Entries', 'align' => 'right'],
+            ['key' => 'morning', 'label' => 'Morning (L / Cnt)', 'align' => 'right'],
+            ['key' => 'evening', 'label' => 'Evening (L / Cnt)', 'align' => 'right'],
             ['key' => 'liters', 'label' => 'Total Milk (Ltr)', 'align' => 'right'],
             ['key' => 'fat', 'label' => 'Avg FAT', 'align' => 'right'],
             ['key' => 'snf', 'label' => 'Avg SNF', 'align' => 'right'],
@@ -693,11 +794,20 @@ class ReportController extends Controller
             'centers' => $centers,
             'columns' => $columns,
             'rows' => $rows,
-            'paginator' => null,
-            'summaryCards' => [
-                ['label' => 'Centers Active', 'value' => count($rows), 'color' => 'text-slate-900'],
-                ['label' => 'Total Milk Procured', 'value' => number_format(collect($rows)->sum('liters'), 2) . ' Ltr', 'color' => 'text-slate-900'],
+            'totalsRow' => [
+                'center_name' => 'Total',
+                'collections_count' => $allItems->count(),
+                'morning' => number_format($sumMorningLiters, 2) . ' L (' . $sumMorningCount . ')',
+                'evening' => number_format($sumEveningLiters, 2) . ' L (' . $sumEveningCount . ')',
+                'liters' => number_format($sumTotalLiters, 2),
+                'fat' => '',
+                'snf' => '',
+                'amount' => '₹ ' . number_format($sumTotalAmount, 2),
             ],
+            'paginator' => null,
+            'summaryCards' => $this->buildCollectionSummaryCards($allItems, [
+                ['label' => 'Centers Active', 'value' => count($rows), 'color' => 'text-slate-900'],
+            ]),
         ]);
     }
 
@@ -736,8 +846,8 @@ class ReportController extends Controller
             ->withQueryString();
 
         $rows = collect($invoices->items())->map(function ($inv) {
-            $pStart = $inv->period_start ? Carbon::parse($inv->period_start)->format('d/m/Y') : '-';
-            $pEnd = $inv->period_end ? Carbon::parse($inv->period_end)->format('d/m/Y') : '-';
+            $pStart = $inv->period_start ? Carbon::parse($inv->period_start)->format('d/m/y') : '-';
+            $pEnd = $inv->period_end ? Carbon::parse($inv->period_end)->format('d/m/y') : '-';
 
             return [
                 'invoice_no' => $inv->invoice_number,
@@ -848,8 +958,8 @@ class ReportController extends Controller
             ->withQueryString();
 
         $rows = collect($invoices->items())->map(function ($inv) {
-            $pStart = $inv->period_start ? Carbon::parse($inv->period_start)->format('d/m/Y') : '-';
-            $pEnd = $inv->period_end ? Carbon::parse($inv->period_end)->format('d/m/Y') : '-';
+            $pStart = $inv->period_start ? Carbon::parse($inv->period_start)->format('d/m/y') : '-';
+            $pEnd = $inv->period_end ? Carbon::parse($inv->period_end)->format('d/m/y') : '-';
 
             return [
                 'invoice_no' => $inv->invoice_number,
@@ -949,7 +1059,7 @@ class ReportController extends Controller
         $rows = collect($sales->items())->map(function ($s) {
             return [
                 'bill_no' => $s->invoice_no ?? ('FS-' . $s->id),
-                'date' => $s->sale_date ? Carbon::parse($s->sale_date)->format('d/m/Y') : '-',
+                'date' => $s->sale_date ? Carbon::parse($s->sale_date)->format('d/m/y') : '-',
                 'farmer' => $s->farmer ? ($s->farmer->farmer_code . ' - ' . $s->farmer->name) : 'Retail Customer',
                 'product' => $s->product->name ?? 'Cattle Feed',
                 'quantity' => $s->quantity . ' ' . ($s->product->unit ?? 'Kg'),
@@ -1046,7 +1156,7 @@ class ReportController extends Controller
         $rows = collect($purchases->items())->map(function ($p) {
             return [
                 'bill_no' => $p->invoice_number ?? ('PUR-' . $p->id),
-                'date' => $p->purchase_date ? Carbon::parse($p->purchase_date)->format('d/m/Y') : '-',
+                'date' => $p->purchase_date ? Carbon::parse($p->purchase_date)->format('d/m/y') : '-',
                 'dealer' => $p->dealer->name ?? 'Wholesale Dealer',
                 'product' => $p->product->name ?? 'Cattle Feed',
                 'quantity' => $p->quantity . ' ' . ($p->product->unit ?? 'Bag'),
@@ -1168,7 +1278,7 @@ class ReportController extends Controller
         $rows = collect($advances->items())->map(function ($adv) {
             return [
                 'voucher' => $adv->voucher_no ?: str_pad($adv->id, 3, '0', STR_PAD_LEFT),
-                'date' => $adv->advance_date ? Carbon::parse($adv->advance_date)->format('d/m/Y') : '-',
+                'date' => $adv->advance_date ? Carbon::parse($adv->advance_date)->format('d/m/y') : '-',
                 'farmer' => ($adv->farmer->farmer_code ?? '') . ' - ' . ($adv->farmer->name ?? ''),
                 'amount' => '₹ ' . number_format($adv->amount, 2),
                 'paid' => '₹ ' . number_format($adv->total_paid ?? $adv->deducted_amount, 2),
@@ -1381,7 +1491,7 @@ class ReportController extends Controller
 
         $rows = collect($expenses->items())->map(function ($e) {
             return [
-                'date' => $e->expense_date ? Carbon::parse($e->expense_date)->format('d/m/Y') : '-',
+                'date' => $e->expense_date ? Carbon::parse($e->expense_date)->format('d/m/y') : '-',
                 'category' => $e->category->name ?? 'General',
                 'title' => '<b>' . $e->title . '</b>',
                 'amount' => '<b class="text-rose-600">₹ ' . number_format($e->amount, 2) . '</b>',

@@ -390,57 +390,63 @@
                     </div>
                 @endif
 
-                <!-- Start Date (DD/MM/YYYY) -->
+                <!-- Start Date (DD/MM/YY) -->
                 <div x-data="{
                          iso: '{{ $startDate }}',
-                         disp: '{{ \Carbon\Carbon::parse($startDate)->format('d/m/Y') }}',
-                         toDisp(v) { if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const p = v.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; },
+                         disp: '{{ \Carbon\Carbon::parse($startDate)->format('d/m/y') }}',
+                         toDisp(v) { if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const p = v.split('-'); return p[2]+'/'+p[1]+'/'+p[0].slice(-2); },
                          onDisp() {
                              let v = (this.disp || '').replace(/[^\d/]/g, '');
                              const d = v.replace(/\//g, '');
                              if (d.length >= 2 && d.length <= 4 && !v.includes('/')) v = d.slice(0,2)+'/'+d.slice(2);
-                             else if (d.length > 4 && v.split('/').length < 3) v = d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4,8);
+                             else if (d.length > 4 && v.split('/').length < 3) v = d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4,6);
                              this.disp = v;
-                             const m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-                             if (m) this.iso = m[3]+'-'+m[2]+'-'+m[1];
+                             const m = v.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
+                             if (m) {
+                                 const yr = m[3].length === 2 ? ('20' + m[3]) : m[3];
+                                 this.iso = yr+'-'+m[2]+'-'+m[1];
+                             }
                          }
                      }">
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">Start Date :</label>
                     <div class="relative flex items-center">
                         <input type="hidden" name="start_date" :value="iso">
-                        <input type="text" x-model="disp" @input="onDisp()" @blur="disp = toDisp(iso)" placeholder="DD/MM/YYYY" maxlength="10"
-                               class="w-32 pl-3 pr-7 py-1.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs outline-none font-medium">
+                        <input type="text" x-model="disp" @input="onDisp()" @blur="disp = toDisp(iso)" placeholder="DD/MM/YY" maxlength="8"
+                               class="w-28 pl-3 pr-7 py-1.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs outline-none font-medium">
                         <button type="button" @click="$refs.repStart.showPicker ? $refs.repStart.showPicker() : $refs.repStart.click()" class="absolute right-2 text-slate-400 hover:text-emerald-600 cursor-pointer" tabindex="-1">
                             <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
                         </button>
-                        <input type="date" x-ref="repStart" x-model="iso" @change="disp = toDisp(iso)" class="sr-only" tabindex="-1">
+                        <input type="date" data-no-flatpickr x-ref="repStart" x-model="iso" @change="disp = toDisp(iso)" class="sr-only" tabindex="-1">
                     </div>
                 </div>
 
-                <!-- End Date (DD/MM/YYYY) -->
+                <!-- End Date (DD/MM/YY) -->
                 <div x-data="{
                          iso: '{{ $endDate }}',
-                         disp: '{{ \Carbon\Carbon::parse($endDate)->format('d/m/Y') }}',
-                         toDisp(v) { if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const p = v.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; },
+                         disp: '{{ \Carbon\Carbon::parse($endDate)->format('d/m/y') }}',
+                         toDisp(v) { if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return ''; const p = v.split('-'); return p[2]+'/'+p[1]+'/'+p[0].slice(-2); },
                          onDisp() {
                              let v = (this.disp || '').replace(/[^\d/]/g, '');
                              const d = v.replace(/\//g, '');
                              if (d.length >= 2 && d.length <= 4 && !v.includes('/')) v = d.slice(0,2)+'/'+d.slice(2);
-                             else if (d.length > 4 && v.split('/').length < 3) v = d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4,8);
+                             else if (d.length > 4 && v.split('/').length < 3) v = d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4,6);
                              this.disp = v;
-                             const m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-                             if (m) this.iso = m[3]+'-'+m[2]+'-'+m[1];
+                             const m = v.match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
+                             if (m) {
+                                 const yr = m[3].length === 2 ? ('20' + m[3]) : m[3];
+                                 this.iso = yr+'-'+m[2]+'-'+m[1];
+                             }
                          }
                      }">
                     <label class="block text-[11px] font-bold text-slate-600 mb-1">End Date :</label>
                     <div class="relative flex items-center">
                         <input type="hidden" name="end_date" :value="iso">
-                        <input type="text" x-model="disp" @input="onDisp()" @blur="disp = toDisp(iso)" placeholder="DD/MM/YYYY" maxlength="10"
-                               class="w-32 pl-3 pr-7 py-1.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs outline-none font-medium">
+                        <input type="text" x-model="disp" @input="onDisp()" @blur="disp = toDisp(iso)" placeholder="DD/MM/YY" maxlength="8"
+                               class="w-28 pl-3 pr-7 py-1.5 border border-slate-200 rounded-lg bg-slate-50 focus:bg-white text-xs outline-none font-medium">
                         <button type="button" @click="$refs.repEnd.showPicker ? $refs.repEnd.showPicker() : $refs.repEnd.click()" class="absolute right-2 text-slate-400 hover:text-emerald-600 cursor-pointer" tabindex="-1">
                             <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
                         </button>
-                        <input type="date" x-ref="repEnd" x-model="iso" @change="disp = toDisp(iso)" class="sr-only" tabindex="-1">
+                        <input type="date" data-no-flatpickr x-ref="repEnd" x-model="iso" @change="disp = toDisp(iso)" class="sr-only" tabindex="-1">
                     </div>
                 </div>
 
@@ -505,7 +511,7 @@
 
     <!-- Summary Metrics Cards (if available) -->
     @if(isset($summaryCards) && count($summaryCards) > 0)
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-{{ min(5, max(2, count($summaryCards))) }} gap-3">
             @foreach($summaryCards as $sc)
                 <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
                     <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{{ $sc['label'] }}</span>

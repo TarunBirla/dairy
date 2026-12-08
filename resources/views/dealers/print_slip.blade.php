@@ -73,7 +73,7 @@
         </div>
 
         <div class="pt-4 border-t border-slate-200 text-right text-[11px] text-slate-400">
-            Generated on {{ now()->format('d M Y, h:i A') }}
+            Generated on {{ now()->format('d/m/y, h:i A') }}
         </div>
     </div>
 </body>

@@ -208,7 +208,7 @@ class MilkCollectionController extends Controller
             $rate = round($fixedRate, 2);
             $chartName = "Fixed Rate (" . ucfirst($milkType) . " Milk)";
             $chartId = null;
-            $effectiveDate = date('d/m/Y');
+            $effectiveDate = date('d/m/y');
             $rateStructure = "Fixed Rate • ₹" . number_format($rate, 2) . "/Ltr";
             $chartDetails = [
                 'id' => null,
@@ -268,7 +268,7 @@ class MilkCollectionController extends Controller
                     $rate = 0.0;
                     $chartName = 'No Rate Chart Saved';
                     $chartId = null;
-                    $effectiveDate = date('d/m/Y');
+                    $effectiveDate = date('d/m/y');
                     $rateStructure = 'Rate Chart Missing';
                     $chartDetails = null;
                     $rateError = 'इस डेयरी के लिए कोई Rate Chart सेव नहीं है। Collection Entry करने से पहले कृपया Rate Chart बनाएं।';
@@ -348,7 +348,7 @@ class MilkCollectionController extends Controller
                             $chart = null;
                             $chartName = 'Fat Out of Range';
                             $chartId = null;
-                            $effectiveDate = date('d/m/Y');
+                            $effectiveDate = date('d/m/y');
                             $rateStructure = 'No Matching Rate Chart';
                             $chartDetails = null;
                             $ranges = [];
@@ -371,7 +371,7 @@ class MilkCollectionController extends Controller
                             $rate = 0.0;
                             $chartName = ucfirst($milkType) . ' Rate Chart Missing';
                             $chartId = null;
-                            $effectiveDate = date('d/m/Y');
+                            $effectiveDate = date('d/m/y');
                             $rateStructure = 'Rate Chart Missing';
                             $chartDetails = null;
                             $rateError = ucfirst($milkType) . " Milk के लिए इस डेयरी में कोई सक्रिय Rate Chart सेव नहीं है।";
@@ -391,7 +391,7 @@ class MilkCollectionController extends Controller
                     : 0.00;
                 $chartName = $chart->name;
                 $chartId = $chart->id;
-                $effectiveDate = $chart->effective_date ? $chart->effective_date->format('d/m/Y') : date('d/m/Y');
+                $effectiveDate = $chart->effective_date ? $chart->effective_date->format('d/m/y') : date('d/m/y');
 
                 $formatLabel = match ($chart->format) {
                     'fat_only' => 'FAT Only',
@@ -443,7 +443,7 @@ class MilkCollectionController extends Controller
                 }
                 $chartName = ucfirst($milkType) . ' Standard Rate (Chart Off)';
                 $chartId = null;
-                $effectiveDate = date('d/m/Y');
+                $effectiveDate = date('d/m/y');
                 $rateStructure = $collectionType . ' • Standard Rate';
                 $chartDetails = null;
             }
@@ -457,7 +457,7 @@ class MilkCollectionController extends Controller
         }
 
         if (!isset($effectiveDate)) {
-            $effectiveDate = date('d/m/Y');
+            $effectiveDate = date('d/m/y');
             $rateStructure = $collectionType . ' • Custom Farmer Override';
             $chartDetails = null;
         }
@@ -645,7 +645,7 @@ class MilkCollectionController extends Controller
         return [
             'sample_no' => $sampleNo,
             'shift_summary' => [
-                'date_label' => Carbon::parse($dateStr)->format('d/m/Y') . ' - ' . ucfirst($shift),
+                'date_label' => Carbon::parse($dateStr)->format('d/m/y') . ' - ' . ucfirst($shift),
                 'cow' => [
                     'members' => $cowMembers,
                     'milk' => number_format($cowMilk, 2, '.', ''),
@@ -670,10 +670,10 @@ class MilkCollectionController extends Controller
             ],
             'previous_collection' => [
                 'mode' => $showPrevSetting,
-                'yesterday_date' => $yesterday->format('d/m/Y'),
+                'yesterday_date' => $yesterday->format('d/m/y'),
                 'morning' => $morningText,
                 'evening' => $eveningText,
-                'prev_shift_date' => $prevShiftDateObj->format('d/m/Y'),
+                'prev_shift_date' => $prevShiftDateObj->format('d/m/y'),
                 'prev_shift_type' => $prevShiftType,
                 'prev_shift_text' => $prevShiftText,
                 'avg_fat_5_days' => number_format($avgFat5Days, 2, '.', '') . '%',
@@ -752,7 +752,7 @@ class MilkCollectionController extends Controller
                 foreach ($rows as $r) {
                     fputcsv($out, [
                         $r->receipt_number,
-                        $r->collection_date ? $r->collection_date->format('d-m-Y') : '',
+                        $r->collection_date ? $r->collection_date->format('d/m/y') : '',
                         ucfirst($r->shift),
                         $r->farmer->farmer_code ?? '',
                         $r->farmer->name ?? '',

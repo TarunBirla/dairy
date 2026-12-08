@@ -16,7 +16,7 @@
     <!-- Date Filter -->
     <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
         <div>
-            <h3 class="text-sm font-bold text-slate-900">Attendance Date: {{ date('d M Y', strtotime($date)) }}</h3>
+            <h3 class="text-sm font-bold text-slate-900">Attendance Date: {{ date('d/m/y', strtotime($date)) }}</h3>
             <p class="text-xs text-slate-500">Mark Present, Absent, Half-Day, or Approved Leave for all dairy staff.</p>
         </div>
         <form method="GET" action="{{ route('staff.attendance') }}" class="flex items-center gap-2">

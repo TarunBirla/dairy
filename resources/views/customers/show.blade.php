@@ -111,7 +111,7 @@
                             </p>
                             @if($sub->status === 'paused' && $sub->pause_from)
                                 <span class="text-[10px] text-amber-700 font-semibold block mt-0.5">
-                                    Vacation pause: {{ $sub->pause_from->format('d M') }} to {{ $sub->pause_until->format('d M Y') }}
+                                    Vacation pause: {{ $sub->pause_from->format('d/m') }} to {{ $sub->pause_until->format('d/m/y') }}
                                 </span>
                             @endif
                         </div>
@@ -154,7 +154,7 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($recentDeliveries as $d)
                         <tr class="hover:bg-slate-50/50">
-                            <td class="py-3 px-4 font-mono">{{ $d->delivery_date->format('d M Y') }} ({{ ucfirst($d->shift) }})</td>
+                            <td class="py-3 px-4 font-mono">{{ $d->delivery_date->format('d/m/y') }} ({{ ucfirst($d->shift) }})</td>
                             <td class="py-3 px-4 font-medium text-slate-800">{{ $d->product ? $d->product->name : 'Milk' }}</td>
                             <td class="py-3 px-4 font-bold">{{ $d->quantity }}</td>
                             <td class="py-3 px-4">₹ {{ number_format($d->total_amount, 2) }}</td>
@@ -191,7 +191,7 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($ledgers as $l)
                         <tr class="hover:bg-slate-50/50">
-                            <td class="py-3 px-4 font-mono">{{ $l->transaction_date->format('d M Y') }}</td>
+                            <td class="py-3 px-4 font-mono">{{ $l->transaction_date->format('d/m/y') }}</td>
                             <td class="py-3 px-4">{{ $l->description }}</td>
                             <td class="py-3 px-4 text-right font-bold text-amber-700">
                                 {{ $l->type === 'debit' ? '₹ ' . number_format($l->amount, 2) : '—' }}
@@ -232,7 +232,7 @@
                     @forelse($customer->invoices as $inv)
                         <tr class="hover:bg-slate-50/50">
                             <td class="py-3 px-4 font-mono font-bold">{{ $inv->invoice_number }}</td>
-                            <td class="py-3 px-4">{{ $inv->period_start->format('d M') }} - {{ $inv->period_end->format('d M Y') }}</td>
+                            <td class="py-3 px-4">{{ $inv->period_start->format('d/m') }} - {{ $inv->period_end->format('d/m/y') }}</td>
                             <td class="py-3 px-4 font-bold">₹ {{ number_format($inv->total_amount, 2) }}</td>
                             <td class="py-3 px-4 font-semibold text-emerald-700">₹ {{ number_format($inv->paid_amount, 2) }}</td>
                             <td class="py-3 px-4 font-bold text-amber-700">₹ {{ number_format($inv->balance_due, 2) }}</td>
@@ -285,9 +285,9 @@
                         @forelse($customer->vacations as $v)
                             <tr class="hover:bg-slate-50/50">
                                 <td class="py-3 px-4 font-medium text-slate-900">
-                                    {{ $v->from_date->format('d M Y') }}
+                                    {{ $v->from_date->format('d/m/y') }}
                                     @if(!$v->from_date->isSameDay($v->to_date))
-                                        <span class="text-slate-400">→</span> {{ $v->to_date->format('d M Y') }}
+                                        <span class="text-slate-400">→</span> {{ $v->to_date->format('d/m/y') }}
                                     @endif
                                 </td>
                                 <td class="py-3 px-4">

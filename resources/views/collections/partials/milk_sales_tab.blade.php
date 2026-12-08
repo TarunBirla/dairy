@@ -223,7 +223,7 @@
                     @forelse($recentMilkSales ?? [] as $ms)
                         <tr class="hover:bg-slate-50/60">
                             <td class="py-2 px-3 font-mono font-bold text-slate-800">{{ $ms->sale_number }}</td>
-                            <td class="py-2 px-3 font-medium">{{ $ms->sale_date ? $ms->sale_date->format('d M') : '—' }}
+                            <td class="py-2 px-3 font-medium">{{ $ms->sale_date ? $ms->sale_date->format('d/m') : '—' }}
                             </td>
                             <td class="py-2 px-3 font-bold text-slate-900">{{ $ms->buyer->name ?? 'Buyer' }}</td>
                             <td class="py-2 px-3 capitalize text-[11px]">{{ $ms->shift }} • {{ $ms->milk_type }}</td>

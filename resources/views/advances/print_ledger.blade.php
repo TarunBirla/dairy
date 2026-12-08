@@ -54,12 +54,12 @@
                 @forelse($advances as $index => $adv)
                     <tr>
                         <td class="p-2 border-r border-slate-200 text-center">{{ $index + 1 }}</td>
-                        <td class="p-2 border-r border-slate-200 font-mono">{{ $adv->advance_date->format('d M Y') }}</td>
+                        <td class="p-2 border-r border-slate-200 font-mono">{{ $adv->advance_date->format('d/m/y') }}</td>
                         <td class="p-2 border-r border-slate-200 font-mono font-bold">{{ $adv->voucher_no ?: str_pad($adv->id, 3, '0', STR_PAD_LEFT) }}</td>
                         <td class="p-2 border-r border-slate-200">{{ $adv->notes ?: '—' }}</td>
                         <td class="p-2 border-r border-slate-200 text-right font-mono font-semibold">Rs. {{ number_format($adv->amount, 2) }}</td>
                         <td class="p-2 border-r border-slate-200 text-right font-mono text-emerald-700">Rs. {{ number_format($adv->total_paid, 2) }}</td>
-                        <td class="p-2 border-r border-slate-200 font-mono">{{ $adv->paid_date ? $adv->paid_date->format('d M Y') : '-' }}</td>
+                        <td class="p-2 border-r border-slate-200 font-mono">{{ $adv->paid_date ? $adv->paid_date->format('d/m/y') : '-' }}</td>
                         <td class="p-2 border-r border-slate-200 text-right font-mono">Rs. {{ number_format($adv->principal_balance, 2) }}</td>
                         <td class="p-2 border-r border-slate-200 text-right font-mono">Rs. {{ number_format($adv->interest_balance ?? 0, 2) }}</td>
                         <td class="p-2 border-r border-slate-200 text-right font-mono font-bold text-rose-700">Rs. {{ number_format($adv->total_balance, 2) }}</td>
@@ -88,7 +88,7 @@
         </table>
 
         <div class="pt-4 border-t border-slate-200 flex justify-between text-[11px] text-slate-500">
-            <span>Printed on {{ now()->format('d M Y, h:i A') }}</span>
+            <span>Printed on {{ now()->format('d/m/y, h:i A') }}</span>
             <span>Authorized Signatory ___________________</span>
         </div>
     </div>

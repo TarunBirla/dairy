@@ -91,7 +91,7 @@ class PosController extends Controller
             $daysInMonth = Carbon::now()->daysInMonth;
             for ($d = 1; $d <= $daysInMonth; $d++) {
                 $dt = Carbon::now()->day($d);
-                $chartLabels[] = $dt->format('d M');
+                $chartLabels[] = $dt->format('d/m');
                 $chartValues[] = (float) $periodOrders->filter(function ($o) use ($dt) {
                     return $o->created_at->isSameDay($dt);
                 })->sum('grand_total');
@@ -128,7 +128,7 @@ class PosController extends Controller
 
             for ($i = 6; $i >= 0; $i--) {
                 $dt = Carbon::today()->subDays($i);
-                $chartLabels[] = $dt->format('d M');
+                $chartLabels[] = $dt->format('d/m');
                 $chartValues[] = (float) $periodOrders->filter(function ($o) use ($dt) {
                     return $o->created_at->isSameDay($dt);
                 })->sum('grand_total');
@@ -258,8 +258,8 @@ class PosController extends Controller
         $orders = $query->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
         $dateRangeText = ($startDate && $endDate)
-            ? Carbon::parse($startDate)->format('d M') . ' – ' . Carbon::parse($endDate)->format('d M Y')
-            : (Carbon::today()->format('d M') . ' – ' . Carbon::today()->format('d M Y'));
+            ? Carbon::parse($startDate)->format('d/m') . ' – ' . Carbon::parse($endDate)->format('d/m/y')
+            : (Carbon::today()->format('d/m') . ' – ' . Carbon::today()->format('d/m/y'));
 
         return view('pos.report', compact('orders', 'totalAmount', 'totalSalesCount', 'dateRangeText', 'startDate', 'endDate'));
     }
