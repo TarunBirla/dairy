@@ -507,7 +507,7 @@ class FarmerSettlementController extends Controller
         $farmerId = $settlement->farmer_id;
         $paidAmount = (float) $settlement->paid_amount;
 
-        DB::transaction(function () use ($settlement, $farmerId, $paidAmount) {
+        DB::transaction(function () use ($settlement, $settleNumber, $farmerId, $paidAmount) {
             // Find linked invoice if exists
             $invoice = FarmerInvoice::where('farmer_id', $farmerId)
                 ->whereDate('period_start', $settlement->period_start)
