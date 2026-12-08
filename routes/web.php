@@ -613,6 +613,185 @@ HTML;
 })->name('migrate-settings-scope');
 
 
+// Dedicated 1-Click Direct SQL Sync for Existing Farmers -> Users Table
+Route::match(['get', 'post'], '/sync-farmer-users', function () {
+    @set_time_limit(300);
+    ini_set('memory_limit', '512M');
+
+    try {
+        $db = \Illuminate\Support\Facades\DB::connection();
+        $now = now()->format('Y-m-d H:i:s');
+
+        $validUserIds = $db->table('users')->whereNull('deleted_at')->pluck('id')->all();
+        $validUserSet = array_flip($validUserIds);
+
+        $farmers = $db->table('farmers')
+            ->whereNull('deleted_at')
+            ->orderBy('id')
+            ->get();
+
+        $totalChecked = count($farmers);
+        $alreadyLinked = 0;
+        $created = 0;
+        $linked = 0;
+        $skippedNoPhone = 0;
+        $skippedConflict = 0;
+        $errorLogs = [];
+
+        foreach ($farmers as $f) {
+            if (!empty($f->user_id) && isset($validUserSet[(int) $f->user_id])) {
+                $alreadyLinked++;
+                continue;
+            }
+
+            $phone = trim((string) ($f->phone ?? ''));
+            $digits = preg_replace('/\D+/', '', $phone);
+            if (strlen($digits) < 6) {
+                $skippedNoPhone++;
+                continue;
+            }
+
+            $normalized = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+            $phoneCandidates = array_values(array_unique(array_filter([
+                $phone,
+                $digits,
+                $normalized,
+                '91' . $normalized,
+                '+91' . $normalized,
+            ])));
+
+            try {
+                $existingUser = $db->table('users')
+                    ->whereIn('phone', $phoneCandidates)
+                    ->first();
+
+                if ($existingUser) {
+                    if ($existingUser->deleted_at === null && $existingUser->role === 'farmer') {
+                        $db->table('farmers')->where('id', $f->id)->update([
+                            'user_id' => $existingUser->id,
+                            'updated_at' => $now,
+                        ]);
+                        $validUserSet[(int) $existingUser->id] = true;
+                        $linked++;
+                    } else {
+                        $skippedConflict++;
+                    }
+                    continue;
+                }
+
+                $email = 'farmer.' . $normalized . '@smartdairywala.com';
+                if ($db->table('users')->where('email', $email)->exists()) {
+                    $email = 'farmer.' . $f->id . '.' . $normalized . '@smartdairywala.com';
+                    if ($db->table('users')->where('email', $email)->exists()) {
+                        $email = 'farmer.' . $f->id . '.' . mt_rand(1000, 9999) . '@smartdairywala.com';
+                    }
+                }
+
+                $hashedPassword = \Illuminate\Support\Facades\Hash::make($normalized, ['rounds' => 10]);
+                $userStatus = (($f->status ?? 'active') === 'active') ? 'active' : 'inactive';
+
+                $newUserId = $db->table('users')->insertGetId([
+                    'name' => trim((string) ($f->name ?? '')) ?: ('Farmer ' . ($f->farmer_code ?? $f->id)),
+                    'email' => $email,
+                    'phone' => $phone,
+                    'role' => 'farmer',
+                    'dairy_id' => $f->dairy_id,
+                    'branch_id' => $f->branch_id,
+                    'status' => $userStatus,
+                    'password' => $hashedPassword,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+                $db->table('farmers')->where('id', $f->id)->update([
+                    'user_id' => $newUserId,
+                    'updated_at' => $now,
+                ]);
+
+                $validUserSet[(int) $newUserId] = true;
+                $created++;
+            } catch (\Throwable $e) {
+                $skippedConflict++;
+                if (count($errorLogs) < 10) {
+                    $errorLogs[] = "Farmer #{$f->id} ({$f->name}): " . $e->getMessage();
+                }
+            }
+        }
+
+        foreach (['config:clear', 'cache:clear', 'view:clear', 'route:clear'] as $cmd) {
+            try {
+                \Illuminate\Support\Facades\Artisan::call($cmd);
+            } catch (\Throwable $e) {
+                // ignore
+            }
+        }
+
+        $errHtml = empty($errorLogs)
+            ? '<div class="py-1 font-mono text-xs text-emerald-700">• No SQL errors encountered.</div>'
+            : implode('', array_map(fn ($r) => '<div class="py-1 font-mono text-xs text-rose-700">• ' . htmlspecialchars($r) . '</div>', $errorLogs));
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sync Farmer Users | SmartDairyWala</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex items-center justify-center">
+    <div class="max-w-xl w-full bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-5">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-black text-lg">✓</div>
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-900">Farmer → Users SQL Sync Complete!</h1>
+                <p class="text-xs text-slate-500">सभी मौजूदा किसानों के लॉगिन अकाउंट सीधे users टेबल में बन/लिंक हो गए हैं। (Default Password = 10-digit Mobile)</p>
+            </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-center">
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
+                <div class="text-2xl font-black text-slate-800">{$totalChecked}</div>
+                <div class="text-[11px] font-bold text-slate-500 uppercase">Total Farmers</div>
+            </div>
+            <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+                <div class="text-2xl font-black text-emerald-700">{$created}</div>
+                <div class="text-[11px] font-bold text-emerald-600 uppercase">New Users Created</div>
+            </div>
+            <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3">
+                <div class="text-2xl font-black text-blue-700">{$linked}</div>
+                <div class="text-[11px] font-bold text-blue-600 uppercase">Existing Linked</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
+                <div class="text-2xl font-black text-slate-700">{$alreadyLinked}</div>
+                <div class="text-[11px] font-bold text-slate-500 uppercase">Already Synced</div>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3">
+                <div class="text-2xl font-black text-amber-700">{$skippedNoPhone}</div>
+                <div class="text-[11px] font-bold text-amber-600 uppercase">Skipped (No Phone)</div>
+            </div>
+            <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3">
+                <div class="text-2xl font-black text-rose-700">{$skippedConflict}</div>
+                <div class="text-[11px] font-bold text-rose-600 uppercase">Conflict / Skipped</div>
+            </div>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-1">{$errHtml}</div>
+        <div class="flex gap-3">
+            <a href="/farmers" class="flex-1 py-2.5 px-4 text-center rounded-xl bg-[#002e79] text-white text-xs font-bold">Open Farmers Master</a>
+            <a href="/login" class="flex-1 py-2.5 px-4 text-center rounded-xl bg-emerald-600 text-white text-xs font-bold">Open Login Page</a>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+        return response($html);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+})->name('sync-farmer-users');
+
 // Dedicated 1-Click Database Migration Route
 Route::match(['get', 'post'], '/migrate', function (\Illuminate\Http\Request $request) {
     ini_set('max_execution_time', '300');

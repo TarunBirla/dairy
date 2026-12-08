@@ -1250,7 +1250,9 @@ class FarmerController extends Controller
     {
         @set_time_limit(300);
 
-        $farmers = Farmer::where(function ($q) {
+        $farmers = Farmer::withoutGlobalScopes()
+            ->whereNull('deleted_at')
+            ->where(function ($q) {
                 $q->whereNull('user_id')
                   ->orWhereNotIn('user_id', function ($uq) {
                       $uq->select('id')->from('users');
