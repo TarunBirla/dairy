@@ -362,10 +362,10 @@
     <div x-show="showCreateModal" 
          x-cloak 
          class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+         @click.self="showCreateModal = false"
          @keydown.escape.window="showCreateModal = false">
 
-        <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 relative my-6"
-             @click.away="showCreateModal = false">
+        <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-100 relative my-6">
 
             <!-- Modal Header matching screenshot -->
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -388,60 +388,60 @@
                     <span x-text="farmerError"></span>
                 </div>
 
-                <!-- Row 1: Farmer, Date, Amount -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <!-- Searchable Farmer Dropdown -->
-                    <div class="relative" @click.away="farmerDropdownOpen = false">
-                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">Farmer <span class="text-rose-500">*</span></label>
-                        <input type="hidden" name="farmer_id" :value="form.farmer_id">
+                <!-- Row 1: Farmer (Full Width so complete name is clearly visible) -->
+                <div class="relative" @click.away="farmerDropdownOpen = false">
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Farmer <span class="text-rose-500">*</span></label>
+                    <input type="hidden" name="farmer_id" :value="form.farmer_id">
 
-                        <div @click="toggleFarmerDropdown()"
-                             class="w-full min-h-[34px] px-3 py-1.5 text-xs bg-white border rounded-lg flex items-center justify-between cursor-pointer transition select-none"
-                             :class="farmerDropdownOpen ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-slate-200 hover:border-slate-300'">
-                            <span class="truncate" :class="form.farmer_id ? 'text-slate-900 font-semibold' : 'text-slate-400'" x-text="selectedFarmerLabel || 'Select / Search Farmer'"></span>
-                            <div class="flex items-center gap-1 shrink-0 ml-1.5">
-                                <button type="button" x-show="form.farmer_id" @click.stop="form.farmer_id = ''; farmerSearch = '';" title="Clear" class="text-slate-400 hover:text-rose-500 p-0.5 rounded">
-                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                                </button>
-                                <svg class="w-3.5 h-3.5 text-slate-400 transition-transform duration-150" :class="farmerDropdownOpen ? 'rotate-180 text-emerald-600' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-                                </svg>
-                            </div>
-                        </div>
-
-                        <div x-show="farmerDropdownOpen" x-cloak x-transition.opacity.duration.150ms
-                             class="absolute left-0 right-0 sm:w-72 top-full mt-1 z-[70] bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden">
-                            <div class="p-2 border-b border-slate-100 bg-slate-50/70">
-                                <div class="relative">
-                                    <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                                    <input type="text"
-                                           x-ref="farmerSearchInput"
-                                           x-model="farmerSearch"
-                                           @keydown.escape.stop="farmerDropdownOpen = false"
-                                           @keydown.enter.prevent="selectFirstFilteredFarmer()"
-                                           placeholder="Search name, code, mobile..."
-                                           class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500">
-                                </div>
-                            </div>
-                            <div class="max-h-56 overflow-y-auto divide-y divide-slate-50 py-1">
-                                <template x-for="f in filteredFarmers" :key="f.id">
-                                    <div @click="selectFarmer(f)"
-                                         class="px-3 py-2 text-xs cursor-pointer transition flex items-center justify-between gap-2"
-                                         :class="String(form.farmer_id) === String(f.id) ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-700 hover:bg-emerald-600 hover:text-white'">
-                                        <div class="min-w-0">
-                                            <p class="truncate font-semibold" x-text="(f.farmer_code ? f.farmer_code + ' - ' : '') + f.name"></p>
-                                            <p class="text-[10px] opacity-75 truncate" x-show="f.phone || f.village" x-text="[f.phone, f.village].filter(Boolean).join(' • ')"></p>
-                                        </div>
-                                        <svg x-show="String(form.farmer_id) === String(f.id)" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
-                                    </div>
-                                </template>
-                                <div x-show="filteredFarmers.length === 0" class="px-3 py-4 text-center text-xs text-slate-400">
-                                    कोई किसान नहीं मिला
-                                </div>
-                            </div>
+                    <div @click="toggleFarmerDropdown()"
+                         class="w-full min-h-[36px] px-3 py-1.5 text-xs bg-white border rounded-lg flex items-center justify-between cursor-pointer transition select-none"
+                         :class="farmerDropdownOpen ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-slate-200 hover:border-slate-300'">
+                        <span class="truncate" :class="form.farmer_id ? 'text-slate-900 font-semibold' : 'text-slate-400'" x-text="selectedFarmerLabel || 'Select / Search Farmer'"></span>
+                        <div class="flex items-center gap-1 shrink-0 ml-1.5">
+                            <button type="button" x-show="form.farmer_id" @click.stop="form.farmer_id = ''; farmerSearch = '';" title="Clear" class="text-slate-400 hover:text-rose-500 p-0.5 rounded">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                            </button>
+                            <svg class="w-3.5 h-3.5 text-slate-400 transition-transform duration-150" :class="farmerDropdownOpen ? 'rotate-180 text-emerald-600' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
                         </div>
                     </div>
 
+                    <div x-show="farmerDropdownOpen" x-cloak x-transition.opacity.duration.150ms
+                         class="absolute left-0 right-0 w-full top-full mt-1 z-[70] bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden">
+                        <div class="p-2 border-b border-slate-100 bg-slate-50/70">
+                            <div class="relative">
+                                <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                <input type="text"
+                                       x-ref="farmerSearchInput"
+                                       x-model="farmerSearch"
+                                       @keydown.escape.stop="farmerDropdownOpen = false"
+                                       @keydown.enter.prevent="selectFirstFilteredFarmer()"
+                                       placeholder="Search name, code, mobile..."
+                                       class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500">
+                            </div>
+                        </div>
+                        <div class="max-h-56 overflow-y-auto divide-y divide-slate-50 py-1">
+                            <template x-for="f in filteredFarmers" :key="f.id">
+                                <div @click="selectFarmer(f)"
+                                     class="px-3 py-2 text-xs cursor-pointer transition flex items-center justify-between gap-2"
+                                     :class="String(form.farmer_id) === String(f.id) ? 'bg-emerald-50 text-emerald-800 font-bold' : 'text-slate-700 hover:bg-emerald-600 hover:text-white'">
+                                    <div class="min-w-0">
+                                        <p class="font-semibold" x-text="(f.farmer_code ? f.farmer_code + ' - ' : '') + f.name"></p>
+                                        <p class="text-[10px] opacity-75 truncate" x-show="f.phone || f.village" x-text="[f.phone, f.village].filter(Boolean).join(' • ')"></p>
+                                    </div>
+                                    <svg x-show="String(form.farmer_id) === String(f.id)" class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+                                </div>
+                            </template>
+                            <div x-show="filteredFarmers.length === 0" class="px-3 py-4 text-center text-xs text-slate-400">
+                                कोई किसान नहीं मिला
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Row 2: Date, Amount -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <!-- Date -->
                     <div>
                         <label class="block text-[11px] font-semibold text-slate-700 mb-1">Date</label>
@@ -488,7 +488,7 @@
                 <!-- Remark / Textarea matching screenshot -->
                 <div>
                     <label class="block text-[11px] font-semibold text-slate-700 mb-1">Remark</label>
-                    <textarea name="remark" x-model="form.remark" rows="2" placeholder="Enter Remark e.g. -PAID BY DR"
+                    <textarea name="remark" x-model="form.remark" rows="2" placeholder="Enter Remark (Optional)"
                               class="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:ring-1 focus:ring-emerald-500 focus:outline-none"></textarea>
                 </div>
 
@@ -518,10 +518,10 @@
     <div x-show="showReceiveModal" 
          x-cloak 
          class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+         @click.self="showReceiveModal = false"
          @keydown.escape.window="showReceiveModal = false">
 
-        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 relative my-6"
-             @click.away="showReceiveModal = false">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 relative my-6">
 
             <!-- Modal Header matching screenshot -->
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -672,10 +672,10 @@
     <div x-show="showEditModal" 
          x-cloak 
          class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+         @click.self="showEditModal = false"
          @keydown.escape.window="showEditModal = false">
 
-        <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 relative my-6"
-             @click.away="showEditModal = false">
+        <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 relative my-6">
 
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 class="text-sm font-bold text-slate-900">Edit Advance Voucher</h3>
@@ -938,7 +938,7 @@ function advanceManager() {
             voucher_no: '{{ $nextVoucher }}',
             interest_rate: '0',
             payment_mode: 'Cash',
-            remark: '-PAID BY DR'
+            remark: ''
         },
 
         receiveForm: {
@@ -1004,7 +1004,7 @@ function advanceManager() {
                 voucher_no: '{{ $nextVoucher }}',
                 interest_rate: '0',
                 payment_mode: 'Cash',
-                remark: '-PAID BY DR'
+                remark: ''
             };
         }
     };
