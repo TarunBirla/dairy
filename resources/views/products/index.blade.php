@@ -5,7 +5,7 @@
 @section('header_title', 'Products / Product list')
 
 @section('header_action')
-    <button type="button" @click="openCreateModal()" class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition">
+    <button type="button" onclick="window.dispatchEvent(new CustomEvent('open-add-product'))" class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition cursor-pointer">
         <i data-lucide="plus" class="w-4 h-4"></i>
         <span>Add product</span>
     </button>
@@ -44,7 +44,7 @@
             <h2 class="text-xl font-bold text-slate-900">Products</h2>
             <p class="text-xs text-slate-500 mt-0.5">Manage your product catalog, prices, and stock availability.</p>
         </div>
-        <button type="button" @click="openCreateModal()" class="sm:hidden inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition">
+        <button type="button" @click="openCreateModal()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-sm transition cursor-pointer">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span>Add product</span>
         </button>
