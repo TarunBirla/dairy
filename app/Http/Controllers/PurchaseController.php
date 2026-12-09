@@ -409,7 +409,7 @@ class PurchaseController extends Controller
             'phone' => 'nullable|string|max:20',
         ]);
 
-        $nextCode = sprintf('%03d', (Dealer::max('id') ?? 0) + 1);
+        $nextCode = Dealer::generateNextCode();
 
         $dealer = Dealer::create([
             'code' => $nextCode,

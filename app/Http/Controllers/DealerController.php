@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Validation\Rule;
 use App\Models\Dealer;
 use App\Models\AuditLog;
 
@@ -13,6 +14,7 @@ class DealerController extends Controller
     public function __construct()
     {
         $this->ensureSchemaAndDefaults();
+        Dealer::ensurePerDairyCodeUnique();
     }
 
     /**
@@ -157,9 +159,8 @@ class DealerController extends Controller
         $totalDealers = Dealer::count();
         $activeDealers = Dealer::where('status', 'active')->count();
 
-        // Next sequential dealer code
-        $nextNum = Dealer::max('id') + 1;
-        $nextCode = str_pad($nextNum, 3, '0', STR_PAD_LEFT);
+        // Next sequential dealer code for current dairy
+        $nextCode = Dealer::generateNextCode();
 
         return view('dealers.index', compact(
             'dealers',
@@ -174,8 +175,16 @@ class DealerController extends Controller
      */
     public function store(Request $request)
     {
+        Dealer::ensurePerDairyCodeUnique();
+        $dairyId = Dealer::resolveCurrentDairyId() ?? auth()->user()?->dairy_id ?? 1;
+
         $validated = $request->validate([
-            'code' => 'required|string|max:50|unique:dealers,code',
+            'code' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('dealers', 'code')->where(fn ($q) => $q->where('dairy_id', $dairyId)),
+            ],
             'name' => 'required|string|max:255',
             'phone' => 'nullable|string|max:30',
             'address' => 'nullable|string',
@@ -207,8 +216,18 @@ class DealerController extends Controller
      */
     public function update(Request $request, Dealer $dealer)
     {
+        Dealer::ensurePerDairyCodeUnique();
+        $dairyId = $dealer->dairy_id ?? Dealer::resolveCurrentDairyId() ?? auth()->user()?->dairy_id ?? 1;
+
         $validated = $request->validate([
-            'code' => 'required|string|max:50|unique:dealers,code,' . $dealer->id,
+            'code' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('dealers', 'code')
+                    ->where(fn ($q) => $q->where('dairy_id', $dairyId))
+                    ->ignore($dealer->id),
+            ],
             'name' => 'required|string|max:255',
             'phone' => 'nullable|string|max:30',
             'address' => 'nullable|string',
