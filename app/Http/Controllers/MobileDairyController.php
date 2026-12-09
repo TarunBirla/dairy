@@ -719,8 +719,9 @@ class MobileDairyController extends Controller
         $validated = $request->validate([
             'amount' => 'required|numeric|min:1',
             'repayment_date' => 'required|date',
-            'payment_mode' => 'nullable|string|in:Cash,UPI,Bank Transfer,Milk Deduction',
+            'payment_mode' => 'nullable|string|in:Cash,UPI,Bank Transfer,Bank,Bank / UPI,Milk Deduction',
             'remark' => 'nullable|string|max:500',
+            'notes' => 'nullable|string|max:500',
         ]);
 
         $farmer = $loan->farmer;
@@ -733,13 +734,16 @@ class MobileDairyController extends Controller
 
         DB::beginTransaction();
         try {
+            $payMode = $validated['payment_mode'] ?? 'Cash';
+            $remarkText = $validated['remark'] ?? ($validated['notes'] ?? "Loan Repayment for Voucher #{$loan->voucher_no}");
+
             $repayment = FarmerAdvanceRepayment::create([
                 'farmer_advance_id' => $loan->id,
                 'farmer_id' => $farmer->id,
                 'repayment_date' => $validated['repayment_date'],
                 'amount' => $repayAmount,
-                'payment_mode' => $validated['payment_mode'] ?? 'Cash',
-                'remark' => $validated['remark'] ?? "Loan Repayment for Voucher #{$loan->voucher_no}",
+                'payment_mode' => $payMode,
+                'remark' => $remarkText,
                 'recorded_by' => Auth::id(),
             ]);
 
@@ -753,9 +757,14 @@ class MobileDairyController extends Controller
 
             // Adjust wallet & recalculate
             try {
-                if ($wallet = $farmer->wallet) {
-                    $wallet->recalculateBalance();
-                }
+                \App\Services\FarmerWalletService::manualAdjustment(
+                    $farmer,
+                    'Advance / Loan',
+                    $repayAmount,
+                    'debit',
+                    "Loan Repayment Received for Voucher #{$loan->voucher_no} ({$payMode})",
+                    Auth::id()
+                );
             } catch (\Throwable $e) {}
 
             $farmer->recalculateBalance();
@@ -768,7 +777,7 @@ class MobileDairyController extends Controller
                 'balance' => $farmer->current_balance,
                 'reference_type' => 'advance_repayment',
                 'reference_id' => $repayment->id,
-                'description' => "Loan Repayment Received for Voucher #{$loan->voucher_no} ({$validated['payment_mode']})",
+                'description' => "Loan Repayment Received for Voucher #{$loan->voucher_no} ({$payMode})",
             ]);
 
             AuditLog::log('Recorded Loan Repayment', 'FarmerAdvanceRepayment', $repayment->id, [

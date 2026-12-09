@@ -210,10 +210,10 @@
     <div x-show="showReceiveModal" 
          x-cloak 
          class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+         @click.self="showReceiveModal = false"
          @keydown.escape.window="showReceiveModal = false">
 
-        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 relative my-6"
-             @click.away="showReceiveModal = false">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 relative my-6">
 
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h3 class="text-sm font-bold text-slate-900">Receive Advance Payment - {{ $farmer->name }}</h3>
@@ -235,10 +235,14 @@
                     </select>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Receive Amount (Rs.) *</label>
                         <input type="number" step="0.01" min="0.01" name="receive_amount" required placeholder="Amount" class="w-full px-3 py-1.5 border border-slate-200 rounded-lg font-bold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Receive Date *</label>
+                        <input type="date" name="repayment_date" value="{{ date('Y-m-d') }}" required class="w-full px-3 py-1.5 border border-slate-200 rounded-lg">
                     </div>
                     <div>
                         <label class="block font-semibold text-slate-700 mb-1">Payment Mode</label>
@@ -246,6 +250,7 @@
                             <option value="Cash">Cash</option>
                             <option value="UPI">UPI</option>
                             <option value="Bank Transfer">Bank Transfer</option>
+                            <option value="Cheque">Cheque</option>
                         </select>
                     </div>
                 </div>

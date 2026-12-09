@@ -390,7 +390,7 @@ class FarmerAdvanceController extends Controller
 
         $advance = FarmerAdvance::findOrFail($validated['advance_id']);
         $farmer = $advance->farmer;
-        $repayDate = $validated['repayment_date'] ?: now()->format('Y-m-d');
+        $repayDate = !empty($validated['repayment_date']) ? $validated['repayment_date'] : now()->format('Y-m-d');
         $received = $validated['receive_amount'];
 
         // Record Repayment Entry

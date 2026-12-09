@@ -1242,8 +1242,8 @@
     </div>
 
     <!-- Modal 3: Loan Repayment Modal -->
-    <div x-show="showRepayModal" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div @click.away="showRepayModal = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+    <div x-show="showRepayModal" x-cloak @click.self="showRepayModal = false" class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                 <h4 class="text-sm font-black text-slate-900">Record Loan Repayment</h4>
                 <button type="button" @click="showRepayModal = false" class="text-slate-400 hover:text-slate-600">✕</button>

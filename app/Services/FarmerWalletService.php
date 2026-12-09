@@ -245,31 +245,45 @@ class FarmerWalletService
                 $lockedWallet = FarmerWallet::where('id', $wallet->id)->lockForUpdate()->first();
                 $currentBalance = (float) $lockedWallet->balance;
 
-                // 1. Sync Active Advances/Loans
+                // 1. Sync Active Advances/Loans & Their Repayments
                 if (Schema::hasTable('farmer_advances')) {
-                    $advances = FarmerAdvance::where('farmer_id', $farmerModel->id)
-                        ->where('status', '!=', 'recovered')
-                        ->get();
+                    $advances = FarmerAdvance::where('farmer_id', $farmerModel->id)->get();
 
                     foreach ($advances as $adv) {
-                        $loanAmt = round((float) $adv->principal_balance, 2);
+                        $hasRepayments = Schema::hasTable('farmer_advance_repayments')
+                            ? \App\Models\FarmerAdvanceRepayment::where('farmer_advance_id', $adv->id)->exists()
+                            : false;
+
+                        if ($adv->status === 'recovered' && !$hasRepayments) {
+                            continue;
+                        }
+
+                        $loanAmt = round((float) $adv->amount, 2);
                         if ($loanAmt <= 0) continue;
 
-                        $exists = FarmerWalletTransaction::where('wallet_id', $lockedWallet->id)
+                        $existingCredit = FarmerWalletTransaction::where('wallet_id', $lockedWallet->id)
                             ->where('reference_type', 'farmer_advances')
                             ->where('reference_id', (string) $adv->id)
-                            ->exists();
+                            ->first();
 
-                        if (!$exists) {
+                        if ($existingCredit) {
+                            if ($hasRepayments && round((float) $existingCredit->amount, 2) < $loanAmt) {
+                                $existingCredit->update(['amount' => $loanAmt]);
+                            }
+                        } else {
                             $unlinkedOpening = FarmerWalletTransaction::where('wallet_id', $lockedWallet->id)
                                 ->where('transaction_type', FarmerWalletTransaction::TYPE_CREDIT)
                                 ->where('category', 'like', '%Advance%')
                                 ->whereNull('reference_id')
-                                ->where('amount', $loanAmt)
+                                ->where(function ($q) use ($loanAmt, $adv) {
+                                    $q->where('amount', $loanAmt)
+                                      ->orWhere('amount', round((float) $adv->principal_balance, 2));
+                                })
                                 ->first();
 
                             if ($unlinkedOpening) {
                                 $unlinkedOpening->update([
+                                    'amount' => $loanAmt,
                                     'reference_type' => 'farmer_advances',
                                     'reference_id' => (string) $adv->id,
                                     'remarks' => "Advance Issued (Voucher #{$adv->voucher_no}): " . ($adv->purpose ?: ($adv->notes ?: 'Advance Loan')),
@@ -298,6 +312,80 @@ class FarmerWalletService
                                         'created_by' => Auth::id(),
                                     ]);
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // 1b. Sync Advance Repayments (Debits) + ensure Passbook Ledger entry exists
+                if (Schema::hasTable('farmer_advance_repayments')) {
+                    $repayments = \App\Models\FarmerAdvanceRepayment::where('farmer_id', $farmerModel->id)
+                        ->orderBy('repayment_date')
+                        ->orderBy('id')
+                        ->get();
+
+                    foreach ($repayments as $rep) {
+                        $repAmt = round((float) $rep->amount, 2);
+                        if ($repAmt <= 0) continue;
+
+                        $existsDebit = FarmerWalletTransaction::where('wallet_id', $lockedWallet->id)
+                            ->where('reference_type', 'farmer_advance_repayments')
+                            ->where('reference_id', (string) $rep->id)
+                            ->exists();
+
+                        if (!$existsDebit) {
+                            $unlinkedDebit = FarmerWalletTransaction::where('wallet_id', $lockedWallet->id)
+                                ->where('transaction_type', FarmerWalletTransaction::TYPE_DEBIT)
+                                ->where('category', 'like', '%Advance%')
+                                ->whereNull('reference_id')
+                                ->where('amount', $repAmt)
+                                ->first();
+
+                            if ($unlinkedDebit) {
+                                $unlinkedDebit->update([
+                                    'reference_type' => 'farmer_advance_repayments',
+                                    'reference_id' => (string) $rep->id,
+                                ]);
+                            } else {
+                                $before = $currentBalance;
+                                $currentBalance = max(0, $currentBalance - $repAmt);
+                                $advRef = $rep->advance;
+                                $vNo = $advRef ? $advRef->voucher_no : $rep->farmer_advance_id;
+                                FarmerWalletTransaction::create([
+                                    'wallet_id' => $lockedWallet->id,
+                                    'farmer_id' => $farmerModel->id,
+                                    'transaction_type' => FarmerWalletTransaction::TYPE_DEBIT,
+                                    'category' => 'Advance / Loan',
+                                    'amount' => $repAmt,
+                                    'balance_before' => $before,
+                                    'balance_after' => $currentBalance,
+                                    'reference_type' => 'farmer_advance_repayments',
+                                    'reference_id' => (string) $rep->id,
+                                    'remarks' => "Advance Received Back (Voucher #{$vNo})",
+                                    'created_by' => $rep->recorded_by ?? Auth::id(),
+                                ]);
+                            }
+                        }
+
+                        if (Schema::hasTable('farmer_ledgers')) {
+                            $ledgerExists = \App\Models\FarmerLedger::where('farmer_id', $farmerModel->id)
+                                ->where('reference_type', 'advance_repayment')
+                                ->where('reference_id', $rep->id)
+                                ->exists();
+
+                            if (!$ledgerExists) {
+                                $advRef = $rep->advance;
+                                $vNo = $advRef ? $advRef->voucher_no : $rep->farmer_advance_id;
+                                \App\Models\FarmerLedger::create([
+                                    'farmer_id' => $farmerModel->id,
+                                    'transaction_date' => $rep->repayment_date ?: now()->format('Y-m-d'),
+                                    'type' => 'credit',
+                                    'amount' => $repAmt,
+                                    'balance' => (float) $farmerModel->current_balance,
+                                    'reference_type' => 'advance_repayment',
+                                    'reference_id' => $rep->id,
+                                    'description' => "Loan Repayment Received (Voucher #{$vNo}): " . ($rep->remark ?: ($rep->payment_mode ?: 'Cash')),
+                                ]);
                             }
                         }
                     }
