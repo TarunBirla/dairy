@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Str;
@@ -12,6 +13,8 @@ use App\Traits\BelongsToDairy;
 class DeductionCategory extends Model
 {
     use HasFactory, BelongsToDairy;
+
+    protected static bool $uniqueScopeChecked = false;
 
     protected $fillable = [
         'dairy_id',
@@ -24,6 +27,55 @@ class DeductionCategory extends Model
     ];
 
     /**
+     * Upgrade old global unique index on `code` to composite unique (`dairy_id`, `code`)
+     * so each dairy can independently have categories like `cash`, `cattle_feed`, etc.
+     */
+    public static function ensurePerDairyCodeUnique(): void
+    {
+        if (self::$uniqueScopeChecked) {
+            return;
+        }
+        self::$uniqueScopeChecked = true;
+
+        try {
+            if (!Schema::hasTable('deduction_categories') || !Schema::hasColumn('deduction_categories', 'dairy_id')) {
+                return;
+            }
+
+            $driver = DB::getDriverName();
+            if (!in_array($driver, ['mysql', 'mariadb'], true)) {
+                return;
+            }
+
+            $indexes = DB::select('SHOW INDEX FROM `deduction_categories` WHERE Non_unique = 0');
+            $byKeyName = [];
+            foreach ($indexes as $idx) {
+                $keyName = $idx->Key_name ?? '';
+                if ($keyName === 'PRIMARY') {
+                    continue;
+                }
+                $byKeyName[$keyName][] = $idx->Column_name ?? '';
+            }
+
+            $hasCompositeUnique = false;
+            foreach ($byKeyName as $keyName => $cols) {
+                if ($cols === ['code']) {
+                    DB::statement("ALTER TABLE `deduction_categories` DROP INDEX `{$keyName}`");
+                }
+                if ($cols === ['dairy_id', 'code']) {
+                    $hasCompositeUnique = true;
+                }
+            }
+
+            if (!$hasCompositeUnique) {
+                DB::statement('ALTER TABLE `deduction_categories` ADD UNIQUE INDEX `deduction_categories_dairy_code_unique` (`dairy_id`, `code`)');
+            }
+        } catch (\Throwable $e) {
+            // Ignore if already migrated or lacking DDL privileges
+        }
+    }
+
+    /**
      * Resiliently ensure deduction_categories table exists and default data is seeded
      */
     public static function ensureTableExistsAndSeeded(): void
@@ -32,14 +84,19 @@ class DeductionCategory extends Model
             if (!Schema::hasTable('deduction_categories')) {
                 Schema::create('deduction_categories', function (Blueprint $table) {
                     $table->id();
+                    $table->unsignedBigInteger('dairy_id')->default(1)->index();
                     $table->string('name');
                     $table->string('name_hi')->nullable();
-                    $table->string('code')->unique();
+                    $table->string('code');
                     $table->text('description')->nullable();
                     $table->string('status', 20)->default('active'); // active, inactive
                     $table->unsignedBigInteger('created_by')->nullable();
                     $table->timestamps();
+                    $table->unique(['dairy_id', 'code'], 'deduction_categories_dairy_code_unique');
                 });
+                self::$uniqueScopeChecked = true;
+            } else {
+                self::ensurePerDairyCodeUnique();
             }
 
             // Seed default categories if table is empty

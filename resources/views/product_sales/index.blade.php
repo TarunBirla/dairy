@@ -910,8 +910,8 @@ function saleProductManager() {
             unit: 'kg',
             quantity: '',
             rate: '',
-            is_paid: 1,
-            paid_amount: '',
+            is_paid: 0,
+            paid_amount: 0,
             payment_mode: 'Cash',
             remarks: ''
         },
@@ -1052,8 +1052,8 @@ function saleProductManager() {
                 unit: 'kg',
                 quantity: '',
                 rate: '',
-                is_paid: 1,
-                paid_amount: '',
+                is_paid: 0,
+                paid_amount: 0,
                 payment_mode: 'Cash',
                 remarks: ''
             };

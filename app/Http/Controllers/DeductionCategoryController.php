@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use App\Models\DeductionCategory;
 use App\Models\FarmerDeduction;
 use App\Models\AuditLog;
@@ -60,26 +61,37 @@ class DeductionCategoryController extends Controller
      */
     public function store(Request $request)
     {
+        DeductionCategory::ensurePerDairyCodeUnique();
+        $dairyId = DeductionCategory::resolveCurrentDairyId() ?? Auth::user()?->dairy_id ?? 1;
+
+        if ($request->filled('code')) {
+            $request->merge(['code' => Str::slug((string) $request->input('code'), '_')]);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:150',
             'name_hi' => 'nullable|string|max:150',
-            'code' => 'nullable|string|max:100|unique:deduction_categories,code',
+            'code' => [
+                'nullable',
+                'string',
+                'max:100',
+                Rule::unique('deduction_categories', 'code')->where(fn ($q) => $q->where('dairy_id', $dairyId)),
+            ],
             'description' => 'nullable|string|max:500',
             'status' => 'required|in:active,inactive',
         ]);
 
         if (empty($validated['code'])) {
-            $baseCode = Str::slug($validated['name'], '_');
+            $baseCode = Str::slug($validated['name'], '_') ?: 'category';
             $code = $baseCode;
             $counter = 1;
             while (DeductionCategory::where('code', $code)->exists()) {
                 $code = $baseCode . '_' . $counter++;
             }
             $validated['code'] = $code;
-        } else {
-            $validated['code'] = Str::slug($validated['code'], '_');
         }
 
+        $validated['dairy_id'] = $dairyId;
         $validated['created_by'] = Auth::id();
 
         $category = DeductionCategory::create($validated);
@@ -93,15 +105,27 @@ class DeductionCategoryController extends Controller
      */
     public function update(Request $request, DeductionCategory $deductionCategory)
     {
+        DeductionCategory::ensurePerDairyCodeUnique();
+        $dairyId = $deductionCategory->dairy_id ?? DeductionCategory::resolveCurrentDairyId() ?? Auth::user()?->dairy_id ?? 1;
+
+        if ($request->filled('code')) {
+            $request->merge(['code' => Str::slug((string) $request->input('code'), '_')]);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:150',
             'name_hi' => 'nullable|string|max:150',
-            'code' => "required|string|max:100|unique:deduction_categories,code,{$deductionCategory->id}",
+            'code' => [
+                'required',
+                'string',
+                'max:100',
+                Rule::unique('deduction_categories', 'code')
+                    ->where(fn ($q) => $q->where('dairy_id', $dairyId))
+                    ->ignore($deductionCategory->id),
+            ],
             'description' => 'nullable|string|max:500',
             'status' => 'required|in:active,inactive',
         ]);
-
-        $validated['code'] = Str::slug($validated['code'], '_');
 
         $deductionCategory->update($validated);
         AuditLog::log("Updated Deduction Category {$deductionCategory->name}", 'DeductionCategory', $deductionCategory->id);
