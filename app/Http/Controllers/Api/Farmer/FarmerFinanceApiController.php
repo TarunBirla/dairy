@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Farmer;
 
+use App\Models\Dairy;
 use App\Models\FarmerAdvance;
 use App\Models\FarmerDeduction;
 use App\Models\FarmerInvoice;
@@ -9,6 +10,7 @@ use App\Models\FarmerLoan;
 use App\Models\FarmerSettlement;
 use App\Models\FarmerWalletTransaction;
 use App\Models\MilkCollection;
+use App\Models\SystemSetting;
 use App\Services\FarmerAccountingService;
 use App\Services\FarmerWalletService;
 use Illuminate\Http\Request;
@@ -94,12 +96,108 @@ class FarmerFinanceApiController extends BaseFarmerApiController
             ->orderBy('shift')
             ->get();
 
+        $catBreakdown = method_exists($invoice, 'getCategoryDeductionsBreakdown')
+            ? $invoice->getCategoryDeductionsBreakdown()
+            : [];
+
+        $totalRemainingDebt = 0.0;
+        $totalDeposits = 0.0;
+        $deductionRows = [];
+
+        foreach ($catBreakdown as $b) {
+            $cName = $b['name'] ?? 'Deduction';
+            $orig = (float) ($b['original_balance'] ?? 0);
+            $ded = (float) ($b['deducted_amount'] ?? 0);
+            $rem = (float) ($b['remaining_balance'] ?? 0);
+            $isWallet = !empty($b['is_wallet']);
+            $cLower = strtolower($cName);
+
+            $isDeposit = str_contains($cLower, 'grocery')
+                || str_contains($cLower, 'tds')
+                || str_contains($cLower, 'deposit')
+                || str_contains($cLower, 'anamat');
+
+            if ($isDeposit) {
+                $depAmt = $orig > 0 ? $orig : $ded;
+                $deductionRows[] = [
+                    'type' => $cName,
+                    'total_balance' => $orig > 0 ? number_format($orig, 2) : '-',
+                    'deduction' => number_format($ded, 2),
+                    'balance' => '-',
+                    'deposit' => $depAmt > 0 ? number_format($depAmt, 2) : '-',
+                ];
+                $totalDeposits += $depAmt;
+            } else {
+                $isDebt = $orig > 0
+                    || str_contains($cLower, 'advance')
+                    || str_contains($cLower, 'loan')
+                    || str_contains($cLower, 'feed')
+                    || str_contains($cLower, 'food')
+                    || $isWallet;
+
+                if ($isDebt && $orig > 0) {
+                    $totalRemainingDebt += $rem;
+                    $deductionRows[] = [
+                        'type' => $cName,
+                        'total_balance' => '-' . number_format($orig, 2),
+                        'deduction' => number_format($ded, 2),
+                        'balance' => $rem > 0 ? '-' . number_format($rem, 2) : '-',
+                        'deposit' => '-',
+                    ];
+                } else {
+                    $deductionRows[] = [
+                        'type' => $cName,
+                        'total_balance' => '-',
+                        'deduction' => number_format($ded, 2),
+                        'balance' => '-',
+                        'deposit' => '-',
+                    ];
+                }
+            }
+        }
+
+        if ((float) ($farmer->anamat ?? 0) > 0 && !collect($deductionRows)->contains(fn ($r) => str_contains(strtolower($r['type']), 'anamat'))) {
+            $anamatVal = (float) $farmer->anamat;
+            $deductionRows[] = [
+                'type' => 'Deposit / Anamat',
+                'total_balance' => number_format($anamatVal, 2),
+                'deduction' => '0.00',
+                'balance' => '-',
+                'deposit' => number_format($anamatVal, 2),
+            ];
+            $totalDeposits += $anamatVal;
+        }
+
+        $dairy = $farmer->dairy ?? ($farmer->dairy_id ? Dairy::find($farmer->dairy_id) : null);
+        $billingInfoRaw = [];
+        try {
+            $setting = SystemSetting::where('dairy_id', $farmer->dairy_id)
+                ->where('key', 'center_billing_info')
+                ->first();
+            $billingInfoRaw = $setting ? (json_decode($setting->value ?? '{}', true) ?: []) : [];
+        } catch (\Throwable $e) {}
+
+        $dairyName = $billingInfoRaw['name'] ?? ($dairy?->name ?? 'SmartDairyWala');
+        $dairyAddress = $billingInfoRaw['address'] ?? trim(implode(', ', array_filter([$dairy?->address, $dairy?->city, $dairy?->state]))) ?: '-';
+        $dairyPhone = $billingInfoRaw['phone'] ?? ($dairy?->phone ?? '-');
+        $contactPerson = $dairy?->owner_name ?? $dairyName;
+
         return response()->json([
             'success' => true,
             'data' => [
                 'invoice' => $invoice,
                 'farmer' => $this->formatFarmerProfile($farmer),
                 'collections' => $collections,
+                'deductions_breakdown' => $catBreakdown,
+                'print_meta' => [
+                    'dairy_name' => $dairyName,
+                    'dairy_address' => $dairyAddress,
+                    'dairy_phone' => $dairyPhone,
+                    'contact_person' => $contactPerson,
+                    'deduction_rows' => $deductionRows,
+                    'total_remaining_debt' => round($totalRemainingDebt, 2),
+                    'total_deposits' => round($totalDeposits, 2),
+                ],
             ],
         ]);
     }
@@ -184,15 +282,30 @@ class FarmerFinanceApiController extends BaseFarmerApiController
             $wallet->recalculateBalance();
         }
 
-        $transactions = $wallet
+        $txQuery = $wallet
             ? FarmerWalletTransaction::where('wallet_id', $wallet->id)
-                ->orderByDesc('id')
-                ->take(100)
-                ->get()
+            : null;
+        if ($txQuery) {
+            if ($request->filled('start_date')) {
+                $txQuery->whereDate('created_at', '>=', $request->start_date);
+            }
+            if ($request->filled('end_date')) {
+                $txQuery->whereDate('created_at', '<=', $request->end_date);
+            }
+        }
+        $transactions = $txQuery
+            ? $txQuery->orderByDesc('id')->take(100)->get()
             : collect();
 
-        $deductions = FarmerDeduction::withoutGlobalScope('dairy_scope')
-            ->where('farmer_id', $farmer->id)
+        $dedQuery = FarmerDeduction::withoutGlobalScope('dairy_scope')
+            ->where('farmer_id', $farmer->id);
+        if ($request->filled('start_date')) {
+            $dedQuery->whereDate('entry_date', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $dedQuery->whereDate('entry_date', '<=', $request->end_date);
+        }
+        $deductions = $dedQuery
             ->orderByDesc('entry_date')
             ->orderByDesc('id')
             ->take(100)
