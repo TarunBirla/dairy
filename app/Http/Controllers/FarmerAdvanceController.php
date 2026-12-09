@@ -89,6 +89,8 @@ class FarmerAdvanceController extends Controller
      */
     public function index(Request $request)
     {
+        \App\Services\FarmerWalletService::cleanupOrphanInvoiceRepayments();
+
         $startDate = $request->filled('start_date') ? $request->start_date : null;
         $endDate = $request->filled('end_date') ? $request->end_date : null;
 

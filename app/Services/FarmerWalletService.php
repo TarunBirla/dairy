@@ -317,8 +317,10 @@ class FarmerWalletService
                     }
                 }
 
-                // 1b. Sync Advance Repayments (Debits) + ensure Passbook Ledger entry exists
+                // 1b. Clean up orphan invoice-deduction repayments (from deleted/reverted invoices) & sync valid repayments
                 if (Schema::hasTable('farmer_advance_repayments')) {
+                    self::cleanupOrphanInvoiceRepayments($farmerModel->id, $lockedWallet->id);
+
                     $repayments = \App\Models\FarmerAdvanceRepayment::where('farmer_id', $farmerModel->id)
                         ->orderBy('repayment_date')
                         ->orderBy('id')
@@ -1099,29 +1101,79 @@ class FarmerWalletService
         DB::transaction(function () use ($invoice, $reason, $createdBy) {
             // A. Revert FarmerAdvance repayments
             if (Schema::hasTable('farmer_advances')) {
+                $revertedViaRepayment = 0.0;
+
+                // 1) Revert exact FarmerAdvanceRepayment rows created by this invoice (even if invoice->advance_deduction was 0/overwritten)
+                if (class_exists(\App\Models\FarmerAdvanceRepayment::class) && Schema::hasTable('farmer_advance_repayments')) {
+                    try {
+                        $invReps = \App\Models\FarmerAdvanceRepayment::where('farmer_id', $invoice->farmer_id)
+                            ->where('remark', 'like', "%Invoice #{$invoice->invoice_number}%")
+                            ->get();
+
+                        foreach ($invReps as $rep) {
+                            $repAmt = round((float) $rep->amount, 2);
+                            $adv = FarmerAdvance::find($rep->farmer_advance_id);
+                            if ($adv) {
+                                $adv->deducted_amount = round(max(0, (float) $adv->deducted_amount - $repAmt), 2);
+                                $revertedViaRepayment += $repAmt;
+                            }
+
+                            FarmerWalletTransaction::where('farmer_id', $invoice->farmer_id)
+                                ->where('reference_type', 'farmer_advance_repayments')
+                                ->where('reference_id', (string) $rep->id)
+                                ->delete();
+
+                            if (Schema::hasTable('farmer_ledgers')) {
+                                \App\Models\FarmerLedger::where('farmer_id', $invoice->farmer_id)
+                                    ->where('reference_type', 'advance_repayment')
+                                    ->where('reference_id', $rep->id)
+                                    ->delete();
+                            }
+
+                            $rep->delete();
+
+                            if ($adv) {
+                                $remainingPaid = (float) $adv->total_paid;
+                                $adv->status = $remainingPaid > 0 ? 'partially_deducted' : 'pending';
+                                if ($remainingPaid <= 0) {
+                                    $adv->paid_date = null;
+                                }
+                                $adv->save();
+                            }
+                        }
+                    } catch (\Throwable $e) {}
+                }
+
+                // 2) Fallback: if no tagged repayments were found, revert deducted_amount using invoice advance_deduction or breakdown
                 $advDeducted = (float) ($invoice->advance_deduction ?? 0);
-                if ($advDeducted > 0) {
+                if ($advDeducted <= 0 && is_array($invoice->wallet_deductions_breakdown)) {
+                    foreach ($invoice->wallet_deductions_breakdown as $bItem) {
+                        $bKey = strtolower((string) ($bItem['key'] ?? ''));
+                        $bCat = strtolower((string) ($bItem['category'] ?? ($bItem['name'] ?? '')));
+                        if ($bKey === 'advance' || str_contains($bCat, 'advance')) {
+                            $advDeducted += (float) ($bItem['deducted_amount'] ?? 0);
+                        }
+                    }
+                }
+
+                $remToRestore = round(max(0, $advDeducted - $revertedViaRepayment), 2);
+                if ($remToRestore > 0) {
                     $advances = FarmerAdvance::where('farmer_id', $invoice->farmer_id)
                         ->where('deducted_amount', '>', 0)
                         ->orderBy('id', 'desc')
                         ->get();
 
-                    $remToRestore = $advDeducted;
                     foreach ($advances as $adv) {
                         if ($remToRestore <= 0) break;
                         $restore = round(min($remToRestore, (float) $adv->deducted_amount), 2);
                         $adv->deducted_amount = round(max(0, (float) $adv->deducted_amount - $restore), 2);
-                        $adv->status = 'pending';
+                        $remainingPaid = (float) $adv->total_paid;
+                        $adv->status = $remainingPaid > 0 ? 'partially_deducted' : 'pending';
+                        if ($remainingPaid <= 0) {
+                            $adv->paid_date = null;
+                        }
                         $adv->save();
                         $remToRestore -= $restore;
-                    }
-
-                    if (class_exists(\App\Models\FarmerAdvanceRepayment::class)) {
-                        try {
-                            \App\Models\FarmerAdvanceRepayment::where('farmer_id', $invoice->farmer_id)
-                                ->where('remark', 'like', "%Invoice #{$invoice->invoice_number}%")
-                                ->delete();
-                        } catch (\Throwable $e) {}
                     }
                 }
             }
@@ -1248,5 +1300,69 @@ class FarmerWalletService
                 'restored_balance' => $runningBalance,
             ]);
         });
+    }
+
+    /**
+     * Clean up orphan Invoice Deduction repayments when their invoice was deleted or reverted to pending.
+     */
+    public static function cleanupOrphanInvoiceRepayments(?int $farmerId = null, ?int $walletId = null): void
+    {
+        try {
+            if (!Schema::hasTable('farmer_advance_repayments') || !Schema::hasTable('farmer_invoices')) {
+                return;
+            }
+
+            $q = \App\Models\FarmerAdvanceRepayment::where('payment_mode', 'Invoice Deduction')
+                ->where('remark', 'like', 'Deducted in Invoice #%');
+            if ($farmerId) {
+                $q->where('farmer_id', $farmerId);
+            }
+
+            $reps = $q->get();
+            foreach ($reps as $rep) {
+                if (!preg_match('/Invoice #([A-Za-z0-9\-]+)/', (string) $rep->remark, $m)) {
+                    continue;
+                }
+                $inv = \App\Models\FarmerInvoice::where('farmer_id', $rep->farmer_id)
+                    ->where('invoice_number', $m[1])
+                    ->first();
+
+                if ($inv && $inv->status !== 'pending') {
+                    continue;
+                }
+
+                $repAmt = round((float) $rep->amount, 2);
+                $adv = FarmerAdvance::find($rep->farmer_advance_id);
+
+                $txQuery = FarmerWalletTransaction::where('farmer_id', $rep->farmer_id)
+                    ->where('reference_type', 'farmer_advance_repayments')
+                    ->where('reference_id', (string) $rep->id);
+                if ($walletId) {
+                    $txQuery->where('wallet_id', $walletId);
+                }
+                $txQuery->delete();
+
+                if (Schema::hasTable('farmer_ledgers')) {
+                    \App\Models\FarmerLedger::where('farmer_id', $rep->farmer_id)
+                        ->where('reference_type', 'advance_repayment')
+                        ->where('reference_id', $rep->id)
+                        ->delete();
+                }
+
+                $rep->delete();
+
+                if ($adv) {
+                    $adv->deducted_amount = round(max(0, (float) $adv->deducted_amount - $repAmt), 2);
+                    $remainingPaid = (float) $adv->total_paid;
+                    $adv->status = $remainingPaid > 0 ? 'partially_deducted' : 'pending';
+                    if ($remainingPaid <= 0) {
+                        $adv->paid_date = null;
+                    }
+                    $adv->save();
+                }
+            }
+        } catch (\Throwable $e) {
+            // Safe background cleanup
+        }
     }
 }
