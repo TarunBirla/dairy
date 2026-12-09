@@ -733,8 +733,8 @@
     <div class="bg-white rounded-xl border border-slate-200/80 shadow-xs overflow-hidden w-full max-w-full">
         
         <!-- White Card Header with Integrated Compact Filters (Matching Farmer List Theme) -->
-        <div class="px-3 py-1.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 shrink-0">
+        <div class="px-3 py-1.5 border-b border-slate-100 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
                 <h3 class="text-xs font-bold text-slate-900">
                     Milk Details / दूध संकलन सूची
                 </h3>
@@ -742,14 +742,14 @@
             </div>
 
             <!-- Compact Inline Filters inside Card Header -->
-            <form method="GET" action="{{ route('collections.index') }}" class="flex flex-wrap items-center gap-1 text-xs">
-                <div class="relative">
+            <form method="GET" action="{{ route('collections.index') }}" class="flex flex-wrap lg:flex-nowrap items-center gap-1 text-xs min-w-0">
+                <div class="relative shrink-0">
                     <i data-lucide="search" class="w-3 h-3 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2"></i>
                     <input type="text"
                            name="search"
                            value="{{ request('search') }}"
                            placeholder="Search farmer, code..."
-                           class="h-7 pl-6 pr-2 text-[11px] bg-slate-50 border border-slate-200 rounded-md text-slate-700 placeholder-slate-400 w-36 sm:w-40 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:bg-white transition">
+                           class="h-7 pl-6 pr-2 text-[11px] bg-slate-50 border border-slate-200 rounded-md text-slate-700 placeholder-slate-400 w-32 xl:w-36 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:bg-white transition">
                 </div>
 
                 <div x-data="{
@@ -761,10 +761,10 @@
                              if (m) this.iso = (m[3].length === 2 ? '20' + m[3] : m[3])+'-'+m[2]+'-'+m[1];
                              else if (!this.disp.trim()) this.iso = '';
                          }
-                     }" class="relative flex items-center">
+                     }" class="relative flex items-center shrink-0">
                     <input type="hidden" name="from_date" :value="iso">
                     <input type="text" x-model="disp" @input="onDisp()" placeholder="dd/mm/yy" maxlength="8" title="From Date (DD/MM/YY)"
-                           class="h-7 w-24 pl-1.5 pr-5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
+                           class="h-7 w-[88px] pl-1.5 pr-5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
                     <button type="button" @click="$refs.pkFrom.showPicker ? $refs.pkFrom.showPicker() : $refs.pkFrom.click()" class="absolute right-1 text-slate-400 hover:text-emerald-600 cursor-pointer" tabindex="-1">
                         <i data-lucide="calendar" class="w-3 h-3"></i>
                     </button>
@@ -780,30 +780,30 @@
                              if (m) this.iso = (m[3].length === 2 ? '20' + m[3] : m[3])+'-'+m[2]+'-'+m[1];
                              else if (!this.disp.trim()) this.iso = '';
                          }
-                     }" class="relative flex items-center">
+                     }" class="relative flex items-center shrink-0">
                     <input type="hidden" name="to_date" :value="iso">
                     <input type="text" x-model="disp" @input="onDisp()" placeholder="dd/mm/yy" maxlength="8" title="To Date (DD/MM/YY)"
-                           class="h-7 w-24 pl-1.5 pr-5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
+                           class="h-7 w-[88px] pl-1.5 pr-5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
                     <button type="button" @click="$refs.pkTo.showPicker ? $refs.pkTo.showPicker() : $refs.pkTo.click()" class="absolute right-1 text-slate-400 hover:text-emerald-600 cursor-pointer" tabindex="-1">
                         <i data-lucide="calendar" class="w-3 h-3"></i>
                     </button>
                     <input type="date" x-ref="pkTo" x-model="iso" @change="disp = toDisp(iso)" class="sr-only" tabindex="-1">
                 </div>
 
-                <select name="shift" class="h-7 px-1.5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
+                <select name="shift" style="width: auto;" class="h-7 !w-auto max-w-[108px] shrink-0 px-1.5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
                     <option value="">All Shifts</option>
                     <option value="morning" {{ request('shift') === 'morning' ? 'selected' : '' }}>☀️ Morning</option>
                     <option value="evening" {{ request('shift') === 'evening' ? 'selected' : '' }}>🌙 Evening</option>
                 </select>
 
-                <select name="milk_type" class="h-7 px-1.5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
+                <select name="milk_type" style="width: auto;" class="h-7 !w-auto max-w-[118px] shrink-0 px-1.5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
                     <option value="">All Milk Types</option>
                     <option value="cow" {{ request('milk_type') === 'cow' ? 'selected' : '' }}>🐄 Cow (CM)</option>
                     <option value="buffalo" {{ request('milk_type') === 'buffalo' ? 'selected' : '' }}>🐃 Buffalo</option>
                 </select>
 
                 @if(($collectionConfig['route_wise_collection'] ?? 'On') === 'On' && isset($routes) && $routes->count() > 0)
-                <select name="route_id" class="h-7 px-1.5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
+                <select name="route_id" style="width: auto;" class="h-7 !w-auto max-w-[115px] shrink-0 px-1.5 text-[11px] border border-slate-200 rounded-md bg-slate-50 focus:bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 transition">
                     <option value="">All Routes</option>
                     @foreach($routes as $rt)
                         <option value="{{ $rt->id }}" {{ (string) request('route_id') === (string) $rt->id ? 'selected' : '' }}>{{ $rt->name }}</option>
@@ -811,18 +811,18 @@
                 </select>
                 @endif
 
-                <button type="submit" class="h-7 px-2.5 text-[11px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md shadow-2xs transition flex items-center gap-1">
+                <button type="submit" class="h-7 px-2.5 shrink-0 whitespace-nowrap text-[11px] font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-md shadow-2xs transition flex items-center gap-1">
                     <i data-lucide="filter" class="w-3 h-3"></i>
                     <span>Apply</span>
                 </button>
 
                 @if(request()->anyFilled(['search', 'shift', 'milk_type', 'center_id', 'route_id', 'from_date', 'to_date']))
-                    <a href="{{ route('collections.index') }}" class="h-7 px-2 text-[11px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-md flex items-center transition">
+                    <a href="{{ route('collections.index') }}" class="h-7 px-2 shrink-0 whitespace-nowrap text-[11px] font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-md flex items-center transition">
                         Reset
                     </a>
                 @endif
 
-                <button type="submit" name="export" value="csv" class="h-7 inline-flex items-center gap-1 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-semibold rounded-md transition">
+                <button type="submit" name="export" value="csv" class="h-7 shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-[11px] font-semibold rounded-md transition">
                     <i data-lucide="download" class="w-3 h-3 text-emerald-600"></i>
                     <span>CSV</span>
                 </button>
