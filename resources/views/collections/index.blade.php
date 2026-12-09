@@ -37,6 +37,14 @@
             <span>Collections</span>
         </button>
 
+        @if(Route::has('collections.history'))
+        <a href="{{ route('collections.history') }}" 
+           class="px-4 py-2 rounded-xl text-xs transition inline-flex items-center gap-2 text-slate-600 hover:text-slate-900 font-semibold">
+            <i data-lucide="history" class="w-4 h-4 text-sky-600"></i>
+            <span>Collection History</span>
+        </a>
+        @endif
+
         @if($canSeeMilkSalesTab)
         <button type="button" 
                 @click="currentTopTab = 'milk_sales'" 

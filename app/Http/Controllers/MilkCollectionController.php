@@ -913,6 +913,120 @@ class MilkCollectionController extends Controller
     }
 
     /**
+     * Collection History (Table-only view with Date, Time, Route, Shift, Milk Type & Search filters)
+     */
+    public function history(Request $request)
+    {
+        $query = MilkCollection::with(['farmer.route', 'collectionCenter', 'operator']);
+
+        // Optional Date Range Filter (shows all history by default)
+        if ($request->filled('from_date') && $request->filled('to_date')) {
+            $query->whereBetween('collection_date', [$request->from_date, $request->to_date]);
+        } elseif ($request->filled('from_date')) {
+            $query->whereDate('collection_date', '>=', $request->from_date);
+        } elseif ($request->filled('to_date')) {
+            $query->whereDate('collection_date', '<=', $request->to_date);
+        }
+
+        // Optional Time Range Filter (on created_at time)
+        if ($request->filled('from_time')) {
+            $fromTime = strlen($request->from_time) === 5 ? $request->from_time . ':00' : $request->from_time;
+            $query->whereTime('created_at', '>=', $fromTime);
+        }
+        if ($request->filled('to_time')) {
+            $toTime = strlen($request->to_time) === 5 ? $request->to_time . ':59' : $request->to_time;
+            $query->whereTime('created_at', '<=', $toTime);
+        }
+
+        // Shift Filter
+        if ($request->filled('shift')) {
+            $query->where('shift', $request->shift);
+        }
+
+        // Route Filter
+        if ($request->filled('route_id')) {
+            $query->whereHas('farmer', function ($q) use ($request) {
+                $q->where('route_id', $request->route_id);
+            });
+        }
+
+        // Milk Type Filter
+        if ($request->filled('milk_type')) {
+            $query->where('milk_type', $request->milk_type);
+        }
+
+        // Search Filter
+        if ($request->filled('search')) {
+            $search = trim($request->search);
+            $query->where(function ($outer) use ($search) {
+                $outer->where('receipt_number', 'like', "%{$search}%")
+                      ->orWhereHas('farmer', function ($q) use ($search) {
+                          $q->where('name', 'like', "%{$search}%")
+                            ->orWhere('farmer_code', 'like', "%{$search}%")
+                            ->orWhere('phone', 'like', "%{$search}%");
+                      });
+            });
+        }
+
+        // CSV Export Support
+        if ($request->get('export') === 'csv') {
+            $rows = (clone $query)->orderByDesc('collection_date')->orderByDesc('id')->get();
+            $filename = 'collection_history_' . date('Y_m_d_His') . '.csv';
+            $headers = [
+                'Content-Type' => 'text/csv',
+                'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+            ];
+            $callback = function () use ($rows) {
+                $out = fopen('php://output', 'w');
+                fputcsv($out, ['Receipt No', 'Date', 'Time', 'Farmer Code', 'Farmer Name', 'Route', 'Shift', 'Milk Type', 'Ltr', 'FAT (%)', 'CLR', 'SNF (%)', 'Rate (Rs)', 'Amount (Rs)']);
+                foreach ($rows as $r) {
+                    fputcsv($out, [
+                        $r->receipt_number,
+                        $r->collection_date ? $r->collection_date->format('d/m/Y') : '',
+                        $r->created_at ? $r->created_at->format('h:i A') : '',
+                        $r->farmer->farmer_code ?? '',
+                        $r->farmer->name ?? '',
+                        $r->farmer->route->name ?? '',
+                        ucfirst($r->shift),
+                        ucfirst($r->milk_type),
+                        $r->quantity_liters,
+                        $r->fat,
+                        $r->clr ?? '',
+                        $r->snf,
+                        $r->applied_rate,
+                        $r->net_amount,
+                    ]);
+                }
+                fclose($out);
+            };
+            return response()->stream($callback, 200, $headers);
+        }
+
+        $totalLiters = (float) (clone $query)->sum('quantity_liters');
+        $totalAmount = (float) (clone $query)->sum('net_amount');
+        $avgFat = (float) ((clone $query)->avg('fat') ?? 0);
+        $avgSnf = (float) ((clone $query)->avg('snf') ?? 0);
+
+        $collections = $query->orderByDesc('collection_date')
+            ->orderByDesc('id')
+            ->paginate(min(500, max(10, (int) $request->get('per_page', 25))))
+            ->withQueryString();
+
+        $routes = \App\Models\DeliveryRoute::orderBy('name')->get();
+        $collectionConfig = $this->getCollectionConfig();
+
+        return view('collections.history', compact(
+            'collections',
+            'routes',
+            'collectionConfig',
+            'totalLiters',
+            'totalAmount',
+            'avgFat',
+            'avgSnf'
+        ));
+    }
+
+    /**
      * Dedicated create page (redirects to modal or standalone)
      */
     public function create()

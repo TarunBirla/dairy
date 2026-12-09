@@ -1567,6 +1567,7 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
     // Milk Procurement & Collection
     Route::prefix('collections')->name('collections.')->group(function () {
         Route::get('/', [MilkCollectionController::class, 'index'])->name('index');
+        Route::get('/history', [MilkCollectionController::class, 'history'])->name('history');
         Route::get('/create', [MilkCollectionController::class, 'create'])->name('create');
         Route::get('/check-duplicate', [MilkCollectionController::class, 'checkDuplicate'])->name('check-duplicate');
         Route::post('/', [MilkCollectionController::class, 'store'])->name('store');
