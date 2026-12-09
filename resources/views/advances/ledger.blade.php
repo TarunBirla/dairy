@@ -175,7 +175,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="13" class="py-8 text-center text-slate-400">
+                            <td colspan="12" class="py-8 text-center text-slate-400">
                                 No advance entries on record for this farmer.
                             </td>
                         </tr>
@@ -193,7 +193,6 @@
                             <td class="py-3 px-3">Rs. {{ number_format($totalAdvance, 2) }}</td>
                             <td class="py-3 px-3 text-emerald-700">Rs. {{ number_format($totalPaid, 2) }}</td>
                             <td class="py-3 px-3">-</td>
-                            <td class="py-3 px-3">-</td>
                             <td class="py-3 px-3">Rs. {{ number_format($totalPrincipal, 2) }}</td>
                             <td class="py-3 px-3">Rs. {{ number_format($totalInterest, 2) }}</td>
                             <td class="py-3 px-3 text-rose-600">Rs. {{ number_format($totalBalance, 2) }}</td>
@@ -205,6 +204,50 @@
             </table>
         </div>
     </div>
+
+    @php
+        $allRepayments = $advances->flatMap(function ($adv) {
+            return $adv->repayments->map(function ($rep) use ($adv) {
+                $rep->voucher_no = $adv->voucher_no ?: str_pad($adv->id, 3, '0', STR_PAD_LEFT);
+                return $rep;
+            });
+        })->sortByDesc('repayment_date')->values();
+    @endphp
+
+    @if($allRepayments->count() > 0)
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+            <h4 class="text-xs font-bold text-slate-800">Repayment History / प्राप्त भुगतान विवरण ({{ $allRepayments->count() }})</h4>
+            <span class="text-xs font-bold text-emerald-700">Total Received: Rs. {{ number_format($allRepayments->sum('amount'), 2) }}</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-600">
+                <thead class="bg-slate-50 border-b border-slate-200/80 text-[11px] font-bold text-slate-600">
+                    <tr>
+                        <th class="py-2.5 px-3 w-12 text-center">SrNo</th>
+                        <th class="py-2.5 px-3">Repayment Date</th>
+                        <th class="py-2.5 px-3">Voucher</th>
+                        <th class="py-2.5 px-3">Payment Mode</th>
+                        <th class="py-2.5 px-3">Remark</th>
+                        <th class="py-2.5 px-3 text-right">Received Amount</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @foreach($allRepayments as $rIdx => $rep)
+                        <tr class="hover:bg-slate-50/60">
+                            <td class="py-2 px-3 text-center text-slate-500">{{ $rIdx + 1 }}</td>
+                            <td class="py-2 px-3 font-mono text-slate-800">{{ $rep->repayment_date ? \Carbon\Carbon::parse($rep->repayment_date)->format('d/m/y') : '—' }}</td>
+                            <td class="py-2 px-3 font-mono font-bold text-slate-900">#{{ $rep->voucher_no }}</td>
+                            <td class="py-2 px-3">{{ $rep->payment_mode ?: 'Cash' }}</td>
+                            <td class="py-2 px-3 text-slate-600">{{ $rep->remark ?: '—' }}</td>
+                            <td class="py-2 px-3 text-right font-mono font-bold text-emerald-700">Rs. {{ number_format($rep->amount, 2) }}</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @endif
 
     <!-- Modal: Receive Payment for this farmer -->
     <div x-show="showReceiveModal" 
