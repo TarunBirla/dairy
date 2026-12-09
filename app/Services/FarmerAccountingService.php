@@ -76,11 +76,11 @@ class FarmerAccountingService
         $activeLoanCount = 0;
         try {
             if (Schema::hasTable('farmer_advances')) {
-                $advances = FarmerAdvance::where('farmer_id', $farmerId)
-                    ->where('status', '!=', 'recovered')
-                    ->get();
-                $activeLoanCount = $advances->count();
-                $activeLoanBalance = round((float) $advances->sum(fn($a) => (float) ($a->principal_balance ?? ($a->amount - $a->paid_amount - $a->deducted_amount))), 2);
+                $allAdvances = FarmerAdvance::where('farmer_id', $farmerId)->get();
+                $activeLoanCount = $allAdvances->where('status', '!=', 'recovered')->count();
+                $totalIssued = (float) $allAdvances->sum('amount');
+                $totalRepaid = (float) $allAdvances->sum(fn($a) => (float) $a->total_paid);
+                $activeLoanBalance = max(0.0, round($totalIssued - $totalRepaid, 2));
             }
         } catch (\Throwable $e) {}
 

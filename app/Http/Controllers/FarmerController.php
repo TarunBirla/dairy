@@ -326,7 +326,11 @@ class FarmerController extends Controller
         $farmer->recalculateBalance();
         $farmer->load(['collectionCenter', 'rateChart', 'route', 'advances', 'settlements']);
         $collections = MilkCollection::where('farmer_id', $farmer->id)->latest()->take(20)->get();
-        $ledgers = FarmerLedger::where('farmer_id', $farmer->id)->latest()->take(30)->get();
+        $ledgers = FarmerLedger::where('farmer_id', $farmer->id)
+            ->orderByDesc('transaction_date')
+            ->orderByDesc('id')
+            ->take(30)
+            ->get();
         $advances = FarmerAdvance::where('farmer_id', $farmer->id)->latest()->get();
 
         $totalMilkLiters = MilkCollection::where('farmer_id', $farmer->id)->sum('quantity_liters');
