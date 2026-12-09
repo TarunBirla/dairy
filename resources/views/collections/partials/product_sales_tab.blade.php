@@ -65,7 +65,7 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Unit</label>
-                    <input type="text" name="unit" id="tabProdUnit" value="kg" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-indigo-500 outline-none font-medium">
+                    <input type="text" name="unit" id="tabProdUnit" value="kg" readonly class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-100 text-slate-700 cursor-not-allowed outline-none font-medium">
                 </div>
             </div>
 
@@ -88,7 +88,7 @@
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Payment Mode</label>
-                    <select name="payment_mode" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white outline-none font-medium">
+                    <select name="payment_mode" id="tabProdPaymentMode" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-slate-50 focus:bg-white outline-none font-medium">
                         <option value="Cash">Cash</option>
                         <option value="Ledger">Deduct from Milk / Ledger</option>
                         <option value="UPI">UPI</option>
@@ -187,12 +187,23 @@
         const opt = select.options[select.selectedIndex];
         const nameInput = document.getElementById('tabProdFarmerName');
         const codeInput = document.getElementById('tabProdFarmerCode');
-        if (opt && opt.value) {
+        const payModeSelect = document.getElementById('tabProdPaymentMode');
+        const hasFarmer = !!(select && select.value);
+
+        if (hasFarmer && opt) {
             if (nameInput) nameInput.value = opt.dataset.name || '';
             if (codeInput) codeInput.value = opt.dataset.code || '';
         } else {
             if (nameInput) nameInput.value = 'Walk-in Customer';
             if (codeInput) codeInput.value = '';
+        }
+
+        if (payModeSelect) {
+            const targetMode = hasFarmer ? 'Ledger' : 'Cash';
+            payModeSelect.value = targetMode;
+            if (payModeSelect.tomselect) {
+                payModeSelect.tomselect.setValue(targetMode, true);
+            }
         }
     }
 
