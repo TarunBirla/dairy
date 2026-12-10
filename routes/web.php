@@ -49,6 +49,7 @@ Route::get('/', [WebsiteController::class, 'home'])->name('home');
 Route::get('/about', [WebsiteController::class, 'about'])->name('about');
 Route::get('/products-catalogue', [WebsiteController::class, 'products'])->name('products.frontend');
 Route::get('/contact', [WebsiteController::class, 'contact'])->name('contact');
+Route::get('/privacy-policy', [WebsiteController::class, 'privacyPolicy'])->name('privacy-policy');
 
 // Public / Guest Auth Routes
 Route::get('login', [AuthController::class, 'showLogin'])->name('login');

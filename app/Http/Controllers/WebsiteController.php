@@ -37,6 +37,12 @@ class WebsiteController extends Controller
         return view('frontend.contact', compact('settings'));
     }
 
+    public function privacyPolicy()
+    {
+        $settings = WebsiteSetting::pluck('value', 'key');
+        return view('frontend.privacy-policy', compact('settings'));
+    }
+
     // Admin Website CMS
     public function banners()
     {
