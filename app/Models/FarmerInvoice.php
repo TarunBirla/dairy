@@ -617,4 +617,21 @@ class FarmerInvoice extends Model
 
         return $feeds;
     }
+
+    /**
+     * Generate a globally unique invoice number (BILL-XXXX) across all dairies.
+     */
+    public static function generateNextInvoiceNumber(): string
+    {
+        $maxId = (int) (\Illuminate\Support\Facades\DB::table('farmer_invoices')->max('id') ?? 0);
+        $nextNum = $maxId + 101;
+        $invNum = 'BILL-' . str_pad((string) $nextNum, 4, '0', STR_PAD_LEFT);
+
+        while (\Illuminate\Support\Facades\DB::table('farmer_invoices')->where('invoice_number', $invNum)->exists()) {
+            $nextNum++;
+            $invNum = 'BILL-' . str_pad((string) $nextNum, 4, '0', STR_PAD_LEFT);
+        }
+
+        return $invNum;
+    }
 }

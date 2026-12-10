@@ -934,7 +934,7 @@ class FarmerInvoiceController extends Controller
                     ->delete();
                 $targetInvoice = $existing;
             } else {
-                $invNum = 'BILL-' . str_pad((FarmerInvoice::max('id') + 101), 4, '0', STR_PAD_LEFT);
+                $invNum = FarmerInvoice::generateNextInvoiceNumber();
                 $targetInvoice = FarmerInvoice::create(array_merge($metrics, [
                     'farmer_id' => $farmer->id,
                     'period_start' => $effStartDate,
