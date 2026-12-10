@@ -238,6 +238,7 @@ class FarmerWalletService
         }
 
         self::cleanupDuplicateAdvanceTransactions($farmerModel);
+        self::cleanupDuplicateFeedTransactions($farmerModel);
         $wallet = self::getOrCreateWallet($farmerModel);
 
         try {
@@ -1300,6 +1301,73 @@ class FarmerWalletService
                 'restored_balance' => $runningBalance,
             ]);
         });
+    }
+
+    /**
+     * Clean up duplicate Cattle Feed / Product Sale wallet credits
+     * (e.g. unlinked 'Product/Feed Sale #' or 'Opening Outstanding' alongside 'product_sales' rows).
+     */
+    public static function cleanupDuplicateFeedTransactions(Farmer|int $farmer): void
+    {
+        $farmerId = $farmer instanceof Farmer ? $farmer->id : (int) $farmer;
+        $wallet = FarmerWallet::where('farmer_id', $farmerId)->first();
+        if (!$wallet) return;
+
+        try {
+            DB::transaction(function () use ($wallet, $farmerId) {
+                $actualFeedDue = 0.0;
+                if (Schema::hasTable('product_sales')) {
+                    $farmerModel = Farmer::find($farmerId);
+                    $farmerCode = $farmerModel ? $farmerModel->farmer_code : null;
+                    $actualFeedDue = round((float) ProductSale::where(function ($q) use ($farmerId, $farmerCode) {
+                        $q->where('farmer_id', $farmerId);
+                        if (!empty($farmerCode)) {
+                            $q->orWhere('farmer_code', $farmerCode);
+                        }
+                    })->where('remaining_amount', '>', 0)->sum('remaining_amount'), 2);
+                }
+
+                $feedCredits = FarmerWalletTransaction::where('wallet_id', $wallet->id)
+                    ->where('transaction_type', FarmerWalletTransaction::TYPE_CREDIT)
+                    ->where('category', 'like', '%Feed%')
+                    ->orderBy('id')
+                    ->get();
+
+                $feedDebitsSum = (float) FarmerWalletTransaction::where('wallet_id', $wallet->id)
+                    ->whereIn('transaction_type', [FarmerWalletTransaction::TYPE_DEBIT, FarmerWalletTransaction::TYPE_REVERSAL])
+                    ->where('category', 'like', '%Feed%')
+                    ->sum('amount');
+
+                $netFeedInWallet = round((float) $feedCredits->sum('amount') - $feedDebitsSum, 2);
+                if ($netFeedInWallet <= $actualFeedDue + 0.01) {
+                    return;
+                }
+
+                $excess = round($netFeedInWallet - $actualFeedDue, 2);
+
+                // Remove unlinked duplicate credits (Opening Outstanding or manual Product/Feed Sale #) first
+                $unlinkedDuplicates = $feedCredits->filter(function ($tx) {
+                    return empty($tx->reference_id)
+                        && (
+                            str_contains((string) $tx->remarks, 'Opening Outstanding')
+                            || str_contains((string) $tx->remarks, 'Product/Feed Sale #')
+                        );
+                });
+
+                foreach ($unlinkedDuplicates as $dup) {
+                    if ($excess <= 0.01) break;
+                    $amt = round((float) $dup->amount, 2);
+                    if ($amt <= $excess + 0.01) {
+                        $dup->delete();
+                        $excess = round($excess - $amt, 2);
+                    }
+                }
+
+                $wallet->recalculateBalance();
+            });
+        } catch (\Throwable $e) {
+            // Safe background cleanup
+        }
     }
 
     /**

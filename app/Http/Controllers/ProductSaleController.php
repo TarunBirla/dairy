@@ -315,16 +315,24 @@ class ProductSaleController extends Controller
             $createdSales[] = $sale;
         }
 
-        // Synchronize unpaid cattle feed / product credit with Farmer Deduction Wallet
+        // Synchronize unpaid cattle feed / product credit with Farmer Deduction Wallet (linked per ProductSale ID)
         if ($farmer && $totalRemainingAmount > 0) {
             try {
-                \App\Services\FarmerWalletService::addDeduction(
-                    $farmer,
-                    'Cattle Feed',
-                    $totalRemainingAmount,
-                    "Product/Feed Sale #{$baseSaleNumber}",
-                    Auth::id()
-                );
+                foreach ($createdSales as $cSale) {
+                    $remAmt = round((float) $cSale->remaining_amount, 2);
+                    if ($remAmt <= 0) {
+                        continue;
+                    }
+                    \App\Services\FarmerWalletService::addDeduction(
+                        $farmer,
+                        'Cattle Feed',
+                        $remAmt,
+                        "Store Sale #{$cSale->sale_number} ({$cSale->product_name})",
+                        Auth::id(),
+                        'product_sales',
+                        (string) $cSale->id
+                    );
+                }
                 $farmer->recalculateBalance();
             } catch (\Throwable $e) {}
         }
