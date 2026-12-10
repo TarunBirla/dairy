@@ -373,4 +373,80 @@ class FarmerServicesApiController extends BaseFarmerApiController
             'message' => 'Notification marked as read.',
         ]);
     }
+
+    /**
+     * POST /api/v1/farmer/notifications/read-all
+     */
+    public function markAllNotificationsRead(Request $request)
+    {
+        $this->resolveAuthenticatedFarmer($request);
+
+        Notification::withoutGlobalScope('dairy_scope')
+            ->where('user_id', $request->user()->id)
+            ->where('is_archived', false)
+            ->where('is_read', false)
+            ->update([
+                'is_read' => true,
+                'read_at' => now(),
+                'status' => 'read',
+            ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'All notifications marked as read.',
+        ]);
+    }
+
+    /**
+     * DELETE /api/v1/farmer/notifications/{id}
+     */
+    public function deleteNotification(Request $request, int $id)
+    {
+        $this->resolveAuthenticatedFarmer($request);
+
+        $notification = Notification::withoutGlobalScope('dairy_scope')
+            ->where('user_id', $request->user()->id)
+            ->where('is_archived', false)
+            ->find($id);
+
+        if (!$notification) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Notification not found.',
+            ], 404);
+        }
+
+        $notification->update([
+            'is_archived' => true,
+            'is_read' => true,
+            'read_at' => $notification->read_at ?? now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Notification deleted.',
+        ]);
+    }
+
+    /**
+     * DELETE /api/v1/farmer/notifications
+     */
+    public function clearAllNotifications(Request $request)
+    {
+        $this->resolveAuthenticatedFarmer($request);
+
+        Notification::withoutGlobalScope('dairy_scope')
+            ->where('user_id', $request->user()->id)
+            ->where('is_archived', false)
+            ->update([
+                'is_archived' => true,
+                'is_read' => true,
+                'read_at' => now(),
+            ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'All notifications cleared.',
+        ]);
+    }
 }

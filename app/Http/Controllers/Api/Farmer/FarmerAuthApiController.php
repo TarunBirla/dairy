@@ -173,12 +173,64 @@ class FarmerAuthApiController extends BaseFarmerApiController
     }
 
     /**
+     * POST /api/v1/farmer/auth/fcm-token
+     * Store or refresh the authenticated farmer's Firebase Cloud Messaging token.
+     */
+    public function updateFcmToken(Request $request)
+    {
+        $this->resolveAuthenticatedFarmer($request);
+
+        $validated = $request->validate([
+            'fcm_token' => 'required|string|min:20|max:512',
+        ]);
+
+        $user = $request->user();
+        $user->forceFill([
+            'fcm_token' => $validated['fcm_token'],
+            'fcm_token_updated_at' => now(),
+        ])->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'FCM token saved successfully.',
+        ]);
+    }
+
+    /**
+     * DELETE /api/v1/farmer/auth/fcm-token
+     * Clear the authenticated farmer's FCM token (e.g., on logout).
+     */
+    public function clearFcmToken(Request $request)
+    {
+        $user = $request->user();
+        if ($user) {
+            $user->forceFill([
+                'fcm_token' => null,
+                'fcm_token_updated_at' => null,
+            ])->save();
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'FCM token cleared.',
+        ]);
+    }
+
+    /**
      * POST /api/v1/farmer/auth/logout
      */
     public function logout(Request $request)
     {
         $user = $request->user();
         if ($user) {
+            // Clear FCM token on logout so logged-out devices don't keep receiving alerts
+            if ($request->boolean('clear_fcm_token', true)) {
+                $user->forceFill([
+                    'fcm_token' => null,
+                    'fcm_token_updated_at' => null,
+                ])->save();
+            }
+
             if ($request->boolean('all_devices')) {
                 $user->tokens()->delete();
             } else {

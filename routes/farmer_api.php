@@ -25,6 +25,8 @@ Route::prefix('farmer')->group(function () {
         // Auth & Account
         Route::get('/auth/me', [FarmerAuthApiController::class, 'me']);
         Route::put('/auth/change-password', [FarmerAuthApiController::class, 'changePassword']);
+        Route::post('/auth/fcm-token', [FarmerAuthApiController::class, 'updateFcmToken']);
+        Route::delete('/auth/fcm-token', [FarmerAuthApiController::class, 'clearFcmToken']);
         Route::post('/auth/logout', [FarmerAuthApiController::class, 'logout']);
 
         // Dashboard & Profile
@@ -63,6 +65,9 @@ Route::prefix('farmer')->group(function () {
         Route::post('/support/{id}/reply', [FarmerServicesApiController::class, 'supportReply']);
 
         Route::get('/notifications', [FarmerServicesApiController::class, 'notifications']);
+        Route::post('/notifications/read-all', [FarmerServicesApiController::class, 'markAllNotificationsRead']);
         Route::post('/notifications/{id}/read', [FarmerServicesApiController::class, 'markNotificationRead']);
+        Route::delete('/notifications/{id}', [FarmerServicesApiController::class, 'deleteNotification']);
+        Route::delete('/notifications', [FarmerServicesApiController::class, 'clearAllNotifications']);
     });
 });

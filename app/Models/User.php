@@ -39,6 +39,8 @@ class User extends Authenticatable
         'two_factor_otp',
         'otp_expires_at',
         'password',
+        'fcm_token',
+        'fcm_token_updated_at',
     ];
 
     protected $hidden = [
