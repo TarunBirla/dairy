@@ -324,7 +324,7 @@ class FarmerInvoice extends Model
         $advRemaining = max(0, $loanOutstanding - $advDeductible);
 
         // 2. Feed / Product Outstanding
-        $feedOutstanding = (float) $this->feed_deduction;
+        $productDedsSum = 0.00;
         if (\Illuminate\Support\Facades\Schema::hasTable('farmer_deductions')) {
             $productDedsQuery = \App\Models\FarmerDeduction::where('farmer_id', $farmerId)
                 ->whereIn('deduction_type', ['cattle_feed', 'store_purchase', 'ghee_butter', 'product', 'feed', 'food'])
@@ -332,11 +332,9 @@ class FarmerInvoice extends Model
             if ($startDate && $endDate) {
                 $productDedsQuery->whereBetween('entry_date', [$startDate, $endDate]);
             }
-            $pSum = (float) $productDedsQuery->sum('amount');
-            if ($pSum > $feedOutstanding) {
-                $feedOutstanding = round($pSum, 2);
-            }
+            $productDedsSum = round((float) $productDedsQuery->sum('amount'), 2);
         }
+        $salesDue = 0.00;
         if (\Illuminate\Support\Facades\Schema::hasTable('product_sales')) {
             $farmerCode = $farmer ? $farmer->farmer_code : null;
             $salesDue = round((float) \App\Models\ProductSale::where(function ($q) use ($farmerId, $farmerCode) {
@@ -345,8 +343,8 @@ class FarmerInvoice extends Model
                 })
                 ->where('remaining_amount', '>', 0)
                 ->sum('remaining_amount'), 2);
-            $feedOutstanding = max($feedOutstanding, round($feedOutstanding + $salesDue, 2));
         }
+        $feedOutstanding = max((float) $this->feed_deduction, round($productDedsSum + $salesDue, 2));
         $feedDeductible = (float) $this->feed_deduction ?: $feedOutstanding;
         $feedRemaining = max(0, $feedOutstanding - $feedDeductible);
 
