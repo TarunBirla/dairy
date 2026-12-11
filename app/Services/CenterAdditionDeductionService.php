@@ -104,7 +104,7 @@ class CenterAdditionDeductionService
                 $unit = '/ltr';
             } elseif (str_contains($val, '/Invoice') || str_contains($val, '/invoice')) {
                 $unit = '/Invoice';
-            } elseif (str_contains($val, '%') || str_contains($u, '%')) {
+            } elseif (str_contains($val, '%')) {
                 $unit = '%';
             } else {
                 $lowerName = strtolower($name);
