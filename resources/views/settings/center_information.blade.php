@@ -625,6 +625,20 @@
                     </div>
                 </div>
 
+                <!-- 4. Bill / Invoice Format (Format-1 Separate vs Format-2 Combined) -->
+                <div class="flex items-center justify-between py-2 border-b border-slate-100">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-700">Bill / Invoice Format</p>
+                        <p class="text-[10px] text-slate-400">Morning &amp; Evening separate or combined table</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs font-medium text-slate-900" x-text="invoiceBillFormat"></span>
+                        <button type="button" @click="selectedInvoiceBillFormat = invoiceBillFormat; openModal('invoiceBillFormatModal')" class="text-slate-400 hover:text-slate-700 p-1 rounded hover:bg-slate-100 transition">
+                            <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
             </div>
         </div>
 
@@ -1765,6 +1779,36 @@
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
                 <button type="button" @click="savePaymentRegisterSetting()" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Bill / Invoice Format (Format-1 vs Format-2) -->
+    <div x-show="modal === 'invoiceBillFormatModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+        <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
+            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+                <h4>Bill / Invoice Format</h4>
+                <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
+            </div>
+            <div class="p-5 space-y-3 text-xs">
+                <label class="flex items-start gap-2.5 cursor-pointer text-slate-700 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50">
+                    <input type="radio" name="invoice_bill_format_radio" value="Format-1" x-model="selectedInvoiceBillFormat" class="mt-0.5 text-[#005c53]">
+                    <div>
+                        <div class="font-bold text-slate-900">Format-1 (Shift Separate)</div>
+                        <div class="text-[11px] text-slate-500">Morning table alag aur Evening table alag dikhegi</div>
+                    </div>
+                </label>
+                <label class="flex items-start gap-2.5 cursor-pointer text-slate-700 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50">
+                    <input type="radio" name="invoice_bill_format_radio" value="Format-2" x-model="selectedInvoiceBillFormat" class="mt-0.5 text-[#005c53]">
+                    <div>
+                        <div class="font-bold text-slate-900">Format-2 (Same Section / Combined)</div>
+                        <div class="text-[11px] text-slate-500">Morning aur Evening dono ek hi table mein date-wise dikhenge</div>
+                    </div>
+                </label>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
+                <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
+                <button type="button" @click="saveSetting('invoice_bill_format', selectedInvoiceBillFormat, 'invoiceBillFormatModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -3445,6 +3489,8 @@ function centerInformationApp() {
         selectedFatFormat: {!! json_encode($settings["fat_format"] ?? "Round Down") !!},
         collectionAmountRounding: {!! json_encode($settings["collection_amount_rounding"] ?? "None") !!},
         selectedCollectionAmountRounding: {!! json_encode($settings["collection_amount_rounding"] ?? "None") !!},
+        invoiceBillFormat: {!! json_encode($settings["invoice_bill_format"] ?? "Format-1") !!},
+        selectedInvoiceBillFormat: {!! json_encode($settings["invoice_bill_format"] ?? "Format-1") !!},
         snfFormat: {!! json_encode($settings["snf_format"] ?? "Round Down") !!},
         selectedSnfFormat: {!! json_encode($settings["snf_format"] ?? "Round Down") !!},
         computerLogin: {!! json_encode($settings["computer_login"] ?? "On") !!},
@@ -3673,6 +3719,7 @@ function centerInformationApp() {
                 if (key === 'clr_lacto_format') this.clrLactoFormat = val;
                 if (key === 'fat_format') this.fatFormat = val;
                 if (key === 'collection_amount_rounding') this.collectionAmountRounding = val;
+                if (key === 'invoice_bill_format') this.invoiceBillFormat = val;
                 if (key === 'snf_format') this.snfFormat = val;
                 if (key === 'computer_login') this.computerLogin = val;
                 if (key === 'center_logo') this.centerLogo = val;

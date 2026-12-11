@@ -150,6 +150,7 @@
         $billLogoUrl = (!empty($customLogoPath) && file_exists(public_path($customLogoPath)))
             ? asset($customLogoPath)
             : asset('logo.PNG');
+        $invoiceBillFormat = $settings['invoice_bill_format'] ?? 'Format-1';
         $publicBillUrl = \Illuminate\Support\Facades\Route::has('public.farmer-bill')
             ? $invoice->getPublicShareUrl()
             : route('farmer-invoices.print', $invoice->id);
@@ -253,25 +254,14 @@
             </div>
         </div>
 
-        <!-- 3. Milk Collection Details Table (Shift Grouped) -->
+        <!-- 3. Milk Collection Details Table (Format-1: Shift Grouped | Format-2: Combined Same Section) -->
         <div class="mb-3">
-            @foreach($shiftGroups as $shiftName => $sCollections)
-                @php
-                    $sQty = (float) $sCollections->sum('quantity_liters');
-                    $sAmount = (float) $sCollections->sum(function($c) {
-                        return (float) $c->gross_amount > 0 ? (float) $c->gross_amount : ((float) $c->quantity_liters * (float) ($c->applied_rate ?: $c->calculated_rate ?: 0));
-                    });
-                    $sAvgFat = (float) $sCollections->avg('fat');
-                    $sAvgClr = (float) ($sCollections->avg('clr') ?: $sCollections->avg('snf'));
-                    $sAvgRate = $sQty > 0 ? ($sAmount / $sQty) : 0.0;
-                @endphp
-
-                <div class="text-center font-bold text-xs py-1">{{ $shiftName }}</div>
-
+            @if($invoiceBillFormat === 'Format-2')
                 <table class="bill-table text-[11px] mb-1">
                     <thead>
                         <tr class="font-bold text-center">
-                            <th class="w-12">Date</th>
+                            <th class="w-20">Date</th>
+                            <th class="w-20">Shift</th>
                             <th class="w-20">Milk Type</th>
                             <th class="text-right w-24">Liter</th>
                             <th class="text-right w-16">FAT</th>
@@ -281,13 +271,15 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($sCollections as $c)
+                        @foreach($collections as $c)
                             @php
                                 $cMilk = (float) $c->gross_amount > 0 ? (float) $c->gross_amount : ((float) $c->quantity_liters * (float) ($c->applied_rate ?: $c->calculated_rate ?: 0));
                                 $milkTypeLabel = ucfirst(strtolower(trim((string) ($c->milk_type ?: 'Cow'))));
+                                $shiftLabel = ucfirst(strtolower(trim((string) ($c->shift ?: 'Morning'))));
                             @endphp
                             <tr>
-                                <td class="text-center font-mono">{{ \Carbon\Carbon::parse($c->collection_date)->format('d') }}</td>
+                                <td class="text-center font-mono">{{ \Carbon\Carbon::parse($c->collection_date)->format('d/m/Y') }}</td>
+                                <td class="text-center font-semibold">{{ $shiftLabel }}</td>
                                 <td class="text-center font-bold">{{ $milkTypeLabel }}</td>
                                 <td class="text-right font-mono">{{ number_format($c->quantity_liters, 2) }}</td>
                                 <td class="text-right font-mono">{{ number_format($c->fat ?? 0, 1) }}</td>
@@ -296,33 +288,86 @@
                                 <td class="text-right font-mono font-bold">{{ number_format($cMilk, 2) }}</td>
                             </tr>
                         @endforeach
-                        <!-- Shift Subtotal Row -->
                         <tr class="font-bold">
-                            <td colspan="2" class="text-center">Total</td>
-                            <td class="text-right font-mono">{{ number_format($sQty, 2) }}</td>
-                            <td class="text-right font-mono">{{ number_format($sAvgFat, 1) }}</td>
-                            <td class="text-right font-mono">{{ number_format($sAvgClr, 1) }}</td>
-                            <td class="text-right font-mono">{{ number_format($sAvgRate, 2) }}</td>
-                            <td class="text-right font-mono">{{ number_format($sAmount, 2) }}</td>
+                            <td colspan="3" class="text-center uppercase">Total Milk</td>
+                            <td class="text-right font-mono">{{ number_format($grandQuantity, 2) }}</td>
+                            <td class="text-right font-mono">{{ number_format($grandAvgFat, 1) }}</td>
+                            <td class="text-right font-mono">{{ number_format($grandAvgClr, 1) }}</td>
+                            <td class="text-right font-mono">{{ number_format($grandAvgRate, 2) }}</td>
+                            <td class="text-right font-mono">{{ number_format($grandAmount, 2) }}</td>
                         </tr>
                     </tbody>
                 </table>
-            @endforeach
+            @else
+                @foreach($shiftGroups as $shiftName => $sCollections)
+                    @php
+                        $sQty = (float) $sCollections->sum('quantity_liters');
+                        $sAmount = (float) $sCollections->sum(function($c) {
+                            return (float) $c->gross_amount > 0 ? (float) $c->gross_amount : ((float) $c->quantity_liters * (float) ($c->applied_rate ?: $c->calculated_rate ?: 0));
+                        });
+                        $sAvgFat = (float) $sCollections->avg('fat');
+                        $sAvgClr = (float) ($sCollections->avg('clr') ?: $sCollections->avg('snf'));
+                        $sAvgRate = $sQty > 0 ? ($sAmount / $sQty) : 0.0;
+                    @endphp
 
-            <!-- Grand Total Row (if more than 1 shift group or single summary) -->
-            @if($shiftGroups->count() > 1)
-                <table class="bill-table text-[11px] font-bold">
-                    <tbody>
-                        <tr>
-                            <td colspan="2" class="text-center font-bold w-32 uppercase">Total</td>
-                            <td class="text-right font-mono w-24">{{ number_format($grandQuantity, 2) }}</td>
-                            <td class="text-right font-mono w-16">{{ number_format($grandAvgFat, 1) }}</td>
-                            <td class="text-right font-mono w-16">{{ number_format($grandAvgClr, 1) }}</td>
-                            <td class="text-right font-mono w-20">{{ number_format($grandAvgRate, 2) }}</td>
-                            <td class="text-right font-mono w-28">{{ number_format($grandAmount, 2) }}</td>
-                        </tr>
-                    </tbody>
-                </table>
+                    <div class="text-center font-bold text-xs py-1">{{ $shiftName }}</div>
+
+                    <table class="bill-table text-[11px] mb-1">
+                        <thead>
+                            <tr class="font-bold text-center">
+                                <th class="w-12">Date</th>
+                                <th class="w-20">Milk Type</th>
+                                <th class="text-right w-24">Liter</th>
+                                <th class="text-right w-16">FAT</th>
+                                <th class="text-right w-16">CLR</th>
+                                <th class="text-right w-20">Rate</th>
+                                <th class="text-right w-28">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($sCollections as $c)
+                                @php
+                                    $cMilk = (float) $c->gross_amount > 0 ? (float) $c->gross_amount : ((float) $c->quantity_liters * (float) ($c->applied_rate ?: $c->calculated_rate ?: 0));
+                                    $milkTypeLabel = ucfirst(strtolower(trim((string) ($c->milk_type ?: 'Cow'))));
+                                @endphp
+                                <tr>
+                                    <td class="text-center font-mono">{{ \Carbon\Carbon::parse($c->collection_date)->format('d') }}</td>
+                                    <td class="text-center font-bold">{{ $milkTypeLabel }}</td>
+                                    <td class="text-right font-mono">{{ number_format($c->quantity_liters, 2) }}</td>
+                                    <td class="text-right font-mono">{{ number_format($c->fat ?? 0, 1) }}</td>
+                                    <td class="text-right font-mono">{{ number_format(($c->clr ?: $c->snf) ?? 0, 1) }}</td>
+                                    <td class="text-right font-mono">{{ number_format($c->applied_rate ?: $c->calculated_rate ?: 0, 2) }}</td>
+                                    <td class="text-right font-mono font-bold">{{ number_format($cMilk, 2) }}</td>
+                                </tr>
+                            @endforeach
+                            <!-- Shift Subtotal Row -->
+                            <tr class="font-bold">
+                                <td colspan="2" class="text-center">Total</td>
+                                <td class="text-right font-mono">{{ number_format($sQty, 2) }}</td>
+                                <td class="text-right font-mono">{{ number_format($sAvgFat, 1) }}</td>
+                                <td class="text-right font-mono">{{ number_format($sAvgClr, 1) }}</td>
+                                <td class="text-right font-mono">{{ number_format($sAvgRate, 2) }}</td>
+                                <td class="text-right font-mono">{{ number_format($sAmount, 2) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                @endforeach
+
+                <!-- Grand Total Row (if more than 1 shift group or single summary) -->
+                @if($shiftGroups->count() > 1)
+                    <table class="bill-table text-[11px] font-bold">
+                        <tbody>
+                            <tr>
+                                <td colspan="2" class="text-center font-bold w-32 uppercase">Total</td>
+                                <td class="text-right font-mono w-24">{{ number_format($grandQuantity, 2) }}</td>
+                                <td class="text-right font-mono w-16">{{ number_format($grandAvgFat, 1) }}</td>
+                                <td class="text-right font-mono w-16">{{ number_format($grandAvgClr, 1) }}</td>
+                                <td class="text-right font-mono w-20">{{ number_format($grandAvgRate, 2) }}</td>
+                                <td class="text-right font-mono w-28">{{ number_format($grandAmount, 2) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                @endif
             @endif
         </div>
 
