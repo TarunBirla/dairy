@@ -344,6 +344,7 @@
                         <option value="Round">Round (Nearest Rupee — 100.49 → 100, 100.50 → 101)</option>
                         <option value="Round Up">Round Up (100.01 → 101)</option>
                         <option value="Round Down">Round Down (100.99 → 100)</option>
+                        <option value="None">Revert to Exact (Original Paise — e.g. 253.00 → 253.13)</option>
                     </select>
                 </div>
 

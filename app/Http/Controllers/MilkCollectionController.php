@@ -1065,7 +1065,7 @@ class MilkCollectionController extends Controller
         $validated = $request->validate([
             'from_date' => 'required|date',
             'to_date' => 'required|date|after_or_equal:from_date',
-            'rounding_mode' => 'required|in:Round,Round Up,Round Down',
+            'rounding_mode' => 'required|in:None,Round,Round Up,Round Down',
         ]);
 
         $collections = MilkCollection::whereBetween('collection_date', [$validated['from_date'], $validated['to_date']])
