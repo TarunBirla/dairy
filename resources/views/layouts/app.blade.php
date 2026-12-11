@@ -1136,6 +1136,35 @@
             <!-- Topbar right actions matching screenshot -->
             <div class="flex items-center space-x-2 sm:space-x-4">
 
+                <!-- Live IST (Asia/Kolkata) Clock -->
+                <div class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-700 text-xs font-mono font-semibold select-none"
+                     title="India Standard Time (Asia/Kolkata)"
+                     x-data="{
+                         timeStr: '',
+                         dateStr: '',
+                         tick() {
+                             const now = new Date();
+                             this.timeStr = new Intl.DateTimeFormat('en-IN', {
+                                 timeZone: 'Asia/Kolkata',
+                                 hour: '2-digit',
+                                 minute: '2-digit',
+                                 second: '2-digit',
+                                 hour12: true
+                             }).format(now);
+                             this.dateStr = new Intl.DateTimeFormat('en-IN', {
+                                 timeZone: 'Asia/Kolkata',
+                                 day: '2-digit',
+                                 month: 'short'
+                             }).format(now);
+                         }
+                     }"
+                     x-init="tick(); setInterval(() => tick(), 1000)">
+                    <i data-lucide="clock" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+                    <span class="text-slate-500 font-sans text-[11px] font-semibold" x-text="dateStr"></span>
+                    <span class="text-slate-300">•</span>
+                    <span class="text-slate-900 font-bold" x-text="timeStr"></span>
+                </div>
+
                 <!-- PWA Install App Button (Hidden automatically when running as installed standalone app) -->
                 <button type="button"
                         id="pwa-install-btn"
