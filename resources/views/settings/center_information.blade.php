@@ -20,28 +20,28 @@
         </div>
     </div>
 
-    <!-- Top 4-Tab Navigation (Clean & Organized, Same Theme) -->
+    <!-- Top 4-Tab Navigation (Clean & Organized, Blue Theme) -->
     <div class="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl w-fit border border-slate-200/80 shadow-2xs text-xs">
         <button type="button" @click="mainTab = 'profile'"
-                :class="mainTab === 'profile' ? 'bg-[#005c53] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                :class="mainTab === 'profile' ? 'bg-[#002e79] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-[#002e79] font-semibold'"
                 class="px-4 py-2 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5">
             <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
             <span>Center &amp; Billing</span>
         </button>
         <button type="button" @click="mainTab = 'settings'"
-                :class="mainTab === 'settings' ? 'bg-[#005c53] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                :class="mainTab === 'settings' ? 'bg-[#002e79] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-[#002e79] font-semibold'"
                 class="px-4 py-2 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5">
             <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
             <span>Dairy Settings</span>
         </button>
         <button type="button" @click="mainTab = 'charges'"
-                :class="mainTab === 'charges' ? 'bg-[#005c53] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                :class="mainTab === 'charges' ? 'bg-[#002e79] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-[#002e79] font-semibold'"
                 class="px-4 py-2 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5">
             <i data-lucide="wallet-cards" class="w-3.5 h-3.5"></i>
             <span>Additions &amp; Deductions</span>
         </button>
         <button type="button" @click="mainTab = 'users'"
-                :class="mainTab === 'users' ? 'bg-[#005c53] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                :class="mainTab === 'users' ? 'bg-[#002e79] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-[#002e79] font-semibold'"
                 class="px-4 py-2 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5">
             <i data-lucide="users" class="w-3.5 h-3.5"></i>
             <span>Users &amp; Subscription</span>
@@ -137,7 +137,7 @@
                         <img :src="centerLogoUrl" alt="Center Logo" class="max-h-full max-w-full object-contain">
                     </div>
                     <div class="space-y-1">
-                        <div class="font-semibold text-slate-800">Status: <span class="text-[#005c53] font-bold" x-text="centerLogoStatus"></span></div>
+                        <div class="font-semibold text-slate-800">Status: <span class="text-[#002e79] font-bold" x-text="centerLogoStatus"></span></div>
                         <p class="text-[11px] text-slate-500">Printed on Farmer Milk Bills, Invoices &amp; Collection Receipts.</p>
                     </div>
                 </div>
@@ -216,19 +216,19 @@
     </div>
 
     <!-- ==================== TAB 3: ADDITIONS & DEDUCTIONS ==================== -->
-    <div x-show="mainTab === 'charges'" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div x-show="mainTab === 'charges'" x-cloak class="space-y-4">
         <div>
-            <!-- Addition Type Card (Matching Image 5) -->
-            <div class="bg-white rounded border border-slate-200 shadow-2xs relative">
-                <div class="px-3.5 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
-                    <span class="text-xs font-bold text-[#4338ca]">Addition Type</span>
+            <!-- Addition Type Card (Compact Multi-Column Grid) -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-2xs relative">
+                <div class="px-4 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between rounded-t-xl">
+                    <span class="text-xs font-bold text-[#002e79]">Addition Type</span>
                     <button type="button" @click.stop="openAddAdditionModal()" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-1 transition cursor-pointer">
                         <span class="text-base leading-none font-bold">+</span> Add Extra Payment
                     </button>
                 </div>
-                <div class="divide-y divide-slate-100 text-xs">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 divide-y md:divide-y-0 md:gap-px bg-slate-100 text-xs">
                     <template x-for="(item, idx) in additionTypes" :key="'add-' + idx">
-                        <div class="px-3.5 py-2 flex items-center justify-between hover:bg-slate-50 transition relative">
+                        <div class="bg-white px-3.5 py-2.5 flex items-center justify-between hover:bg-blue-50/40 transition relative">
                             <span class="w-1/2 font-medium text-slate-800 cursor-pointer" @click="openEditAddition(idx)" x-text="item.name"></span>
                             <span class="w-1/3 text-slate-600 font-mono text-[11px] cursor-pointer" @click="openEditAddition(idx)" x-text="item.value"></span>
                             
@@ -254,17 +254,17 @@
             </div>
         </div>
         <div>
-            <!-- Deduction Type Card (Matching Image 5) -->
-            <div class="bg-white rounded border border-slate-200 shadow-2xs relative">
-                <div class="px-3.5 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
-                    <span class="text-xs font-bold text-[#4338ca]">Deduction Type</span>
+            <!-- Deduction Type Card (Compact Multi-Column Grid) -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-2xs relative">
+                <div class="px-4 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between rounded-t-xl">
+                    <span class="text-xs font-bold text-[#002e79]">Deduction Type</span>
                     <button type="button" @click.stop="openAddDeductionModal()" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-1 transition cursor-pointer">
                         <span class="text-base leading-none font-bold">+</span> Add Deduction
                     </button>
                 </div>
-                <div class="divide-y divide-slate-100 text-xs">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 divide-y md:divide-y-0 md:gap-px bg-slate-100 text-xs">
                     <template x-for="(item, idx) in deductionTypes" :key="'ded-' + idx">
-                        <div class="px-3.5 py-2 flex items-center justify-between hover:bg-slate-50 transition relative">
+                        <div class="bg-white px-3.5 py-2.5 flex items-center justify-between hover:bg-blue-50/40 transition relative">
                             <span class="w-1/2 font-medium text-slate-800 cursor-pointer" @click="openEditDeduction(idx)" x-text="item.name"></span>
                             <span class="w-1/3 text-slate-600 font-mono text-[11px] cursor-pointer" @click="openEditDeduction(idx)" x-text="item.value"></span>
                             
@@ -305,49 +305,49 @@
             
             <!-- Collection Settings Tab (Active) -->
             <button type="button" @click="activeTab = 'collection'"
-                    :class="activeTab === 'collection' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'collection' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 Collection Settings
             </button>
 
             <!-- SMS Settings Tab -->
             <button type="button" @click="activeTab = 'sms'"
-                    :class="activeTab === 'sms' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'sms' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 SMS Settings
             </button>
 
             <!-- Invoice Settings Tab -->
             <button type="button" @click="activeTab = 'invoice'"
-                    :class="activeTab === 'invoice' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'invoice' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 Invoice Settings
             </button>
 
             <!-- Rate Chart Settings Tab -->
             <button type="button" @click="activeTab = 'rate_chart'"
-                    :class="activeTab === 'rate_chart' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'rate_chart' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 Rate Chart Settings
             </button>
 
             <!-- Farmer App Settings Tab -->
             <button type="button" @click="activeTab = 'farmer_app'"
-                    :class="activeTab === 'farmer_app' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'farmer_app' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 Farmer App Settings
             </button>
 
             <!-- Milk Sale Settings Tab -->
             <button type="button" @click="activeTab = 'milk_sale'"
-                    :class="activeTab === 'milk_sale' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'milk_sale' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 Milk Sale Settings
             </button>
 
             <!-- Other Settings Tab -->
             <button type="button" @click="activeTab = 'other'"
-                    :class="activeTab === 'other' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'other' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 Other Settings
             </button>
