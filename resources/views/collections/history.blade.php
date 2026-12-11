@@ -10,8 +10,19 @@
     $canSeeDeductionsTab = auth()->user()->hasSubPermission('deductions', 'view');
 @endphp
 
+@section('header_action')
+    @if(Route::has('collections.history.round-off'))
+        <button type="button"
+                onclick="window.dispatchEvent(new CustomEvent('open-round-off-modal'))"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white text-xs font-semibold rounded-lg shadow-2xs transition cursor-pointer">
+            <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
+            <span>Round Off Amount</span>
+        </button>
+    @endif
+@endsection
+
 @section('content')
-<div class="space-y-3 w-full max-w-full">
+<div class="space-y-3 w-full max-w-full" x-data="{ showRoundModal: false }" @open-round-off-modal.window="showRoundModal = true">
 
     <!-- Top Navigation Tabs -->
     <div class="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-2xl w-fit border border-slate-200/80 shadow-2xs">
@@ -288,5 +299,65 @@
             </div>
         @endif
     </div>
+
+    @if(Route::has('collections.history.round-off'))
+    <!-- Round Off Previous Collection Amounts Modal -->
+    <div x-show="showRoundModal"
+         x-cloak
+         @click.self="showRoundModal = false"
+         @keydown.escape.window="showRoundModal = false"
+         class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-sky-50 text-[#002e79] flex items-center justify-center">
+                        <i data-lucide="calculator" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Round Off Collection Amount</h3>
+                        <p class="text-[11px] text-slate-500">Purani entries ka amount date range ke hisaab se round karein</p>
+                    </div>
+                </div>
+                <button type="button" @click="showRoundModal = false" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <form method="POST" action="{{ route('collections.history.round-off') }}" class="space-y-4 text-xs">
+                @csrf
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">From Date <span class="text-rose-500">*</span></label>
+                        <input type="date" name="from_date" value="{{ request('from_date', date('Y-m-01')) }}" required
+                               class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">To Date <span class="text-rose-500">*</span></label>
+                        <input type="date" name="to_date" value="{{ request('to_date', date('Y-m-d')) }}" required
+                               class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 mb-1">Rounding Option <span class="text-rose-500">*</span></label>
+                    <select name="rounding_mode" required class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 outline-none font-semibold">
+                        <option value="Round">Round (Nearest Rupee — 100.49 → 100, 100.50 → 101)</option>
+                        <option value="Round Up">Round Up (100.01 → 101)</option>
+                        <option value="Round Down">Round Down (100.99 → 100)</option>
+                    </select>
+                </div>
+
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 leading-relaxed">
+                    Selected dates ke beech ki sabhi unsettled collection entries ka amount update hoga aur farmer ledger / balance automatic sync ho jayega.
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" @click="showRoundModal = false" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-[#002e79] hover:bg-[#00225c] text-white font-bold shadow-xs">Update Amount</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @endif
 </div>
 @endsection

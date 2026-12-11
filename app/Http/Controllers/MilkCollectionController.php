@@ -1054,6 +1054,81 @@ class MilkCollectionController extends Controller
     }
 
     /**
+     * Bulk round off existing milk collection amounts for a selected date range.
+     */
+    public function bulkRoundOff(Request $request)
+    {
+        @set_time_limit(300);
+
+        $validated = $request->validate([
+            'from_date' => 'required|date',
+            'to_date' => 'required|date|after_or_equal:from_date',
+            'rounding_mode' => 'required|in:Round,Round Up,Round Down',
+        ]);
+
+        $collections = MilkCollection::whereBetween('collection_date', [$validated['from_date'], $validated['to_date']])
+            ->get();
+
+        if ($collections->isEmpty()) {
+            return back()->with('error', 'Selected date range mein koi milk collection entry nahi mili.');
+        }
+
+        $updatedCount = 0;
+        $skippedSettled = 0;
+        $affectedFarmerIds = [];
+
+        DB::transaction(function () use ($collections, $validated, &$updatedCount, &$skippedSettled, &$affectedFarmerIds) {
+            foreach ($collections as $col) {
+                $colDate = $col->collection_date ? $col->collection_date->format('Y-m-d') : null;
+                if ($col->payment_status === 'paid' || ($colDate && FarmerInvoice::getLockingInvoice((int) $col->farmer_id, $colDate))) {
+                    $skippedSettled++;
+                    continue;
+                }
+
+                $baseGross = ((float) $col->applied_rate > 0)
+                    ? ((float) $col->quantity_liters * (float) $col->applied_rate)
+                    : (float) $col->gross_amount;
+
+                $newGross = $this->applyAmountRounding($baseGross, $validated['rounding_mode']);
+                $newNet = max(0, $this->applyAmountRounding($newGross + (float) $col->bonus - (float) $col->deduction, $validated['rounding_mode']));
+
+                $col->update([
+                    'gross_amount' => $newGross,
+                    'net_amount' => $newNet,
+                ]);
+
+                if (Schema::hasTable('farmer_ledgers')) {
+                    FarmerLedger::where('reference_type', 'milk_collection')
+                        ->where('reference_id', $col->id)
+                        ->update(['amount' => $newNet]);
+                }
+
+                $affectedFarmerIds[(int) $col->farmer_id] = true;
+                $updatedCount++;
+            }
+
+            foreach (array_keys($affectedFarmerIds) as $fId) {
+                Farmer::find($fId)?->recalculateBalance();
+            }
+        });
+
+        AuditLog::log('Bulk Round Off Milk Collections', 'MilkCollection', null, [
+            'from_date' => $validated['from_date'],
+            'to_date' => $validated['to_date'],
+            'mode' => $validated['rounding_mode'],
+            'updated' => $updatedCount,
+            'skipped_settled' => $skippedSettled,
+        ]);
+
+        $msg = "{$updatedCount} collection entries ka amount '{$validated['rounding_mode']}' ke hisaab se update ho gaya!";
+        if ($skippedSettled > 0) {
+            $msg .= " ({$skippedSettled} settled/locked entries ko safe rakha gaya)";
+        }
+
+        return back()->with($updatedCount > 0 ? 'success' : 'error', $msg);
+    }
+
+    /**
      * Dedicated create page (redirects to modal or standalone)
      */
     public function create()
