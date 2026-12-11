@@ -1609,6 +1609,89 @@ class FarmerInvoiceController extends Controller
     }
 
     /**
+     * Public Farmer Bill page (shows phone verification gate first, then printable bill).
+     */
+    public function publicBill($invoiceId, string $token)
+    {
+        $invoice = FarmerInvoice::withoutGlobalScopes()->find($invoiceId);
+        if (!$invoice || !hash_equals($invoice->getPublicShareToken(), $token)) {
+            abort(403, 'You are not able to access this bill.');
+        }
+
+        $farmer = Farmer::withoutGlobalScopes()->find($invoice->farmer_id);
+        if (!$farmer) {
+            abort(403, 'You are not able to access this bill.');
+        }
+
+        if (!session()->get('public_bill_verified_' . $invoice->id, false)) {
+            return view('farmers.invoices.public_verify', compact('invoice', 'farmer', 'token'));
+        }
+
+        $collections = MilkCollection::withoutGlobalScopes()
+            ->where(function ($q) use ($invoice) {
+                if (Schema::hasColumn('milk_collections', 'farmer_invoice_id')) {
+                    $q->where('farmer_invoice_id', $invoice->id);
+                } else {
+                    $q->where('farmer_id', $invoice->farmer_id)
+                      ->whereBetween('collection_date', [$invoice->period_start, $invoice->period_end]);
+                }
+            })
+            ->orderBy('collection_date', 'asc')
+            ->orderByRaw("CASE WHEN LOWER(shift) = 'morning' THEN 0 WHEN LOWER(shift) = 'evening' THEN 1 ELSE 2 END ASC")
+            ->orderBy('id', 'asc')
+            ->get();
+
+        if ($collections->isEmpty()) {
+            $collections = MilkCollection::withoutGlobalScopes()
+                ->where('farmer_id', $invoice->farmer_id)
+                ->whereBetween('collection_date', [$invoice->period_start, $invoice->period_end])
+                ->orderBy('collection_date', 'asc')
+                ->orderByRaw("CASE WHEN LOWER(shift) = 'morning' THEN 0 WHEN LOWER(shift) = 'evening' THEN 1 ELSE 2 END ASC")
+                ->orderBy('id', 'asc')
+                ->get();
+        }
+
+        $deductions = collect();
+        $isPublicView = true;
+
+        return view('farmers.invoices.print', compact('invoice', 'farmer', 'collections', 'deductions', 'isPublicView'));
+    }
+
+    /**
+     * Verify farmer's registered mobile number before unlocking public bill.
+     */
+    public function verifyPublicBill(Request $request, $invoiceId, string $token)
+    {
+        $invoice = FarmerInvoice::withoutGlobalScopes()->find($invoiceId);
+        if (!$invoice || !hash_equals($invoice->getPublicShareToken(), $token)) {
+            abort(403, 'You are not able to access this bill.');
+        }
+
+        $farmer = Farmer::withoutGlobalScopes()->find($invoice->farmer_id);
+        if (!$farmer) {
+            abort(403, 'You are not able to access this bill.');
+        }
+
+        $request->validate([
+            'phone' => 'required|string|max:30',
+        ]);
+
+        $inputDigits = preg_replace('/\D+/', '', (string) $request->input('phone'));
+        $farmerDigits = preg_replace('/\D+/', '', (string) ($farmer->phone ?? ''));
+
+        $inputNorm = strlen($inputDigits) > 10 ? substr($inputDigits, -10) : $inputDigits;
+        $farmerNorm = strlen($farmerDigits) > 10 ? substr($farmerDigits, -10) : $farmerDigits;
+
+        if ($farmerNorm === '' || $inputNorm === '' || $inputNorm !== $farmerNorm) {
+            return back()->withInput()->with('error', 'You are not able to access this bill. Entered mobile number does not match our records.');
+        }
+
+        session(['public_bill_verified_' . $invoice->id => true]);
+
+        return redirect()->route('public.farmer-bill', ['invoiceId' => $invoice->id, 'token' => $token]);
+    }
+
+    /**
      * Bank Payment Print View matching "Bank Payment Print" button in Screenshot 1
      */
     public function bankPaymentPrint(Request $request)

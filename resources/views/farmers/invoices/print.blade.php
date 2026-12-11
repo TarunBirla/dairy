@@ -55,11 +55,15 @@
 <body class="py-4 px-2 sm:px-6">
 
     @php
-        $settings = \App\Models\SystemSetting::all()->pluck('value', 'key');
+        $invDairyId = $invoice->dairy_id ?? 1;
+        $settings = \App\Models\SystemSetting::withoutGlobalScopes()
+            ->where('dairy_id', $invDairyId)
+            ->pluck('value', 'key');
         $billingInfoRaw = json_decode($settings['center_billing_info'] ?? '{}', true) ?: [];
-        $dairyName = $billingInfoRaw['name'] ?? (\App\Models\Dairy::current()?->name ?? 'SmartDairyWala');
-        $dairyAddress = $billingInfoRaw['address'] ?? 'Bediya, Bediya, khargone';
-        $dairyPhone = $billingInfoRaw['phone'] ?? '9753441810';
+        $dairyObj = \App\Models\Dairy::find($invDairyId);
+        $dairyName = $billingInfoRaw['name'] ?? ($dairyObj?->name ?? 'SmartDairyWala');
+        $dairyAddress = $billingInfoRaw['address'] ?? ($dairyObj?->address ?? 'Bediya, Bediya, khargone');
+        $dairyPhone = $billingInfoRaw['phone'] ?? ($dairyObj?->phone ?? '9753441810');
         $contactPerson = 'KAMLESH MALVIYA';
 
         $catBreakdown = $invoice->getCategoryDeductionsBreakdown();
@@ -142,26 +146,29 @@
         if (strlen($waPhoneDigits) === 10) {
             $waPhoneDigits = '91' . $waPhoneDigits;
         }
-        $customLogoPath = \App\Models\SystemSetting::get('center_logo_path', '', $invoice->dairy_id ?? null);
+        $customLogoPath = $settings['center_logo_path'] ?? '';
         $billLogoUrl = (!empty($customLogoPath) && file_exists(public_path($customLogoPath)))
             ? asset($customLogoPath)
             : asset('logo.PNG');
+        $publicBillUrl = \Illuminate\Support\Facades\Route::has('public.farmer-bill')
+            ? $invoice->getPublicShareUrl()
+            : route('farmer-invoices.print', $invoice->id);
 
         $waLines = [
             "*" . strtoupper($dairyName) . "*",
-            "🧾 *Farmer Milk Bill / किसान दूध बिल*",
+            "*Farmer Milk Bill / किसान दूध बिल*",
             "Bill No: *" . $invoice->invoice_number . "*",
             "Farmer: " . $farmer->farmer_code . " - " . strtoupper($farmer->name),
             "Period: " . $invoice->period_start->format('d/m/Y') . " to " . $invoice->period_end->format('d/m/Y'),
             "------------------------",
-            "🥛 Total Milk: *" . number_format($grandQuantity, 2) . " Ltr*",
-            "📊 Avg FAT: " . number_format($grandAvgFat, 1) . "% | CLR/SNF: " . number_format($grandAvgClr, 1),
-            "💰 Milk Amount: ₹" . number_format($invoice->total_amount, 2),
-            "➖ Deductions: ₹" . number_format($invoice->total_deduction, 2),
-            "✅ *Net Payment: ₹" . number_format($invoice->net_payment, 2) . "*",
-            "📌 Current Balance: " . ($totalRemainingDebt > 0 ? "- ₹" . number_format($totalRemainingDebt, 2) : "₹0.00"),
+            "Total Milk: *" . number_format($grandQuantity, 2) . " Ltr*",
+            "Avg FAT: " . number_format($grandAvgFat, 1) . "% | CLR/SNF: " . number_format($grandAvgClr, 1),
+            "Milk Amount: Rs. " . number_format($invoice->total_amount, 2),
+            "Deductions: Rs. " . number_format($invoice->total_deduction, 2),
+            "*Net Payment: Rs. " . number_format($invoice->net_payment, 2) . "*",
+            "Current Balance: " . ($totalRemainingDebt > 0 ? "- Rs. " . number_format($totalRemainingDebt, 2) : "Rs. 0.00"),
             "------------------------",
-            "🔗 View / Print Invoice: " . route('farmer-invoices.print', $invoice->id),
+            "View / Print Bill: " . $publicBillUrl,
         ];
         $waTextEncoded = rawurlencode(implode("\n", $waLines));
         $waShareUrl = !empty($waPhoneDigits)
@@ -171,21 +178,29 @@
 
     <!-- Top Action Bar (hidden when printing) -->
     <div class="max-w-[210mm] mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 no-print">
-        <a href="{{ route('farmer-invoices.show', $invoice->id) }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-black bg-white border border-slate-300 px-3 py-1.5 rounded-lg shadow-xs transition">
-            ← Back to Invoice View
-        </a>
+        @if(empty($isPublicView))
+            <a href="{{ route('farmer-invoices.show', $invoice->id) }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-black bg-white border border-slate-300 px-3 py-1.5 rounded-lg shadow-xs transition">
+                ← Back to Invoice View
+            </a>
+        @else
+            <div class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg">
+                Verified Farmer Bill View
+            </div>
+        @endif
         <div class="flex items-center gap-2">
-            <button type="button"
-                    onclick="openWhatsAppInvoice()"
-                    title="Send invoice on WhatsApp to Farmer ({{ $farmerPhoneRaw ?: 'Not Set' }})"
-                    class="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#25D366] hover:bg-[#1ebe57] px-3.5 py-1.5 rounded-lg shadow-xs transition cursor-pointer">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0">
-                    <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2ZM17.6 15.96C17.36 16.63 16.21 17.24 15.65 17.32C15.16 17.4 14.54 17.43 13.86 17.21C13.45 17.08 12.92 16.9 12.24 16.61C9.41 15.39 7.56 12.54 7.42 12.35C7.28 12.16 6.27 10.82 6.27 9.43C6.27 8.04 7 7.36 7.26 7.08C7.52 6.8 7.82 6.73 8 6.73C8.19 6.73 8.38 6.73 8.54 6.74C8.71 6.75 8.95 6.68 9.18 7.23C9.42 7.8 9.99 9.19 10.06 9.33C10.13 9.47 10.18 9.64 10.09 9.83C10 10.02 9.95 10.14 9.81 10.3C9.67 10.46 9.51 10.66 9.39 10.78C9.25 10.92 9.11 11.07 9.27 11.34C9.43 11.61 9.98 12.51 10.8 13.24C11.86 14.18 12.75 14.47 13.02 14.61C13.29 14.75 13.45 14.73 13.61 14.55C13.77 14.37 14.3 13.75 14.49 13.47C14.68 13.19 14.87 13.24 15.13 13.34C15.39 13.44 16.79 14.12 17.08 14.27C17.37 14.41 17.56 14.48 17.63 14.6C17.7 14.72 17.7 15.29 17.6 15.96Z"/>
-                </svg>
-                <span>WhatsApp ({{ $farmerPhoneRaw ?: 'Farmer Phone' }})</span>
-            </button>
+            @if(empty($isPublicView))
+                <button type="button"
+                        onclick="openWhatsAppInvoice()"
+                        title="Send invoice on WhatsApp to Farmer ({{ $farmerPhoneRaw ?: 'Not Set' }})"
+                        class="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#25D366] hover:bg-[#1ebe57] px-3.5 py-1.5 rounded-lg shadow-xs transition cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0">
+                        <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2ZM17.6 15.96C17.36 16.63 16.21 17.24 15.65 17.32C15.16 17.4 14.54 17.43 13.86 17.21C13.45 17.08 12.92 16.9 12.24 16.61C9.41 15.39 7.56 12.54 7.42 12.35C7.28 12.16 6.27 10.82 6.27 9.43C6.27 8.04 7 7.36 7.26 7.08C7.52 6.8 7.82 6.73 8 6.73C8.19 6.73 8.38 6.73 8.54 6.74C8.71 6.75 8.95 6.68 9.18 7.23C9.42 7.8 9.99 9.19 10.06 9.33C10.13 9.47 10.18 9.64 10.09 9.83C10 10.02 9.95 10.14 9.81 10.3C9.67 10.46 9.51 10.66 9.39 10.78C9.25 10.92 9.11 11.07 9.27 11.34C9.43 11.61 9.98 12.51 10.8 13.24C11.86 14.18 12.75 14.47 13.02 14.61C13.29 14.75 13.45 14.73 13.61 14.55C13.77 14.37 14.3 13.75 14.49 13.47C14.68 13.19 14.87 13.24 15.13 13.34C15.39 13.44 16.79 14.12 17.08 14.27C17.37 14.41 17.56 14.48 17.63 14.6C17.7 14.72 17.7 15.29 17.6 15.96Z"/>
+                    </svg>
+                    <span>WhatsApp ({{ $farmerPhoneRaw ?: 'Farmer Phone' }})</span>
+                </button>
+            @endif
             <button onclick="window.print()" class="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-black hover:bg-slate-800 px-4 py-1.5 rounded-lg shadow-xs transition cursor-pointer">
-                🖨️ Print Receipt
+                Print Receipt
             </button>
         </div>
     </div>

@@ -11,20 +11,24 @@
         $profileWaPhone = ($loggedProfileUser && !empty($loggedProfileUser->phone))
             ? $loggedProfileUser->phone
             : (($activeDairyForWa && !empty($activeDairyForWa->phone)) ? $activeDairyForWa->phone : '');
-        $profileWaDigits = ltrim(preg_replace('/[^0-9]/', '', (string) $profileWaPhone), '0');
+        $profileWaPhone = trim((string) ($farmer->phone ?? ''));
+        $profileWaDigits = ltrim(preg_replace('/[^0-9]/', '', $profileWaPhone), '0');
         if (strlen($profileWaDigits) === 10) {
             $profileWaDigits = '91' . $profileWaDigits;
         }
+        $publicBillUrlShow = \Illuminate\Support\Facades\Route::has('public.farmer-bill')
+            ? $invoice->getPublicShareUrl()
+            : route('farmer-invoices.print', $invoice->id);
         $showWaMsg = rawurlencode(
             "*" . strtoupper($activeDairyForWa->name ?? 'SmartDairyWala') . "*\n" .
-            "🧾 *Farmer Milk Bill*\n" .
+            "*Farmer Milk Bill*\n" .
             "Bill No: *" . $invoice->invoice_number . "*\n" .
             "Farmer: " . ($farmer->farmer_code ?? '') . " - " . strtoupper($farmer->name ?? '') . "\n" .
             "Period: " . $invoice->period_start->format('d/m/Y') . " to " . $invoice->period_end->format('d/m/Y') . "\n" .
-            "Milk: " . number_format($invoice->total_quantity, 2) . " Ltr | Amount: ₹" . number_format($invoice->total_amount, 2) . "\n" .
-            "Deduction: ₹" . number_format($invoice->total_deduction, 2) . "\n" .
-            "✅ *Net Payment: ₹" . number_format($invoice->net_payment, 2) . "*\n" .
-            "Print Link: " . route('farmer-invoices.print', $invoice->id)
+            "Milk: " . number_format($invoice->total_quantity, 2) . " Ltr | Amount: Rs. " . number_format($invoice->total_amount, 2) . "\n" .
+            "Deduction: Rs. " . number_format($invoice->total_deduction, 2) . "\n" .
+            "*Net Payment: Rs. " . number_format($invoice->net_payment, 2) . "*\n" .
+            "View / Print Bill: " . $publicBillUrlShow
         );
         $showWaUrl = !empty($profileWaDigits) ? "https://wa.me/{$profileWaDigits}?text={$showWaMsg}" : "";
     @endphp

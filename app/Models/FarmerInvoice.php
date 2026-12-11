@@ -634,4 +634,20 @@ class FarmerInvoice extends Model
 
         return $invNum;
     }
+
+    /**
+     * Generate a deterministic HMAC token for public farmer bill access.
+     */
+    public function getPublicShareToken(): string
+    {
+        return substr(hash_hmac('sha256', $this->id . '|' . $this->farmer_id . '|' . $this->invoice_number, (string) config('app.key')), 0, 20);
+    }
+
+    /**
+     * Public shareable URL for WhatsApp bill links (protected by farmer phone verification).
+     */
+    public function getPublicShareUrl(): string
+    {
+        return route('public.farmer-bill', ['invoiceId' => $this->id, 'token' => $this->getPublicShareToken()]);
+    }
 }

@@ -662,6 +662,10 @@ HTML;
 })->name('migrate-products-scope');
 
 
+// Public Farmer Bill Link (Phone-Verified Access from WhatsApp)
+Route::get('/bill/{invoiceId}/{token}', [\App\Http\Controllers\FarmerInvoiceController::class, 'publicBill'])->name('public.farmer-bill');
+Route::post('/bill/{invoiceId}/{token}', [\App\Http\Controllers\FarmerInvoiceController::class, 'verifyPublicBill'])->name('public.farmer-bill.verify');
+
 // Dedicated 1-Click Direct SQL Sync for Existing Farmers -> Users Table
 Route::match(['get', 'post'], '/sync-farmer-users', function () {
     @set_time_limit(300);
