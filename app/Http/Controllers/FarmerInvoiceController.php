@@ -804,6 +804,68 @@ class FarmerInvoiceController extends Controller
         });
         $totalPayment = (float) $summaryQuery->sum('net_payment');
 
+        // Dynamic Deduction Category columns (e.g. CASH, Medicine, Doctor Fee, etc.)
+        $dynamicDeductionColumns = [];
+        $dynamicCategoryTotals = [];
+        $builtInCatCodes = ['stationary', 'cattle_feed', 'feed', 'food', 'product', 'store_purchase', 'ghee_butter', 'advance', 'advance_recovery', 'loan', 'management', 'management_charges'];
+        try {
+            if (Schema::hasTable('deduction_categories')) {
+                $activeCats = \App\Models\DeductionCategory::where('status', 'active')->orderBy('name')->get();
+                foreach ($activeCats as $cat) {
+                    $cCode = strtolower(trim((string) $cat->code));
+                    if ($cCode === '' || in_array($cCode, $builtInCatCodes, true)) {
+                        continue;
+                    }
+                    $dynamicDeductionColumns[] = [
+                        'code' => $cCode,
+                        'name' => $cat->name,
+                    ];
+                    $dynamicCategoryTotals[$cCode] = 0.0;
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        $extractCatAmount = function ($inv, string $cCode, string $cName): float {
+            $bList = $inv->deductions_breakdown;
+            if (!is_array($bList) || empty($bList)) {
+                return 0.0;
+            }
+            $cNameLow = strtolower(trim($cName));
+            $sum = 0.0;
+            foreach ($bList as $bItem) {
+                $bKey = strtolower((string) ($bItem['key'] ?? ''));
+                $bName = strtolower(trim((string) ($bItem['name'] ?? '')));
+                $bCat = strtolower(trim((string) ($bItem['category'] ?? '')));
+                if (
+                    $bKey === $cCode
+                    || $bKey === 'wallet_' . $cCode
+                    || $bKey === 'ded_' . $cCode
+                    || $bName === $cNameLow
+                    || $bCat === $cNameLow
+                ) {
+                    $sum += (float) ($bItem['deducted_amount'] ?? 0);
+                }
+            }
+            return round($sum, 2);
+        };
+
+        if (!empty($dynamicDeductionColumns)) {
+            foreach ($invoices as $inv) {
+                $catMap = [];
+                foreach ($dynamicDeductionColumns as $dCol) {
+                    $catMap[$dCol['code']] = $extractCatAmount($inv, $dCol['code'], $dCol['name']);
+                }
+                $inv->dynamic_category_deductions = $catMap;
+            }
+
+            $allFilteredInvs = (clone $summaryQuery)->get(['id', 'deductions_breakdown']);
+            foreach ($allFilteredInvs as $fInv) {
+                foreach ($dynamicDeductionColumns as $dCol) {
+                    $dynamicCategoryTotals[$dCol['code']] += $extractCatAmount($fInv, $dCol['code'], $dCol['name']);
+                }
+            }
+        }
+
         // All active farmers for generate filter
         $farmers = Farmer::where('status', 'active')->orderBy('name')->get();
 
@@ -828,7 +890,9 @@ class FarmerInvoiceController extends Controller
             'totalMilkAmount',
             'totalAmount',
             'totalBalance',
-            'totalPayment'
+            'totalPayment',
+            'dynamicDeductionColumns',
+            'dynamicCategoryTotals'
         ));
     }
 

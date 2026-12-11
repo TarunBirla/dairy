@@ -247,7 +247,7 @@
                         </th>
                         <th colspan="2" class="py-2.5 px-3 border-r border-slate-200 text-center bg-slate-100">Farmer Info</th>
                         <th class="py-2.5 px-3 border-r border-slate-200 text-center bg-sky-50 text-sky-900">Milks</th>
-                        <th colspan="4" class="py-2.5 px-3 border-r border-slate-200 text-center bg-rose-50 text-rose-900">Deduction</th>
+                        <th colspan="{{ 4 + count($dynamicDeductionColumns ?? []) }}" class="py-2.5 px-3 border-r border-slate-200 text-center bg-rose-50 text-rose-900">Deduction</th>
                         <th colspan="4" class="py-2.5 px-3 border-r border-slate-200 text-center bg-amber-50 text-amber-900">Credit</th>
                         <th colspan="4" class="py-2.5 px-3 border-r border-slate-200 text-center bg-emerald-50 text-emerald-900">Payment</th>
                         <th class="py-2.5 px-3 text-center">Actions</th>
@@ -262,6 +262,9 @@
                         <th class="py-2.5 px-3 border-r border-slate-100 text-right bg-rose-50/30">Stationary</th>
                         <th class="py-2.5 px-3 border-r border-slate-100 text-right bg-rose-50/30">Feed</th>
                         <th class="py-2.5 px-3 border-r border-slate-100 text-right bg-rose-50/30">In Hand Advance</th>
+                        @foreach($dynamicDeductionColumns ?? [] as $dCol)
+                            <th class="py-2.5 px-3 border-r border-slate-100 text-right bg-rose-50/30">{{ $dCol['name'] }}</th>
+                        @endforeach
                         <th class="py-2.5 px-3 border-r border-slate-100 text-right bg-rose-100/50 font-bold text-rose-800">Total Deduction (A)</th>
                         <th class="py-2.5 px-3 border-r border-slate-100 text-right bg-amber-50/20">Transport</th>
                         <th class="py-2.5 px-3 border-r border-slate-100 text-right bg-amber-50/20">Subsidy</th>
@@ -317,6 +320,12 @@
                             <td class="py-3 px-3 border-r border-slate-100 text-right font-mono text-slate-600">
                                 {{ number_format($inv->advance_deduction, 2) }}
                             </td>
+                            @foreach($dynamicDeductionColumns ?? [] as $dCol)
+                                @php $dVal = (float) (($inv->dynamic_category_deductions[$dCol['code']] ?? 0)); @endphp
+                                <td class="py-3 px-3 border-r border-slate-100 text-right font-mono {{ $dVal > 0 ? 'text-slate-900 font-semibold' : 'text-slate-400' }}">
+                                    {{ number_format($dVal, 2) }}
+                                </td>
+                            @endforeach
                             <td class="py-3 px-3 border-r border-slate-100 text-right font-mono bg-rose-50/40 font-bold text-rose-700">
                                 {{ number_format($inv->total_deduction, 2) }}
                             </td>
@@ -478,6 +487,11 @@
                             <td class="py-3 px-3 border-r border-slate-200 text-right font-mono text-slate-700">
                                 {{ number_format($totalAdvance, 2) }}
                             </td>
+                            @foreach($dynamicDeductionColumns ?? [] as $dCol)
+                                <td class="py-3 px-3 border-r border-slate-200 text-right font-mono text-slate-700">
+                                    {{ number_format((float) ($dynamicCategoryTotals[$dCol['code']] ?? 0), 2) }}
+                                </td>
+                            @endforeach
                             <td class="py-3 px-3 border-r border-slate-200 text-right font-mono bg-rose-100/70 font-black text-rose-800">
                                 {{ number_format($totalDeduction, 2) }}
                             </td>
