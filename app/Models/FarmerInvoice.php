@@ -167,7 +167,8 @@ class FarmerInvoice extends Model
         if (\Illuminate\Support\Facades\Schema::hasColumn('milk_collections', 'farmer_invoice_id')) {
             $linked = MilkCollection::where('farmer_invoice_id', $this->id)
                 ->orderBy('collection_date', 'asc')
-                ->orderBy('shift', 'asc')
+                ->orderByRaw("CASE WHEN LOWER(shift) = 'morning' THEN 0 WHEN LOWER(shift) = 'evening' THEN 1 ELSE 2 END ASC")
+                ->orderBy('id', 'asc')
                 ->get();
 
             if ($linked->count() > 0) {
@@ -192,7 +193,8 @@ class FarmerInvoice extends Model
         }
 
         $all = $query->orderBy('collection_date', 'asc')
-            ->orderBy('shift', 'asc')
+            ->orderByRaw("CASE WHEN LOWER(shift) = 'morning' THEN 0 WHEN LOWER(shift) = 'evening' THEN 1 ELSE 2 END ASC")
+            ->orderBy('id', 'asc')
             ->get();
 
         return $all->filter(function ($c) use ($settledRanges) {
