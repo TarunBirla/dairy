@@ -56,7 +56,7 @@
                     <span class="text-[10px] uppercase font-bold text-slate-400 block">Settlement Details</span>
                     <span class="font-mono text-xs font-bold text-slate-800 block">Invoice #: {{ $invoice->invoice_number }}</span>
                     <span class="text-[11px] text-slate-700 block">
-                        Period: <b>{{ \Carbon\Carbon::parse($invoice->from_date)->format('d/m') }}</b> to <b>{{ \Carbon\Carbon::parse($invoice->to_date)->format('d/m/y') }}</b>
+                        Period: <b>{{ \Carbon\Carbon::parse($invoice->from_date)->format('d/m') }}</b> to <b>{{ \Carbon\Carbon::parse($invoice->to_date)->format('d/m/Y') }}</b>
                     </span>
                     <span class="text-[11px] text-slate-600 block">Generated: {{ $invoice->created_at->format('d/m/y, h:i A') }}</span>
                     <span class="mt-1 inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase {{ $invoice->status === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">

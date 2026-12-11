@@ -51,7 +51,7 @@
             </div>
             <div class="text-right">
                 <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Statement Date</div>
-                <div class="text-sm font-bold text-slate-900">{{ now()->format('d/m/y h:i A') }}</div>
+                <div class="text-sm font-bold text-slate-900">{{ now()->format('d/m/Y h:i A') }}</div>
             </div>
         </div>
 
@@ -92,7 +92,7 @@
                         <tr>
                             <td class="py-2 px-3 border-r border-slate-100 text-center font-mono text-slate-400">{{ $idx + 1 }}</td>
                             <td class="py-2 px-3 border-r border-slate-100 font-mono font-bold text-slate-800">{{ $a->voucher_no }}</td>
-                            <td class="py-2 px-3 border-r border-slate-100 font-mono">{{ $a->advance_date->format('d/m/y') }}</td>
+                            <td class="py-2 px-3 border-r border-slate-100 font-mono">{{ $a->advance_date->format('d/m/Y') }}</td>
                             <td class="py-2 px-3 border-r border-slate-100 font-mono font-bold uppercase">{{ $a->vehicle->vehicle_number ?? '-' }}</td>
                             <td class="py-2 px-3 border-r border-slate-100 font-semibold">{{ $a->driver->name ?? ($a->vehicle->driver_name ?? '-') }}</td>
                             <td class="py-2 px-3 border-r border-slate-100 text-right font-mono font-bold text-slate-900">{{ number_format($a->amount, 2) }}</td>

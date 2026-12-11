@@ -439,7 +439,7 @@
                                 <tr class="hover:bg-slate-50/60 transition">
                                     <td class="py-3 px-4 font-mono font-bold text-slate-800">{{ $col->receipt_number }}</td>
                                     <td class="py-3 px-4">
-                                        <span class="font-semibold text-slate-800">{{ $col->collection_date->format('d/m/y') }}</span>
+                                        <span class="font-semibold text-slate-800">{{ $col->collection_date->format('d/m/Y') }}</span>
                                         <span class="block text-[10px] font-bold text-slate-400 capitalize">{{ $col->shift }}</span>
                                     </td>
                                     <td class="py-3 px-4">
@@ -527,7 +527,7 @@
                                 $bal = (float) $ln->principal_balance;
                             @endphp
                             <tr class="hover:bg-slate-50/60 transition">
-                                <td class="py-3 px-4 font-mono">{{ $ln->advance_date ? \Carbon\Carbon::parse($ln->advance_date)->format('d/m/y') : '—' }}</td>
+                                <td class="py-3 px-4 font-mono">{{ $ln->advance_date ? \Carbon\Carbon::parse($ln->advance_date)->format('d/m/Y') : '—' }}</td>
                                 <td class="py-3 px-4 font-mono font-bold text-slate-800">{{ $ln->reference_no ?: 'LN-' . $ln->id }}</td>
                                 <td class="py-3 px-4">
                                     <span class="font-semibold text-slate-800 block">{{ $ln->purpose ?: 'General Advance' }}</span>
@@ -641,7 +641,7 @@
                     <tbody class="divide-y divide-slate-100">
                         @forelse($deductions as $ded)
                             <tr class="hover:bg-slate-50/60 transition">
-                                <td class="py-3 px-4 font-mono">{{ ($ded->entry_date ?? $ded->deduction_date) ? \Carbon\Carbon::parse($ded->entry_date ?? $ded->deduction_date)->format('d/m/y') : ($ded->created_at ? $ded->created_at->format('d/m/y') : '—') }}</td>
+                                <td class="py-3 px-4 font-mono">{{ ($ded->entry_date ?? $ded->deduction_date) ? \Carbon\Carbon::parse($ded->entry_date ?? $ded->deduction_date)->format('d/m/Y') : ($ded->created_at ? $ded->created_at->format('d/m/Y') : '—') }}</td>
                                 <td class="py-3 px-4">
                                     <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 capitalize">
                                         {{ $ded->type_label ?? str_replace('_', ' ', $ded->deduction_type) }}
@@ -693,7 +693,7 @@
                                 @foreach($farmerInvoicesWithDeductions as $iDed)
                                     <tr class="hover:bg-slate-50/60">
                                         <td class="py-2.5 px-3 font-mono font-bold text-slate-900">#{{ $iDed->invoice_number }}</td>
-                                        <td class="py-2.5 px-3 font-mono text-[11px]">{{ $iDed->period_start ? $iDed->period_start->format('d/m') : '—' }} - {{ $iDed->period_end ? $iDed->period_end->format('d/m/y') : '—' }}</td>
+                                        <td class="py-2.5 px-3 font-mono text-[11px]">{{ $iDed->period_start ? $iDed->period_start->format('d/m') : '—' }} - {{ $iDed->period_end ? $iDed->period_end->format('d/m/Y') : '—' }}</td>
                                         <td class="py-2.5 px-3 text-right font-mono font-semibold text-slate-700">₹{{ number_format($iDed->total_amount, 2) }}</td>
                                         <td class="py-2.5 px-3 text-right font-mono font-bold text-rose-600">-₹{{ number_format($iDed->total_deduction, 2) }}</td>
                                         <td class="py-2.5 px-3 text-right font-mono font-bold {{ (float)($iDed->closing_wallet_balance ?? 0) > 0 ? 'text-amber-700' : 'text-emerald-700' }}">
@@ -753,7 +753,7 @@
                     <tbody class="divide-y divide-slate-100">
                         @forelse($farmerProductSales as $sale)
                             <tr class="hover:bg-slate-50/60 transition">
-                                <td class="py-3 px-4 font-mono">{{ $sale->sale_date ? \Carbon\Carbon::parse($sale->sale_date)->format('d/m/y') : '—' }}</td>
+                                <td class="py-3 px-4 font-mono">{{ $sale->sale_date ? \Carbon\Carbon::parse($sale->sale_date)->format('d/m/Y') : '—' }}</td>
                                 <td class="py-3 px-4 font-mono font-bold text-slate-800">{{ $sale->invoice_number ?: '#' . $sale->id }}</td>
                                 <td class="py-3 px-4 font-semibold text-slate-800">{{ $sale->product ? $sale->product->name : ($sale->item_name ?: 'Feed / Supply') }}</td>
                                 <td class="py-3 px-4 text-center font-bold">{{ $sale->quantity }} {{ $sale->unit ?: 'Bag' }}</td>
@@ -829,7 +829,7 @@
                     <tbody class="divide-y divide-slate-100">
                         @forelse($emergencyList as $em)
                             <tr class="hover:bg-slate-50/60 transition">
-                                <td class="py-3 px-4 font-mono">{{ $em->request_date ? \Carbon\Carbon::parse($em->request_date)->format('d/m/y') : '—' }}</td>
+                                <td class="py-3 px-4 font-mono">{{ $em->request_date ? \Carbon\Carbon::parse($em->request_date)->format('d/m/Y') : '—' }}</td>
                                 <td class="py-3 px-4 font-mono font-bold text-slate-800">{{ $em->reference_no }}</td>
                                 <td class="py-3 px-4 font-semibold text-slate-800">{{ $em->reason }}</td>
                                 <td class="py-3 px-4 text-slate-600">{{ $em->approved_by ?: 'Secretary' }}</td>
@@ -945,7 +945,7 @@
                             @forelse($invoices as $inv)
                                 @php
                                     $pStart = $inv->period_start ? $inv->period_start->format('d/m') : ($inv->from_date ? \Carbon\Carbon::parse($inv->from_date)->format('d/m') : '—');
-                                    $pEnd = $inv->period_end ? $inv->period_end->format('d/m/y') : ($inv->to_date ? \Carbon\Carbon::parse($inv->to_date)->format('d/m/y') : '—');
+                                    $pEnd = $inv->period_end ? $inv->period_end->format('d/m/Y') : ($inv->to_date ? \Carbon\Carbon::parse($inv->to_date)->format('d/m/Y') : '—');
                                     $invQty = (float) ($inv->total_quantity ?? $inv->total_liters ?? $inv->milk_liters ?? 0);
                                     $invDeds = (float) ($inv->total_deduction ?? $inv->total_deductions ?? 0);
                                     $invNet = (float) ($inv->net_payable ?? $inv->net_amount ?? 0);

@@ -175,7 +175,7 @@
                     @forelse($transactions as $t)
                         <tr class="hover:bg-slate-50/80 transition-colors">
                             <td class="py-2.5 px-3 font-mono font-medium text-slate-800">
-                                {{ \Carbon\Carbon::parse($t->date)->format('d/m/y') }}
+                                {{ \Carbon\Carbon::parse($t->date)->format('d/m/Y') }}
                             </td>
                             <td class="py-2.5 px-3">
                                 <div class="font-bold text-slate-900 leading-tight">{{ $t->buyer->name ?? 'Unknown' }}</div>

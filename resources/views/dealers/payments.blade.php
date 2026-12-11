@@ -232,7 +232,7 @@
                     @forelse($recentPayments as $pay)
                         <tr class="hover:bg-slate-50/70 transition">
                             <td class="py-3 px-4 font-mono text-slate-700">
-                                {{ $pay->payment_date->format('d/m/y') }}
+                                {{ $pay->payment_date->format('d/m/Y') }}
                             </td>
                             <td class="py-3 px-4 font-bold text-slate-900">
                                 {{ $pay->dealer_name }}

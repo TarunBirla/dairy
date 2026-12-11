@@ -51,7 +51,7 @@
             </div>
             <div class="flex justify-between">
                 <span class="text-slate-500">Date & Time:</span>
-                <span>{{ $order->created_at->format('d/m/y h:i A') }}</span>
+                <span>{{ $order->created_at->format('d/m/Y h:i A') }}</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-slate-500">Customer:</span>

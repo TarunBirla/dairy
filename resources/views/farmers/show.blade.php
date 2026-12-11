@@ -192,7 +192,7 @@
                         <tr class="hover:bg-slate-50/50">
                             <td class="py-3 px-4 font-mono font-bold">{{ $col->receipt_number }}</td>
                             <td class="py-3 px-4">
-                                {{ $col->collection_date->format('d/m/y') }}
+                                {{ $col->collection_date->format('d/m/Y') }}
                                 <span class="capitalize text-[10px] text-slate-400 font-semibold block">{{ $col->shift }}</span>
                             </td>
                             <td class="py-3 px-4 font-bold">{{ $col->quantity_liters }} L</td>
@@ -234,7 +234,7 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($ledgers as $l)
                         <tr class="hover:bg-slate-50/50">
-                            <td class="py-3 px-4 font-mono">{{ $l->transaction_date->format('d/m/y') }}</td>
+                            <td class="py-3 px-4 font-mono">{{ $l->transaction_date->format('d/m/Y') }}</td>
                             <td class="py-3 px-4">{{ $l->description }}</td>
                             <td class="py-3 px-4 text-right font-bold text-emerald-600">
                                 {{ $l->type === 'credit' ? '₹ ' . number_format($l->amount, 2) : '—' }}
@@ -276,7 +276,7 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($advances as $adv)
                         <tr class="hover:bg-slate-50/50">
-                            <td class="py-3 px-4 font-mono">{{ $adv->advance_date->format('d/m/y') }}</td>
+                            <td class="py-3 px-4 font-mono">{{ $adv->advance_date->format('d/m/Y') }}</td>
                             <td class="py-3 px-4 font-bold text-slate-900">₹ {{ number_format($adv->amount, 2) }}</td>
                             <td class="py-3 px-4">{{ $adv->purpose ?? 'General' }}</td>
                             <td class="py-3 px-4 font-semibold text-slate-600">₹ {{ number_format($adv->deducted_amount, 2) }}</td>
@@ -395,7 +395,7 @@
                             <tr x-show="(purchaseFilter === 'all' || purchaseFilter === '{{ $filterType }}') && (!purchaseSearch || {{ json_encode($searchBlob) }}.includes(purchaseSearch.toLowerCase()))"
                                 class="hover:bg-slate-50/70 transition">
                                 <td class="py-3 px-4 font-mono font-bold text-slate-800">{{ $sale->sale_number }}</td>
-                                <td class="py-3 px-4 font-mono text-slate-600">{{ $sale->sale_date ? $sale->sale_date->format('d/m/y') : '—' }}</td>
+                                <td class="py-3 px-4 font-mono text-slate-600">{{ $sale->sale_date ? $sale->sale_date->format('d/m/Y') : '—' }}</td>
                                 <td class="py-3 px-4">
                                     <span class="font-bold text-slate-900 block">{{ $sale->product_name }}</span>
                                     @if($sale->remarks)

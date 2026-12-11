@@ -223,7 +223,7 @@
                         @endif
                     </h3>
                     <p class="text-[11px] text-slate-500 mt-0.5">
-                        Date Range: <span class="font-bold text-slate-700">{{ \Carbon\Carbon::parse($startDate)->format('d/m/y') }} - {{ \Carbon\Carbon::parse($endDate)->format('d/m/y') }}</span>
+                        Date Range: <span class="font-bold text-slate-700">{{ \Carbon\Carbon::parse($startDate)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($endDate)->format('d/m/Y') }}</span>
                     </p>
                 </div>
             </div>

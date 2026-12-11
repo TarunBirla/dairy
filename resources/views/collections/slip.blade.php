@@ -64,7 +64,7 @@
             </div>
             <div class="flex justify-between">
                 <span class="text-slate-500">Date & Time:</span>
-                <span>{{ $collection->collection_date->format('d/m/y') }} • {{ ucfirst($collection->shift) }}</span>
+                <span>{{ $collection->collection_date->format('d/m/Y') }} • {{ ucfirst($collection->shift) }}</span>
             </div>
             <div class="flex justify-between">
                 <span class="text-slate-500">Center:</span>

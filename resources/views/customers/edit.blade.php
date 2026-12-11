@@ -376,7 +376,7 @@
                                         <span class="font-bold uppercase px-1.5 py-0.2 rounded text-[10px] {{ $sub->status === 'active' ? 'text-emerald-700 bg-emerald-50' : 'text-amber-700 bg-amber-50' }}">
                                             {{ $sub->status }}
                                         </span>
-                                        <span>{{ $sub->start_date ? $sub->start_date->format('d/m/y') : '' }} &rarr; {{ $sub->end_date ? $sub->end_date->format('d/m/y') : 'No end date' }}</span>
+                                        <span>{{ $sub->start_date ? $sub->start_date->format('d/m/Y') : '' }} &rarr; {{ $sub->end_date ? $sub->end_date->format('d/m/Y') : 'No end date' }}</span>
                                     </div>
                                 </div>
                             </div>

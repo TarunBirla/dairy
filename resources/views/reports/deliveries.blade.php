@@ -65,7 +65,7 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($deliveries as $d)
                         <tr class="hover:bg-slate-50/50">
-                            <td class="py-3 px-4 font-mono">{{ $d->delivery_date->format('d/m/y') }} ({{ ucfirst($d->shift) }})</td>
+                            <td class="py-3 px-4 font-mono">{{ $d->delivery_date->format('d/m/Y') }} ({{ ucfirst($d->shift) }})</td>
                             <td class="py-3 px-4 font-bold text-slate-900">{{ $d->customer->name }}</td>
                             <td class="py-3 px-4 text-slate-600">{{ $d->customer->locality }}</td>
                             <td class="py-3 px-4 font-semibold text-slate-800">

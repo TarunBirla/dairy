@@ -195,7 +195,7 @@
                                 <!-- Vacation Date Badge -->
                                 <td class="py-3 px-3">
                                     <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-bold {{ $isToday ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-slate-50 text-slate-700 border-slate-200' }}">
-                                        <span>{{ $v->from_date->format('d/m/y') }}</span>
+                                        <span>{{ $v->from_date->format('d/m/Y') }}</span>
                                         @if($v->from_date->toDateString() !== $v->to_date->toDateString())
                                             <span>&rarr; {{ $v->to_date->format('d/m') }}</span>
                                         @endif

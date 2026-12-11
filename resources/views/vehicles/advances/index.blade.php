@@ -168,7 +168,7 @@
                             </td>
                             <td class="py-3 px-3 font-mono font-bold text-slate-900 uppercase">
                                 {{ $adv->vehicle->vehicle_number ?? '-' }}
-                                <div class="text-[10px] text-slate-400 font-normal">{{ $adv->voucher_no }} ({{ $adv->advance_date->format('d/m/y') }})</div>
+                                <div class="text-[10px] text-slate-400 font-normal">{{ $adv->voucher_no }} ({{ $adv->advance_date->format('d/m/Y') }})</div>
                             </td>
                             <td class="py-3 px-3">
                                 <span class="font-bold text-slate-900">{{ $adv->driver->name ?? ($adv->vehicle->driver_name ?? 'Driver') }}</span>

@@ -71,7 +71,7 @@
                     @forelse($collections as $col)
                         <tr class="hover:bg-slate-50/50">
                             <td class="py-3 px-4 font-mono font-bold">{{ $col->receipt_number }}</td>
-                            <td class="py-3 px-4 font-mono">{{ $col->collection_date->format('d/m/y') }} ({{ ucfirst($col->shift) }})</td>
+                            <td class="py-3 px-4 font-mono">{{ $col->collection_date->format('d/m/Y') }} ({{ ucfirst($col->shift) }})</td>
                             <td class="py-3 px-4 font-bold text-slate-900">{{ $col->farmer->name }}</td>
                             <td class="py-3 px-4 capitalize">{{ $col->milk_type }}</td>
                             <td class="py-3 px-4 font-bold">{{ $col->quantity_liters }} L</td>

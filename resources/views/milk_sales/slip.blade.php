@@ -62,7 +62,7 @@
             </div>
             <div>
                 <span class="text-slate-400">Date:</span>
-                <span class="font-bold text-slate-800">{{ $milkSale->sale_date->format('d/m/y') }} ({{ ucfirst($milkSale->shift) }})</span>
+                <span class="font-bold text-slate-800">{{ $milkSale->sale_date->format('d/m/Y') }} ({{ ucfirst($milkSale->shift) }})</span>
             </div>
         </div>
 

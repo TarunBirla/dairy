@@ -41,7 +41,7 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($advances as $a)
                         <tr class="hover:bg-slate-50/50">
-                            <td class="py-3.5 px-4 font-mono">{{ $a->advance_date->format('d/m/y') }}</td>
+                            <td class="py-3.5 px-4 font-mono">{{ $a->advance_date->format('d/m/Y') }}</td>
                             <td class="py-3.5 px-4 font-bold text-slate-900">{{ $a->user->name ?? 'Staff' }}</td>
                             <td class="py-3.5 px-4 uppercase font-bold text-slate-600">{{ $a->payment_mode }}</td>
                             <td class="py-3.5 px-4 text-slate-500">{{ $a->reason ?? '—' }}</td>

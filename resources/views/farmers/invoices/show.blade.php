@@ -20,7 +20,7 @@
             "🧾 *Farmer Milk Bill*\n" .
             "Bill No: *" . $invoice->invoice_number . "*\n" .
             "Farmer: " . ($farmer->farmer_code ?? '') . " - " . strtoupper($farmer->name ?? '') . "\n" .
-            "Period: " . $invoice->period_start->format('d/m/y') . " to " . $invoice->period_end->format('d/m/y') . "\n" .
+            "Period: " . $invoice->period_start->format('d/m/Y') . " to " . $invoice->period_end->format('d/m/Y') . "\n" .
             "Milk: " . number_format($invoice->total_quantity, 2) . " Ltr | Amount: ₹" . number_format($invoice->total_amount, 2) . "\n" .
             "Deduction: ₹" . number_format($invoice->total_deduction, 2) . "\n" .
             "✅ *Net Payment: ₹" . number_format($invoice->net_payment, 2) . "*\n" .
@@ -225,7 +225,7 @@
                         <tbody class="divide-y divide-slate-100 text-slate-700">
                             @forelse($collections as $c)
                                 <tr x-show="shiftFilter === 'all' || shiftFilter === '{{ strtolower($c->shift) }}'" class="hover:bg-slate-50/70">
-                                    <td class="py-2 px-3 font-medium">{{ \Carbon\Carbon::parse($c->collection_date)->format('d/m/y') }}</td>
+                                    <td class="py-2 px-3 font-medium">{{ \Carbon\Carbon::parse($c->collection_date)->format('d/m/Y') }}</td>
                                     <td class="py-2 px-3 capitalize">
                                         <span class="px-2 py-0.5 rounded-md text-[10px] font-bold {{ strtolower($c->shift) === 'morning' ? 'bg-amber-50 text-amber-700 border border-amber-200' : 'bg-indigo-50 text-indigo-700 border border-indigo-200' }}">
                                             {{ $c->shift }}
@@ -440,7 +440,7 @@
                             <tbody class="divide-y divide-slate-100 text-slate-700">
                                 @foreach($cattleFeeds as $cf)
                                     <tr>
-                                        <td class="py-2 px-3 font-medium">{{ \Carbon\Carbon::parse($cf->entry_date)->format('d/m/y') }}</td>
+                                        <td class="py-2 px-3 font-medium">{{ \Carbon\Carbon::parse($cf->entry_date)->format('d/m/Y') }}</td>
                                         <td class="py-2 px-3 text-slate-600">{{ $cf->comments ?? $cf->remarks ?? 'Cattle Feed' }}</td>
                                         <td class="py-2 px-3 text-right font-mono font-bold text-rose-700">-₹{{ number_format($cf->amount, 2) }}</td>
                                     </tr>
@@ -505,11 +505,11 @@
                 <div class="space-y-2.5 text-xs">
                     <div class="flex justify-between text-slate-600">
                         <span>Period Start</span>
-                        <span class="font-medium text-slate-800">{{ $invoice->period_start->format('d/m/y') }}</span>
+                        <span class="font-medium text-slate-800">{{ $invoice->period_start->format('d/m/Y') }}</span>
                     </div>
                     <div class="flex justify-between text-slate-600">
                         <span>Period End</span>
-                        <span class="font-medium text-slate-800">{{ $invoice->period_end->format('d/m/y') }}</span>
+                        <span class="font-medium text-slate-800">{{ $invoice->period_end->format('d/m/Y') }}</span>
                     </div>
                     <div class="flex justify-between text-slate-600">
                         <span>Total Quantity</span>
