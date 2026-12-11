@@ -12,18 +12,46 @@
 @section('content')
 <div x-data="centerInformationApp()" class="space-y-6">
 
-    <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
-        <div class="flex items-center gap-1.5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
             <span>Center Information</span>
             <span>-&gt;</span>
             <span class="text-slate-800 font-bold">{{ $center->name ?? \App\Models\SystemSetting::get('dairy_name', 'SmartDairyWala') }}</span>
         </div>
     </div>
 
-    <!-- ==================== CENTER DETAILS SECTION (Mobile Dairy Parity) ==================== -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <!-- Top 4-Tab Navigation (Clean & Organized, Same Theme) -->
+    <div class="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl w-fit border border-slate-200/80 shadow-2xs text-xs">
+        <button type="button" @click="mainTab = 'profile'"
+                :class="mainTab === 'profile' ? 'bg-[#005c53] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                class="px-4 py-2 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5">
+            <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+            <span>Center &amp; Billing</span>
+        </button>
+        <button type="button" @click="mainTab = 'settings'"
+                :class="mainTab === 'settings' ? 'bg-[#005c53] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                class="px-4 py-2 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+            <span>Dairy Settings</span>
+        </button>
+        <button type="button" @click="mainTab = 'charges'"
+                :class="mainTab === 'charges' ? 'bg-[#005c53] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                class="px-4 py-2 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5">
+            <i data-lucide="wallet-cards" class="w-3.5 h-3.5"></i>
+            <span>Additions &amp; Deductions</span>
+        </button>
+        <button type="button" @click="mainTab = 'users'"
+                :class="mainTab === 'users' ? 'bg-[#005c53] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                class="px-4 py-2 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5">
+            <i data-lucide="users" class="w-3.5 h-3.5"></i>
+            <span>Users &amp; Subscription</span>
+        </button>
+    </div>
+
+    <!-- ==================== TAB 1: CENTER & BILLING ==================== -->
+    <div x-show="mainTab === 'profile'" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         
-        <!-- LEFT COLUMN: Center + Billing Info -->
+        <!-- LEFT COLUMN: Center + Center Logo -->
         <div class="space-y-4">
             <!-- Center Card -->
             <div class="bg-white rounded border border-slate-200 overflow-hidden shadow-2xs">
@@ -95,6 +123,29 @@
                 </div>
             </div>
 
+            <!-- Center Logo Quick Card -->
+            <div class="bg-white rounded border border-slate-200 overflow-hidden shadow-2xs">
+                <div class="px-3.5 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
+                    <span class="text-xs font-bold text-[#002e79]">Center Logo (Bill / Receipt)</span>
+                    <button type="button" @click="openModal('centerLogoModal')" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-1 transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                        Change Logo
+                    </button>
+                </div>
+                <div class="p-3.5 flex items-center gap-4 text-xs">
+                    <div class="w-16 h-16 rounded border border-slate-200 bg-slate-50 flex items-center justify-center p-1 shrink-0 overflow-hidden">
+                        <img :src="centerLogoUrl" alt="Center Logo" class="max-h-full max-w-full object-contain">
+                    </div>
+                    <div class="space-y-1">
+                        <div class="font-semibold text-slate-800">Status: <span class="text-[#005c53] font-bold" x-text="centerLogoStatus"></span></div>
+                        <p class="text-[11px] text-slate-500">Printed on Farmer Milk Bills, Invoices &amp; Collection Receipts.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Billing Info + Location -->
+        <div class="space-y-4">
             <!-- Billing Info Card -->
             <div class="bg-white rounded border border-slate-200 overflow-hidden shadow-2xs">
                 <div class="px-3.5 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
@@ -134,41 +185,6 @@
                     </div>
                 </div>
             </div>
-        </div>
-
-        <!-- RIGHT COLUMN: Subscription + Location + Addition Type + Deduction Type -->
-        <div class="space-y-4">
-            <!-- Subscription Card -->
-            <div class="bg-white rounded border border-slate-200 overflow-hidden shadow-2xs">
-                <div class="px-3.5 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
-                    <span class="text-xs font-bold text-[#002e79]">Subscription</span>
-                    <div class="flex items-center gap-3">
-                        <button type="button" @click="openPayNowModal()" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-0.5 transition cursor-pointer">
-                            <span>₹</span> Pay Now
-                        </button>
-                        <button type="button" @click="openHistoryModal()" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-1 transition cursor-pointer">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            History
-                        </button>
-                    </div>
-                </div>
-                <div class="divide-y divide-slate-100 text-xs">
-                    <div class="px-3.5 py-2 flex items-start justify-between">
-                        <span class="w-1/2 font-semibold text-slate-700">Subscription</span>
-                        <span class="w-1/2 text-slate-800" x-text="subscriptionInfo.plan"></span>
-                    </div>
-                    <div class="px-3.5 py-2 flex items-start justify-between">
-                        <span class="w-1/2 font-semibold text-slate-700">Period</span>
-                        <span class="w-1/2 text-slate-800" x-text="subscriptionInfo.period"></span>
-                    </div>
-                    <div class="px-3.5 py-2 flex items-start justify-between">
-                        <span class="w-1/2 font-semibold text-slate-700">Status</span>
-                        <span class="w-1/2">
-                            <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" x-text="subscriptionInfo.status"></span>
-                        </span>
-                    </div>
-                </div>
-            </div>
 
             <!-- Location Card -->
             <div class="bg-white rounded border border-slate-200 overflow-hidden shadow-2xs">
@@ -196,7 +212,12 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
 
+    <!-- ==================== TAB 3: ADDITIONS & DEDUCTIONS ==================== -->
+    <div x-show="mainTab === 'charges'" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div>
             <!-- Addition Type Card (Matching Image 5) -->
             <div class="bg-white rounded border border-slate-200 shadow-2xs relative">
                 <div class="px-3.5 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
@@ -231,7 +252,8 @@
                     </template>
                 </div>
             </div>
-
+        </div>
+        <div>
             <!-- Deduction Type Card (Matching Image 5) -->
             <div class="bg-white rounded border border-slate-200 shadow-2xs relative">
                 <div class="px-3.5 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
@@ -269,8 +291,9 @@
         </div>
     </div>
 
+    <!-- ==================== TAB 2: DAIRY SETTINGS ==================== -->
     <!-- Main Settings Card with Tabs -->
-    <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+    <div x-show="mainTab === 'settings'" x-cloak class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
         
         <!-- Card Header Title -->
         <div class="px-5 pt-4 pb-2 border-b border-slate-100">
@@ -919,8 +942,9 @@
 
     </div>
 
-    <!-- Center Users Table Section (Matching Bottom of Screenshot 1) -->
-    <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+    <!-- ==================== TAB 4: USERS & SUBSCRIPTION ==================== -->
+    <div x-show="mainTab === 'users'" x-cloak class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        <div class="lg:col-span-2 bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
         
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <h3 class="text-sm font-bold text-slate-800">Center Users</h3>
@@ -962,6 +986,39 @@
             </table>
         </div>
 
+        </div>
+
+        <!-- Subscription Card (Moved cleanly into Users & Subscription tab) -->
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+            <div class="px-4 py-3 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
+                <span class="text-xs font-bold text-[#002e79]">Subscription</span>
+                <div class="flex items-center gap-3">
+                    <button type="button" @click="openPayNowModal()" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-0.5 transition cursor-pointer">
+                        <span>₹</span> Pay Now
+                    </button>
+                    <button type="button" @click="openHistoryModal()" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-1 transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        History
+                    </button>
+                </div>
+            </div>
+            <div class="divide-y divide-slate-100 text-xs">
+                <div class="px-4 py-2.5 flex items-start justify-between">
+                    <span class="w-1/2 font-semibold text-slate-700">Subscription</span>
+                    <span class="w-1/2 text-slate-800" x-text="subscriptionInfo.plan"></span>
+                </div>
+                <div class="px-4 py-2.5 flex items-start justify-between">
+                    <span class="w-1/2 font-semibold text-slate-700">Period</span>
+                    <span class="w-1/2 text-slate-800" x-text="subscriptionInfo.period"></span>
+                </div>
+                <div class="px-4 py-2.5 flex items-start justify-between">
+                    <span class="w-1/2 font-semibold text-slate-700">Status</span>
+                    <span class="w-1/2">
+                        <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" x-text="subscriptionInfo.status"></span>
+                    </span>
+                </div>
+            </div>
+        </div>
     </div>
 
 
@@ -3274,6 +3331,7 @@
 <script>
 function centerInformationApp() {
     return {
+        mainTab: 'profile',
         activeTab: '{{ $activeTab ?? "collection" }}',
         modal: null,
         showReceiptPreview: false,
