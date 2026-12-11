@@ -266,13 +266,19 @@ class FarmerInvoiceController extends Controller
 
         $advanceDeduction = round($advanceFromLoans + $advanceFromDeductions, 2);
 
-        // Per-Invoice deductions configured in Center Information (e.g. Management Charges C 100/Invoice)
+        // Per-Invoice deductions configured in Center Information (e.g. Stationary 10/Invoice, Management Charges C 100/Invoice)
         $invoiceDeductionsTotal = 0.00;
         $invoiceDeductionItems = [];
         try {
             $invDeds = \App\Services\CenterAdditionDeductionService::getInvoiceDeductions($farmer, $totalQuantity, $milkAmount);
-            $invoiceDeductionItems = $invDeds['items'];
-            $invoiceDeductionsTotal = (float) $invDeds['total'];
+            foreach ($invDeds['items'] as $idi) {
+                if (str_contains(strtolower((string) ($idi['name'] ?? '')), 'stationary')) {
+                    $stationaryDeduction = round($stationaryDeduction + (float) ($idi['amount'] ?? 0), 2);
+                    continue;
+                }
+                $invoiceDeductionItems[] = $idi;
+                $invoiceDeductionsTotal += (float) ($idi['amount'] ?? 0);
+            }
         } catch (\Throwable $e) {}
 
         $otherDeduction = round($invoiceDeductionsTotal, 2);
@@ -827,26 +833,39 @@ class FarmerInvoiceController extends Controller
 
         $extractCatAmount = function ($inv, string $cCode, string $cName): float {
             $bList = $inv->deductions_breakdown;
-            if (!is_array($bList) || empty($bList)) {
-                return 0.0;
-            }
-            $cNameLow = strtolower(trim($cName));
-            $sum = 0.0;
-            foreach ($bList as $bItem) {
-                $bKey = strtolower((string) ($bItem['key'] ?? ''));
-                $bName = strtolower(trim((string) ($bItem['name'] ?? '')));
-                $bCat = strtolower(trim((string) ($bItem['category'] ?? '')));
-                if (
-                    $bKey === $cCode
-                    || $bKey === 'wallet_' . $cCode
-                    || $bKey === 'ded_' . $cCode
-                    || $bName === $cNameLow
-                    || $bCat === $cNameLow
-                ) {
-                    $sum += (float) ($bItem['deducted_amount'] ?? 0);
+            if (is_array($bList) && !empty($bList)) {
+                $cNameLow = strtolower(trim($cName));
+                $sum = 0.0;
+                foreach ($bList as $bItem) {
+                    $bKey = strtolower((string) ($bItem['key'] ?? ''));
+                    $bName = strtolower(trim((string) ($bItem['name'] ?? '')));
+                    $bCat = strtolower(trim((string) ($bItem['category'] ?? '')));
+                    if (
+                        $bKey === $cCode
+                        || $bKey === 'wallet_' . $cCode
+                        || $bKey === 'ded_' . $cCode
+                        || $bName === $cNameLow
+                        || $bCat === $cNameLow
+                    ) {
+                        $sum += (float) ($bItem['deducted_amount'] ?? 0);
+                    }
                 }
+                return round($sum, 2);
             }
-            return round($sum, 2);
+
+            if ($inv->status === 'pending' && Schema::hasTable('farmer_deductions')) {
+                $given = (float) \App\Models\FarmerDeduction::where('farmer_id', $inv->farmer_id)
+                    ->where('deduction_type', $cCode)
+                    ->where('transaction_type', 'given')
+                    ->sum('amount');
+                $rec = (float) \App\Models\FarmerDeduction::where('farmer_id', $inv->farmer_id)
+                    ->where('deduction_type', $cCode)
+                    ->where('transaction_type', 'received')
+                    ->sum('amount');
+                return max(0.0, round($given - $rec, 2));
+            }
+
+            return 0.0;
         };
 
         if (!empty($dynamicDeductionColumns)) {

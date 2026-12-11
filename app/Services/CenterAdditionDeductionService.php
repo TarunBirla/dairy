@@ -57,7 +57,7 @@ class CenterAdditionDeductionService
                 ['name' => 'Doctor', 'value' => '-', 'farmer_type' => 'all_farmers', 'amount' => '0', 'unit' => '-', 'auto_reset' => false],
                 ['name' => 'Contribution', 'value' => '-', 'farmer_type' => 'all_farmers', 'amount' => '0', 'unit' => '-', 'auto_reset' => false],
                 ['name' => 'Diesel Expenses', 'value' => '-', 'farmer_type' => 'all_farmers', 'amount' => '0', 'unit' => '-', 'auto_reset' => false],
-                ['name' => 'Stationary', 'value' => 'Farmer Wise', 'farmer_type' => 'farmer_wise', 'amount' => '0', 'unit' => 'Farmer Wise', 'auto_reset' => false],
+                ['name' => 'Stationary', 'value' => 'Farmer Wise', 'farmer_type' => 'farmer_wise', 'amount' => '0', 'unit' => '/Invoice', 'auto_reset' => false],
                 ['name' => 'Handling', 'value' => '0.00/ltr', 'farmer_type' => 'all_farmers', 'amount' => '0.00', 'unit' => '/ltr', 'auto_reset' => false],
                 ['name' => 'Management Charges', 'value' => '0.00/ltr', 'farmer_type' => 'all_farmers', 'amount' => '0.00', 'unit' => '/ltr', 'auto_reset' => false],
                 ['name' => 'TDS SEC 194Q', 'value' => '-', 'farmer_type' => 'all_farmers', 'amount' => '0', 'unit' => '-', 'auto_reset' => false],
@@ -104,16 +104,20 @@ class CenterAdditionDeductionService
                 $unit = '/ltr';
             } elseif (str_contains($val, '/Invoice') || str_contains($val, '/invoice')) {
                 $unit = '/Invoice';
-            } elseif (str_contains($val, '%')) {
+            } elseif (str_contains($val, '%') || str_contains($u, '%')) {
                 $unit = '%';
             } else {
                 $lowerName = strtolower($name);
-                if (str_contains($lowerName, 'incentive') || str_contains($lowerName, 'subsidy') || str_contains($lowerName, 'transport') || str_contains($lowerName, 'commission') || str_contains($lowerName, 'anamat')) {
+                if (str_contains($lowerName, 'stationary')) {
+                    $unit = '/Invoice';
+                } elseif (str_contains($lowerName, 'incentive') || str_contains($lowerName, 'subsidy') || str_contains($lowerName, 'transport') || str_contains($lowerName, 'commission') || str_contains($lowerName, 'anamat')) {
                     $unit = '/ltr';
                 } else {
                     $unit = 'Fixed';
                 }
             }
+        } elseif (!$isFarmerWise && strtolower(trim($unit)) === 'farmer wise') {
+            $unit = str_contains(strtolower($name), 'stationary') ? '/Invoice' : 'Fixed';
         }
 
         return [
@@ -149,7 +153,8 @@ class CenterAdditionDeductionService
         return str_contains($u, 'invoice') 
             || str_contains($v, 'invoice') 
             || str_contains($n, 'invoice')
-            || str_contains($n, '/invoice');
+            || str_contains($n, '/invoice')
+            || str_contains($n, 'stationary');
     }
 
     /**

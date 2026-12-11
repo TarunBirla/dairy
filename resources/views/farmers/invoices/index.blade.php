@@ -261,7 +261,7 @@
                         <th class="py-2.5 px-3 border-r border-slate-100 text-right bg-sky-50/50">Quantity (L)</th>
                         <th class="py-2.5 px-3 border-r border-slate-100 text-right bg-rose-50/30">Stationary</th>
                         <th class="py-2.5 px-3 border-r border-slate-100 text-right bg-rose-50/30">Feed</th>
-                        <th class="py-2.5 px-3 border-r border-slate-100 text-right bg-rose-50/30">In Hand Advance</th>
+                        <th class="py-2.5 px-3 border-r border-slate-100 text-right bg-rose-50/30">Advance</th>
                         @foreach($dynamicDeductionColumns ?? [] as $dCol)
                             <th class="py-2.5 px-3 border-r border-slate-100 text-right bg-rose-50/30">{{ $dCol['name'] }}</th>
                         @endforeach

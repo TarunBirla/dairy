@@ -3971,13 +3971,17 @@ function centerInformationApp() {
             if (!amount && item.value && item.value !== 'Farmer Wise' && item.value !== '-') {
                 amount = item.value.replace(/[^0-9.]/g, '');
             }
+            let unitVal = item.unit || '';
+            if (!unitVal || unitVal.toLowerCase() === 'farmer wise') {
+                unitVal = ((item.name || '').toLowerCase().includes('stationary') || (item.name || '').toLowerCase().includes('invoice')) ? '/Invoice' : '/liter';
+            }
             this.currentDeductionForm = {
                 is_edit: true,
                 index: idx,
                 name: item.name || '',
                 farmer_type: isFarmerWise ? 'farmer_wise' : 'all_farmers',
                 amount: amount || '0.00',
-                unit: item.unit || '/liter',
+                unit: unitVal,
                 auto_reset: !!item.auto_reset
             };
             this.deductionDropdownOpen = false;
@@ -4004,13 +4008,17 @@ function centerInformationApp() {
                 return;
             }
             const isFarmerWise = this.currentDeductionForm.farmer_type === 'farmer_wise';
-            const valStr = isFarmerWise ? 'Farmer Wise' : ((this.currentDeductionForm.amount || '0.00') + (this.currentDeductionForm.unit || '/liter'));
+            let unitToSave = this.currentDeductionForm.unit || '/liter';
+            if (!isFarmerWise && unitToSave.toLowerCase() === 'farmer wise') {
+                unitToSave = ((this.currentDeductionForm.name || '').toLowerCase().includes('stationary') || (this.currentDeductionForm.name || '').toLowerCase().includes('invoice')) ? '/Invoice' : '/liter';
+            }
+            const valStr = isFarmerWise ? 'Farmer Wise' : ((this.currentDeductionForm.amount || '0.00') + unitToSave);
             
             const record = {
                 name: this.currentDeductionForm.name,
                 farmer_type: this.currentDeductionForm.farmer_type,
                 amount: this.currentDeductionForm.amount || '0.00',
-                unit: this.currentDeductionForm.unit || '/liter',
+                unit: unitToSave,
                 auto_reset: !!this.currentDeductionForm.auto_reset,
                 value: valStr
             };
