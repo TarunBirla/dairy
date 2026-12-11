@@ -869,19 +869,25 @@ class FarmerInvoiceController extends Controller
         };
 
         if (!empty($dynamicDeductionColumns)) {
+            $allFilteredInvs = (clone $summaryQuery)->get(['id', 'farmer_id', 'status', 'deductions_breakdown']);
+            foreach ($allFilteredInvs as $fInv) {
+                foreach ($dynamicDeductionColumns as $dCol) {
+                    $dynamicCategoryTotals[$dCol['code']] += $extractCatAmount($fInv, $dCol['code'], $dCol['name']);
+                }
+            }
+
+            // Only show category columns where at least one farmer has a deduction > 0
+            $dynamicDeductionColumns = array_values(array_filter(
+                $dynamicDeductionColumns,
+                fn ($dCol) => ($dynamicCategoryTotals[$dCol['code']] ?? 0.0) > 0.0
+            ));
+
             foreach ($invoices as $inv) {
                 $catMap = [];
                 foreach ($dynamicDeductionColumns as $dCol) {
                     $catMap[$dCol['code']] = $extractCatAmount($inv, $dCol['code'], $dCol['name']);
                 }
                 $inv->dynamic_category_deductions = $catMap;
-            }
-
-            $allFilteredInvs = (clone $summaryQuery)->get(['id', 'deductions_breakdown']);
-            foreach ($allFilteredInvs as $fInv) {
-                foreach ($dynamicDeductionColumns as $dCol) {
-                    $dynamicCategoryTotals[$dCol['code']] += $extractCatAmount($fInv, $dCol['code'], $dCol['name']);
-                }
             }
         }
 
