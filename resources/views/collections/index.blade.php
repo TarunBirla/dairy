@@ -1638,7 +1638,15 @@ function milkCollectionManager() {
             const rate = parseFloat(this.form.applied_rate) || 0;
             const bonus = parseFloat(this.form.bonus) || 0;
             const deduction = parseFloat(this.form.deduction) || 0;
-            const total = (qty * rate) + bonus - deduction;
+            let total = Math.max(0, (qty * rate) + bonus - deduction);
+            const rounding = (this.config && this.config.amount_rounding) ? this.config.amount_rounding : 'None';
+            if (rounding === 'Round') {
+                total = Math.round(total);
+            } else if (rounding === 'Round Up') {
+                total = Math.ceil(total);
+            } else if (rounding === 'Round Down') {
+                total = Math.floor(total);
+            }
             return total.toFixed(2);
         },
 

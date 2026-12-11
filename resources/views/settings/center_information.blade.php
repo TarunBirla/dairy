@@ -414,6 +414,20 @@
                     </div>
                 </div>
 
+                <!-- 6b. Collection Amount Round Off -->
+                <div class="flex items-center justify-between py-2 border-b border-slate-100">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-700">Collection Amount Round Off</p>
+                        <p class="text-[10px] text-slate-400">Paise rounding for milk collection amount</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs font-medium text-slate-900" x-text="collectionAmountRounding"></span>
+                        <button type="button" @click="selectedCollectionAmountRounding = collectionAmountRounding; openModal('collectionRoundingModal')" class="text-slate-400 hover:text-slate-700 p-1 rounded hover:bg-slate-100 transition">
+                            <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
                 <!-- 7. Morning Shift Time -->
                 <div class="flex items-center justify-between py-2 border-b border-slate-100">
                     <div>
@@ -2465,6 +2479,45 @@
         </div>
     </div>
 
+    <!-- Modal: Collection Amount Round Off (Collection Settings) -->
+    <div x-show="modal === 'collectionRoundingModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+        <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
+            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+                <h4>Collection Amount Round Off</h4>
+                <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
+            </div>
+            <div class="p-5 space-y-3 text-xs">
+                <label class="flex items-center gap-2 cursor-pointer text-slate-700">
+                    <input type="radio" name="collection_rounding_radio" value="None" x-model="selectedCollectionAmountRounding" class="text-[#005c53]">
+                    <span>None (Exact Paise)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer text-slate-700">
+                    <input type="radio" name="collection_rounding_radio" value="Round" x-model="selectedCollectionAmountRounding" class="text-[#005c53]">
+                    <span>Round (Nearest Rupee)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer text-slate-700">
+                    <input type="radio" name="collection_rounding_radio" value="Round Up" x-model="selectedCollectionAmountRounding" class="text-[#005c53]">
+                    <span>Round Up</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer text-slate-700">
+                    <input type="radio" name="collection_rounding_radio" value="Round Down" x-model="selectedCollectionAmountRounding" class="text-[#005c53]">
+                    <span>Round Down</span>
+                </label>
+                <div class="text-[10px] text-slate-500 leading-tight pt-1 border-t border-slate-100">
+                    <p class="font-semibold text-slate-600 mb-0.5">Examples:</p>
+                    <p>None: 100.87 &rarr; 100.87</p>
+                    <p>Round: 100.49 &rarr; 100.00, 100.50 &rarr; 101.00</p>
+                    <p>Round Up: 100.01 &rarr; 101.00</p>
+                    <p>Round Down: 100.99 &rarr; 100.00</p>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
+                <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
+                <button type="button" @click="saveSetting('collection_amount_rounding', selectedCollectionAmountRounding, 'collectionRoundingModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal: FAT Format (Other Settings) -->
     <div x-show="modal === 'fatFormatModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
@@ -3383,6 +3436,8 @@ function centerInformationApp() {
         },
         fatFormat: {!! json_encode($settings["fat_format"] ?? "Round Down") !!},
         selectedFatFormat: {!! json_encode($settings["fat_format"] ?? "Round Down") !!},
+        collectionAmountRounding: {!! json_encode($settings["collection_amount_rounding"] ?? "None") !!},
+        selectedCollectionAmountRounding: {!! json_encode($settings["collection_amount_rounding"] ?? "None") !!},
         snfFormat: {!! json_encode($settings["snf_format"] ?? "Round Down") !!},
         selectedSnfFormat: {!! json_encode($settings["snf_format"] ?? "Round Down") !!},
         computerLogin: {!! json_encode($settings["computer_login"] ?? "On") !!},
@@ -3539,6 +3594,7 @@ function centerInformationApp() {
                 if (key === 'weighing_scale_format') this.weighingScaleFormat = val;
                 if (key === 'clr_lacto_format') this.clrLactoFormat = val;
                 if (key === 'fat_format') this.fatFormat = val;
+                if (key === 'collection_amount_rounding') this.collectionAmountRounding = val;
                 if (key === 'snf_format') this.snfFormat = val;
                 if (key === 'computer_login') this.computerLogin = val;
                 if (key === 'center_logo') this.centerLogo = val;

@@ -37,6 +37,7 @@ class MilkCollectionController extends Controller
         $fatFormat = SystemSetting::get('fat_format', 'Automatic + Manual');
         $snfFormat = SystemSetting::get('snf_format', 'Automatic + Manual');
         $clrFormat = SystemSetting::get('clr_lacto_format', 'Automatic + Manual');
+        $amountRounding = SystemSetting::get('collection_amount_rounding', 'None');
 
         $centerDetails = json_decode(SystemSetting::get('center_details', '{}'), true) ?: [];
         $centerVehicleRoute = (!empty($centerDetails['vehicle_route']) && trim($centerDetails['vehicle_route']) !== '-')
@@ -141,6 +142,7 @@ class MilkCollectionController extends Controller
             'fat_format' => $fatFormat,
             'snf_format' => $snfFormat,
             'clr_lacto_format' => $clrFormat,
+            'amount_rounding' => $amountRounding,
             'show_fat' => $showFat,
             'show_clr' => $showClr,
             'show_snf' => $showSnf,
@@ -151,6 +153,17 @@ class MilkCollectionController extends Controller
             'addition_types' => $additionTypes,
             'deduction_types' => $deductionTypes,
         ];
+    }
+
+    private function applyAmountRounding(float $amount, ?string $mode = null): float
+    {
+        $mode = $mode ?? SystemSetting::get('collection_amount_rounding', 'None');
+        return match ($mode) {
+            'Round' => (float) round($amount, 0),
+            'Round Up' => (float) ceil($amount),
+            'Round Down' => (float) floor($amount),
+            default => round($amount, 2),
+        };
     }
 
     /**
@@ -1128,7 +1141,7 @@ class MilkCollectionController extends Controller
             $charges = \App\Services\CenterAdditionDeductionService::calculateForCollection($farmer, $qty, $gross);
             $bonus = $charges['total_additions'];
             $deduction = $charges['total_deductions'];
-            $net = max(0, round($gross + $bonus - $deduction, 2));
+            $net = max(0, $this->applyAmountRounding($gross + $bonus - $deduction));
         }
 
         return response()->json(array_merge($resolved, $stats, [
@@ -1213,7 +1226,8 @@ class MilkCollectionController extends Controller
         }
 
         $qty = (float) $validated['quantity_liters'];
-        $gross = round($qty * $appliedRate, 2);
+        $roundingMode = $config['amount_rounding'] ?? 'None';
+        $gross = $this->applyAmountRounding($qty * $appliedRate, $roundingMode);
 
         $charges = \App\Services\CenterAdditionDeductionService::calculateForCollection($farmer, $qty, $gross);
 
@@ -1226,7 +1240,7 @@ class MilkCollectionController extends Controller
             ? (float) $validated['deduction']
             : $charges['total_deductions'];
 
-        $net = max(0, round($gross + $bonus - $deduction, 2));
+        $net = max(0, $this->applyAmountRounding($gross + $bonus - $deduction, $roundingMode));
 
         $receiptNumber = MilkCollection::generateNextReceiptNumber();
 
@@ -1384,7 +1398,8 @@ class MilkCollectionController extends Controller
         }
 
         $qty = (float) $validated['quantity_liters'];
-        $gross = round($qty * $appliedRate, 2);
+        $roundingMode = SystemSetting::get('collection_amount_rounding', 'None');
+        $gross = $this->applyAmountRounding($qty * $appliedRate, $roundingMode);
         $charges = \App\Services\CenterAdditionDeductionService::calculateForCollection($newFarmer, $qty, $gross);
         $bonus = isset($validated['bonus']) && $validated['bonus'] !== ''
             ? (float) $validated['bonus']
@@ -1392,7 +1407,7 @@ class MilkCollectionController extends Controller
         $deduction = isset($validated['deduction']) && $validated['deduction'] !== ''
             ? (float) $validated['deduction']
             : $charges['total_deductions'];
-        $newNet = max(0, round($gross + $bonus - $deduction, 2));
+        $newNet = max(0, $this->applyAmountRounding($gross + $bonus - $deduction, $roundingMode));
 
         // Update collection
         $collection->update([
