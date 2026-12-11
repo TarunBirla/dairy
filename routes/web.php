@@ -1856,6 +1856,7 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
         // Center Information (Mobile Dairy UI parity)
         Route::get('/center-information', [SettingController::class, 'centerInformation'])->name('center-information');
         Route::post('/center-information/save', [SettingController::class, 'saveCenterSetting'])->name('center-information.save');
+        Route::post('/center-information/upload-logo', [SettingController::class, 'uploadCenterLogo'])->name('center-information.upload-logo');
         Route::post('/center-information/add-user', [SettingController::class, 'addCenterUser'])->name('center-information.add-user');
     });
     Route::get('/admin/center-information', function () {

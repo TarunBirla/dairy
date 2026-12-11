@@ -2624,16 +2624,23 @@
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-6 space-y-4 text-xs text-center">
-                <div class="w-28 h-28 mx-auto border-2 border-dashed border-slate-300 rounded-lg flex flex-col items-center justify-center bg-slate-50 text-slate-400 cursor-pointer hover:border-[#005c53]">
-                    <span class="text-3xl font-light text-slate-400">+</span>
-                </div>
+                <label class="block w-32 h-32 mx-auto border-2 border-dashed border-slate-300 rounded-lg flex flex-col items-center justify-center bg-slate-50 text-slate-400 cursor-pointer hover:border-[#005c53] overflow-hidden p-2">
+                    <img :src="centerLogoPreview || centerLogoUrl" alt="Center Logo" class="max-h-full max-w-full object-contain">
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" @change="onCenterLogoSelected($event)">
+                </label>
+                <p class="text-[11px] text-slate-500">Click above box to choose PNG/JPG logo (max 2MB)</p>
                 <p class="text-[11px] text-rose-500 font-semibold">
-                    This logo will be printed on bill print
+                    This logo will be printed on Bill, Invoice &amp; Receipt (Default: SmartDairyWala)
                 </p>
             </div>
-            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
-                <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="modal = null" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold">
+                <button type="button" @click="resetCenterLogo()" class="px-3 py-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">Use Default</button>
+                <div class="flex items-center gap-2">
+                    <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
+                    <button type="button" @click="uploadCenterLogo()" :disabled="uploadingLogo" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white disabled:opacity-50">
+                        <span x-text="uploadingLogo ? 'Uploading...' : 'Save'"></span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -3442,7 +3449,11 @@ function centerInformationApp() {
         selectedSnfFormat: {!! json_encode($settings["snf_format"] ?? "Round Down") !!},
         computerLogin: {!! json_encode($settings["computer_login"] ?? "On") !!},
         selectedComputerLogin: {!! json_encode($settings["computer_login"] ?? "On") !!},
-        centerLogoStatus: {!! json_encode($settings["center_logo_status"] ?? "Center Logo") !!},
+        centerLogoStatus: {!! json_encode(!empty($settings["center_logo_path"]) ? "Uploaded" : ($settings["center_logo_status"] ?? "Default")) !!},
+        centerLogoUrl: {!! json_encode(!empty($settings["center_logo_path"]) && file_exists(public_path($settings["center_logo_path"])) ? asset($settings["center_logo_path"]) : asset('logo.PNG')) !!},
+        centerLogoPreview: null,
+        centerLogoFile: null,
+        uploadingLogo: false,
         annualBonusPrintStatus: {!! json_encode($settings["annual_bonus_print_status"] ?? "Not Available") !!},
         annualBonusData: {
             language: {!! json_encode($settings["annual_bonus_language"] ?? "English") !!},
@@ -3561,6 +3572,73 @@ function centerInformationApp() {
                 throw new Error(res.message || ('Server error (' + response.status + ')'));
             }
             return res;
+        },
+
+        onCenterLogoSelected(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            this.centerLogoFile = file;
+            const reader = new FileReader();
+            reader.onload = (ev) => { this.centerLogoPreview = ev.target.result; };
+            reader.readAsDataURL(file);
+        },
+
+        async uploadCenterLogo() {
+            if (!this.centerLogoFile) {
+                this.modal = null;
+                return;
+            }
+            this.uploadingLogo = true;
+            try {
+                const fd = new FormData();
+                fd.append('logo', this.centerLogoFile);
+                const res = await fetch("{{ route('settings.center-information.upload-logo') }}", {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                        'Accept': 'application/json'
+                    },
+                    body: fd
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Upload failed');
+                this.centerLogoUrl = data.logo_url;
+                this.centerLogoStatus = data.status || 'Uploaded';
+                this.centerLogoPreview = null;
+                this.centerLogoFile = null;
+                this.modal = null;
+            } catch (err) {
+                alert(err.message || 'Failed to upload logo');
+            } finally {
+                this.uploadingLogo = false;
+            }
+        },
+
+        async resetCenterLogo() {
+            this.uploadingLogo = true;
+            try {
+                const fd = new FormData();
+                fd.append('remove_logo', '1');
+                const res = await fetch("{{ route('settings.center-information.upload-logo') }}", {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                        'Accept': 'application/json'
+                    },
+                    body: fd
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Reset failed');
+                this.centerLogoUrl = data.logo_url;
+                this.centerLogoStatus = data.status || 'Default';
+                this.centerLogoPreview = null;
+                this.centerLogoFile = null;
+                this.modal = null;
+            } catch (err) {
+                alert(err.message || 'Failed to reset logo');
+            } finally {
+                this.uploadingLogo = false;
+            }
         },
 
         async saveSetting(key, val, modalToClose) {

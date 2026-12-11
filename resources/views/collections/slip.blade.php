@@ -38,7 +38,14 @@
     <div class="slip-box bg-white max-w-sm w-full p-6 rounded-2xl shadow-md border border-slate-200 text-slate-800 font-mono text-xs">
         
         <!-- Header -->
+        @php
+            $slipLogoPath = \App\Models\SystemSetting::get('center_logo_path', '', $collection->dairy_id ?? null);
+            $slipLogoUrl = (!empty($slipLogoPath) && file_exists(public_path($slipLogoPath)))
+                ? asset($slipLogoPath)
+                : asset('logo.PNG');
+        @endphp
         <div class="text-center pb-3 border-b border-dashed border-slate-300">
+            <img src="{{ $slipLogoUrl }}" alt="Logo" class="h-10 w-auto mx-auto mb-1 object-contain" onerror="this.style.display='none'">
             <h1 class="text-base font-black uppercase text-slate-900 tracking-wider">
                 {{ \App\Models\SystemSetting::get('dairy_name', 'SMARTDAIRYWALA') }}
             </h1>
