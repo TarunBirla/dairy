@@ -2892,16 +2892,16 @@
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Center Name (mother tongue)</label>
-                            <input type="text" x-model="centerDetailsData.name_mother_tongue" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] focus:ring-1 focus:ring-[#388e7e] outline-none">
+                            <input type="text" x-model="centerDetailsData.name_mother_tongue" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] focus:ring-1 focus:ring-[#002e79] outline-none">
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Center Name (English)</label>
-                            <input type="text" x-model="centerDetailsData.name_english" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] focus:ring-1 focus:ring-[#388e7e] outline-none">
+                            <input type="text" x-model="centerDetailsData.name_english" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] focus:ring-1 focus:ring-[#002e79] outline-none">
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Vehicle Route</label>
                             <div class="relative">
-                                <select x-model="centerDetailsData.vehicle_route" class="w-full px-3 py-2 border-2 border-[#388e7e] rounded bg-white text-slate-800 font-medium focus:outline-none appearance-none pr-8">
+                                <select x-model="centerDetailsData.vehicle_route" class="w-full px-3 py-2 border-2 border-[#002e79] rounded bg-white text-slate-800 font-medium focus:outline-none appearance-none pr-8">
                                     <option value="-">-</option>
                                     @if(isset($routes))
                                         @foreach($routes as $rt)
@@ -2918,7 +2918,7 @@
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Block</label>
                             <div class="relative">
-                                <input type="text" x-model="centerDetailsData.block" placeholder="-" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] outline-none pr-8">
+                                <input type="text" x-model="centerDetailsData.block" placeholder="-" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] outline-none pr-8">
                                 <div class="absolute right-2 top-2.5 flex items-center gap-1 pointer-events-none text-slate-400">
                                     <span class="text-xs">&times;</span>
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -2927,7 +2927,7 @@
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Status</label>
-                            <select x-model="centerDetailsData.status" class="w-full px-3 py-2 border border-slate-300 rounded bg-white text-slate-800 focus:border-[#388e7e] outline-none">
+                            <select x-model="centerDetailsData.status" class="w-full px-3 py-2 border border-slate-300 rounded bg-white text-slate-800 focus:border-[#002e79] outline-none">
                                 <option value="Active">Active</option>
                                 <option value="Inactive">Inactive</option>
                             </select>
@@ -2938,19 +2938,19 @@
                     <div class="space-y-3">
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Village</label>
-                            <input type="text" x-model="centerDetailsData.village" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                            <input type="text" x-model="centerDetailsData.village" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Taluka</label>
-                            <input type="text" x-model="centerDetailsData.taluka" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                            <input type="text" x-model="centerDetailsData.taluka" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">District</label>
-                            <input type="text" x-model="centerDetailsData.district" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                            <input type="text" x-model="centerDetailsData.district" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">State</label>
-                            <select x-model="centerDetailsData.state" class="w-full px-3 py-2 border border-slate-300 rounded bg-white text-slate-800 focus:border-[#388e7e] outline-none">
+                            <select x-model="centerDetailsData.state" class="w-full px-3 py-2 border border-slate-300 rounded bg-white text-slate-800 focus:border-[#002e79] outline-none">
                                 <option value="Madhya Pradesh">Madhya Pradesh</option>
                                 <option value="Maharashtra">Maharashtra</option>
                                 <option value="Gujarat">Gujarat</option>
@@ -2965,7 +2965,7 @@
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Address (mother tongue)</label>
-                            <input type="text" x-model="centerDetailsData.address_mother_tongue" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                            <input type="text" x-model="centerDetailsData.address_mother_tongue" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                         </div>
                     </div>
                 </div>
@@ -2973,7 +2973,7 @@
                 <!-- Footer Buttons matching Image 1 -->
                 <div class="pt-4 flex justify-end gap-3 border-t border-slate-100">
                     <button type="button" @click="showEditCenterModal = false" class="px-6 py-2 rounded bg-[#cfd8dc] text-slate-700 hover:bg-[#b0bec5] font-semibold text-xs transition">Cancel</button>
-                    <button type="submit" class="px-7 py-2 rounded bg-[#388e7e] hover:bg-[#2e7d6f] text-white font-semibold text-xs shadow-xs transition">Save</button>
+                    <button type="submit" class="px-7 py-2 rounded bg-[#002e79] hover:bg-[#00225c] text-white font-semibold text-xs shadow-xs transition">Save</button>
                 </div>
             </form>
         </div>
@@ -2990,33 +2990,33 @@
             <form @submit.prevent="saveBillingInfo()" class="p-5 space-y-3">
                 <div class="grid grid-cols-4 items-center gap-3">
                     <label class="font-semibold text-slate-700 col-span-1">Name:</label>
-                    <input type="text" x-model="billingInfoData.name" required class="col-span-3 px-3 py-1.5 border border-slate-300 rounded uppercase font-semibold focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="billingInfoData.name" required class="col-span-3 px-3 py-1.5 border border-slate-300 rounded uppercase font-semibold focus:border-[#002e79] outline-none">
                 </div>
                 <div class="grid grid-cols-4 items-center gap-3">
                     <label class="font-semibold text-slate-700 col-span-1">Address:</label>
-                    <input type="text" x-model="billingInfoData.address" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="billingInfoData.address" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                 </div>
                 <div class="grid grid-cols-4 items-center gap-3">
                     <label class="font-semibold text-slate-700 col-span-1">Pincode:</label>
-                    <input type="text" x-model="billingInfoData.pincode" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="billingInfoData.pincode" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                 </div>
                 <div class="grid grid-cols-4 items-center gap-3">
                     <label class="font-semibold text-slate-700 col-span-1">Phone:</label>
-                    <input type="text" x-model="billingInfoData.phone" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="billingInfoData.phone" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                 </div>
                 <div class="grid grid-cols-4 items-center gap-3">
                     <label class="font-semibold text-slate-700 col-span-1">Email:</label>
-                    <input type="email" x-model="billingInfoData.email" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                    <input type="email" x-model="billingInfoData.email" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                 </div>
                 <div class="grid grid-cols-4 items-center gap-3">
                     <label class="font-semibold text-slate-700 col-span-1">GSTIN:</label>
-                    <input type="text" x-model="billingInfoData.gstin" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded uppercase font-semibold focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="billingInfoData.gstin" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded uppercase font-semibold focus:border-[#002e79] outline-none">
                 </div>
 
                 <!-- Footer Buttons Matching Image 5 -->
                 <div class="pt-4 flex justify-end gap-3 border-t border-slate-100">
                     <button type="button" @click="showEditBillingModal = false" class="px-6 py-2 rounded bg-[#cfd8dc] text-slate-700 hover:bg-[#b0bec5] font-semibold text-xs transition">Cancel</button>
-                    <button type="submit" class="px-7 py-2 rounded bg-[#388e7e] hover:bg-[#2e7d6f] text-white font-semibold text-xs shadow-xs transition">Save</button>
+                    <button type="submit" class="px-7 py-2 rounded bg-[#002e79] hover:bg-[#00225c] text-white font-semibold text-xs shadow-xs transition">Save</button>
                 </div>
             </form>
         </div>
@@ -3033,21 +3033,21 @@
             <form @submit.prevent="saveLocationInfo()" class="p-5 space-y-3">
                 <div class="space-y-1">
                     <label class="block font-semibold text-slate-700">Latitude</label>
-                    <input type="text" x-model="locationInfoData.latitude" required class="w-full px-3 py-1.5 border border-slate-300 rounded font-mono focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="locationInfoData.latitude" required class="w-full px-3 py-1.5 border border-slate-300 rounded font-mono focus:border-[#002e79] outline-none">
                 </div>
                 <div class="space-y-1">
                     <label class="block font-semibold text-slate-700">Longitude</label>
-                    <input type="text" x-model="locationInfoData.longitude" required class="w-full px-3 py-1.5 border border-slate-300 rounded font-mono focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="locationInfoData.longitude" required class="w-full px-3 py-1.5 border border-slate-300 rounded font-mono focus:border-[#002e79] outline-none">
                 </div>
                 <div class="pt-1">
-                    <button type="button" @click="getCurrentLocation()" class="w-full py-1.5 px-3 border border-[#388e7e] text-[#388e7e] hover:bg-[#dbeafe]/20 rounded font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                    <button type="button" @click="getCurrentLocation()" class="w-full py-1.5 px-3 border border-[#002e79] text-[#002e79] hover:bg-[#dbeafe]/20 rounded font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/></svg>
                         Get Current GPS Location
                     </button>
                 </div>
                 <div class="pt-4 flex justify-end gap-3 border-t border-slate-100">
                     <button type="button" @click="showEditLocationModal = false" class="px-6 py-2 rounded bg-[#cfd8dc] text-slate-700 hover:bg-[#b0bec5] font-semibold text-xs cursor-pointer transition">Cancel</button>
-                    <button type="submit" class="px-7 py-2 rounded bg-[#388e7e] hover:bg-[#2e7d6f] text-white font-semibold text-xs shadow-xs cursor-pointer transition">Save</button>
+                    <button type="submit" class="px-7 py-2 rounded bg-[#002e79] hover:bg-[#00225c] text-white font-semibold text-xs shadow-xs cursor-pointer transition">Save</button>
                 </div>
             </form>
         </div>
@@ -3067,7 +3067,7 @@
                     <div class="border border-slate-200 rounded-lg p-4 bg-slate-50/50 space-y-3">
                         <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
                             <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
-                                <input type="checkbox" checked disabled class="w-4 h-4 text-[#388e7e] rounded accent-[#388e7e]">
+                                <input type="checkbox" checked disabled class="w-4 h-4 text-[#002e79] rounded accent-[#002e79]">
                                 <span>Advance Plan - One Year - 3200</span>
                             </label>
                             <span class="font-bold text-slate-800 text-sm">₹ 3,200.00</span>
@@ -3087,7 +3087,7 @@
                 </div>
 
                 <div class="pt-3 flex justify-end">
-                    <button type="button" @click="processSubscriptionPay()" class="px-8 py-2.5 rounded bg-[#84b8aa] hover:bg-[#388e7e] text-white font-bold text-xs shadow-xs cursor-pointer transition">
+                    <button type="button" @click="processSubscriptionPay()" class="px-8 py-2.5 rounded bg-[#2563eb] hover:bg-[#002e79] text-white font-bold text-xs shadow-xs cursor-pointer transition">
                         Pay Now
                     </button>
                 </div>
@@ -3108,7 +3108,7 @@
                     <h3 class="text-base font-bold text-[#4338ca]">Subscription History</h3>
                     <div class="flex items-center gap-2">
                         <span class="text-slate-600 font-medium">Search:</span>
-                        <input type="text" x-model="historySearch" class="px-2.5 py-1 border border-slate-300 rounded text-xs focus:border-[#388e7e] outline-none">
+                        <input type="text" x-model="historySearch" class="px-2.5 py-1 border border-slate-300 rounded text-xs focus:border-[#002e79] outline-none">
                     </div>
                 </div>
 
@@ -3144,7 +3144,7 @@
                     </div>
                     <div class="flex gap-1">
                         <button type="button" class="px-2 py-0.5 border border-slate-200 rounded bg-slate-50 text-slate-400 cursor-not-allowed">Previous</button>
-                        <button type="button" class="px-2 py-0.5 border border-[#388e7e] rounded bg-[#388e7e] text-white font-bold">1</button>
+                        <button type="button" class="px-2 py-0.5 border border-[#002e79] rounded bg-[#002e79] text-white font-bold">1</button>
                         <button type="button" class="px-2 py-0.5 border border-slate-200 rounded bg-slate-50 text-slate-400 cursor-not-allowed">Next</button>
                     </div>
                 </div>
@@ -3169,7 +3169,7 @@
                     <div class="relative flex-1" @click.outside="additionDropdownOpen = false">
                         <button type="button" 
                                 @click="additionDropdownOpen = !additionDropdownOpen" 
-                                class="w-full flex items-center justify-between px-3 py-1.5 bg-white border-[1.5px] border-[#009688] rounded text-xs text-left cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#009688]">
+                                class="w-full flex items-center justify-between px-3 py-1.5 bg-white border-[1.5px] border-[#002e79] rounded text-xs text-left cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#002e79]">
                             <span :class="currentAdditionForm.name ? 'text-slate-800 font-medium' : 'text-slate-600'" 
                                   x-text="currentAdditionForm.name || 'Tap To Select'"></span>
                             <svg class="w-4 h-4 text-slate-600 transition-transform shrink-0" :class="additionDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3184,9 +3184,9 @@
                             <template x-for="opt in availableAdditionTypes" :key="opt">
                                 <div @click="selectAdditionType(opt)" 
                                      class="px-3 py-2 text-slate-800 hover:bg-slate-50 cursor-pointer transition flex items-center justify-between"
-                                     :class="currentAdditionForm.name === opt ? 'bg-emerald-50 text-[#009688] font-semibold' : ''">
+                                     :class="currentAdditionForm.name === opt ? 'bg-blue-50 text-[#002e79] font-semibold' : ''">
                                     <span x-text="opt"></span>
-                                    <span x-show="currentAdditionForm.name === opt" class="text-[#009688]">✓</span>
+                                    <span x-show="currentAdditionForm.name === opt" class="text-[#002e79]">✓</span>
                                 </div>
                             </template>
                         </div>
@@ -3197,18 +3197,18 @@
                 <div x-show="currentAdditionForm.name" class="space-y-3 pt-1 border-t border-slate-100">
                     <div class="flex items-center gap-6">
                         <label class="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                            <input type="radio" value="all_farmers" x-model="currentAdditionForm.farmer_type" class="text-[#388e7e] focus:ring-[#388e7e]">
+                            <input type="radio" value="all_farmers" x-model="currentAdditionForm.farmer_type" class="text-[#002e79] focus:ring-[#002e79]">
                             <span>All Farmers</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                            <input type="radio" value="farmer_wise" x-model="currentAdditionForm.farmer_type" class="text-[#388e7e] focus:ring-[#388e7e]">
+                            <input type="radio" value="farmer_wise" x-model="currentAdditionForm.farmer_type" class="text-[#002e79] focus:ring-[#002e79]">
                             <span>Farmer Wise</span>
                         </label>
                     </div>
 
                     <div x-show="currentAdditionForm.farmer_type === 'all_farmers'" class="flex items-center gap-3">
                         <label class="font-medium text-slate-600 shrink-0 text-xs">Amount:</label>
-                        <input type="number" step="0.01" x-model="currentAdditionForm.amount" class="flex-1 px-3 py-1.5 border border-slate-300 rounded focus:border-[#009688] outline-none">
+                        <input type="number" step="0.01" x-model="currentAdditionForm.amount" class="flex-1 px-3 py-1.5 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                     </div>
 
                     <div class="p-2.5 bg-slate-50 border border-slate-200 rounded text-slate-600 text-[11px] leading-relaxed">
@@ -3226,7 +3226,7 @@
                     <button type="button" @click="resetAdditionForm()" class="px-6 py-1.5 rounded bg-[#dce2e6] hover:bg-[#cfd8dc] text-slate-700 font-semibold text-xs transition cursor-pointer">
                         Reset
                     </button>
-                    <button type="submit" class="px-7 py-1.5 rounded bg-[#358376] hover:bg-[#2c6e63] text-white font-semibold text-xs shadow-xs transition cursor-pointer">
+                    <button type="submit" class="px-7 py-1.5 rounded bg-[#00225c] hover:bg-[#00225c] text-white font-semibold text-xs shadow-xs transition cursor-pointer">
                         Save
                     </button>
                 </div>
@@ -3251,7 +3251,7 @@
                     <div class="relative flex-1" @click.outside="deductionDropdownOpen = false">
                         <button type="button" 
                                 @click="deductionDropdownOpen = !deductionDropdownOpen" 
-                                class="w-full flex items-center justify-between px-3 py-1.5 bg-white border-[1.5px] border-[#009688] rounded text-xs text-left cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#009688]">
+                                class="w-full flex items-center justify-between px-3 py-1.5 bg-white border-[1.5px] border-[#002e79] rounded text-xs text-left cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#002e79]">
                             <span :class="currentDeductionForm.name ? 'text-slate-800 font-medium' : 'text-slate-600'" 
                                   x-text="currentDeductionForm.name || 'Tap To Select'"></span>
                             <svg class="w-4 h-4 text-slate-600 transition-transform shrink-0" :class="deductionDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3266,9 +3266,9 @@
                             <template x-for="opt in availableDeductionTypes" :key="opt">
                                 <div @click="selectDeductionType(opt)" 
                                      class="px-3 py-2 text-slate-800 hover:bg-slate-50 cursor-pointer transition flex items-center justify-between"
-                                     :class="currentDeductionForm.name === opt ? 'bg-emerald-50 text-[#009688] font-semibold' : ''">
+                                     :class="currentDeductionForm.name === opt ? 'bg-blue-50 text-[#002e79] font-semibold' : ''">
                                     <span x-text="opt"></span>
-                                    <span x-show="currentDeductionForm.name === opt" class="text-[#009688]">✓</span>
+                                    <span x-show="currentDeductionForm.name === opt" class="text-[#002e79]">✓</span>
                                 </div>
                             </template>
                         </div>
@@ -3279,18 +3279,18 @@
                 <div x-show="currentDeductionForm.name" class="space-y-3 pt-1 border-t border-slate-100">
                     <div class="flex items-center gap-6">
                         <label class="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                            <input type="radio" value="all_farmers" x-model="currentDeductionForm.farmer_type" class="text-[#388e7e] focus:ring-[#388e7e]">
+                            <input type="radio" value="all_farmers" x-model="currentDeductionForm.farmer_type" class="text-[#002e79] focus:ring-[#002e79]">
                             <span>All Farmers</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                            <input type="radio" value="farmer_wise" x-model="currentDeductionForm.farmer_type" class="text-[#388e7e] focus:ring-[#388e7e]">
+                            <input type="radio" value="farmer_wise" x-model="currentDeductionForm.farmer_type" class="text-[#002e79] focus:ring-[#002e79]">
                             <span>Farmer Wise</span>
                         </label>
                     </div>
 
                     <div x-show="currentDeductionForm.farmer_type === 'all_farmers'" class="flex items-center gap-3">
                         <label class="font-medium text-slate-600 shrink-0 text-xs">Amount:</label>
-                        <input type="number" step="0.01" x-model="currentDeductionForm.amount" class="flex-1 px-3 py-1.5 border border-slate-300 rounded focus:border-[#009688] outline-none">
+                        <input type="number" step="0.01" x-model="currentDeductionForm.amount" class="flex-1 px-3 py-1.5 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                     </div>
 
                     <div class="p-2.5 bg-slate-50 border border-slate-200 rounded text-slate-600 text-[11px] leading-relaxed">
@@ -3305,7 +3305,7 @@
                     <!-- Auto Reset Checkbox Matching Image 5 -->
                     <div class="space-y-1 pt-1">
                         <label class="flex items-start gap-2 cursor-pointer text-slate-700">
-                            <input type="checkbox" x-model="currentDeductionForm.auto_reset" class="w-4 h-4 mt-0.5 rounded text-[#009688] focus:ring-[#009688]">
+                            <input type="checkbox" x-model="currentDeductionForm.auto_reset" class="w-4 h-4 mt-0.5 rounded text-[#002e79] focus:ring-[#002e79]">
                             <span class="text-[11px] leading-tight font-medium">I want to automatically set <strong x-text="currentDeductionForm.name"></strong> to 0.00 on the below-mentioned reset date.</span>
                         </label>
                         <p class="text-[10px] text-slate-500 pl-6">Note: The deduction amount will be automatically set to 0.00 on the specified reset date.</p>
@@ -3317,7 +3317,7 @@
                     <button type="button" @click="resetDeductionForm()" class="px-6 py-1.5 rounded bg-[#dce2e6] hover:bg-[#cfd8dc] text-slate-700 font-semibold text-xs transition cursor-pointer">
                         Reset
                     </button>
-                    <button type="submit" class="px-7 py-1.5 rounded bg-[#358376] hover:bg-[#2c6e63] text-white font-semibold text-xs shadow-xs transition cursor-pointer">
+                    <button type="submit" class="px-7 py-1.5 rounded bg-[#00225c] hover:bg-[#00225c] text-white font-semibold text-xs shadow-xs transition cursor-pointer">
                         Save
                     </button>
                 </div>
