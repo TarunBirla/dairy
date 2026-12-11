@@ -394,6 +394,7 @@ class FarmerInvoiceController extends Controller
         // Include any outstanding Deduction Wallet categories / balance
         $walletOutstanding = 0.00;
         try {
+            \App\Services\FarmerWalletService::cleanupDuplicateFeedTransactions($farmerId);
             $wallet = \App\Services\FarmerWalletService::getOrCreateWallet($farmerId);
             $catBals = $wallet->getCategoryBalances();
 

@@ -493,9 +493,33 @@ class ProductSaleController extends Controller
         }
 
         $saleNum = $productSale->sale_number;
+        $saleId = $productSale->id;
+        $farmerId = $productSale->farmer_id;
         $productSale->delete();
 
-        AuditLog::log('Deleted Sales Product Entry', 'ProductSale', $productSale->id, [
+        // Remove linked FarmerWalletTransaction(s) and recalculate wallet & farmer balance
+        if ($farmerId) {
+            try {
+                \App\Models\FarmerWalletTransaction::where('farmer_id', $farmerId)
+                    ->where(function ($q) use ($saleId, $saleNum) {
+                        $q->where(function ($sub) use ($saleId) {
+                            $sub->where('reference_type', 'product_sales')
+                                ->where('reference_id', (string) $saleId);
+                        });
+                        if (!empty($saleNum)) {
+                            $q->orWhere('remarks', 'like', "%#{$saleNum}%");
+                        }
+                    })
+                    ->delete();
+
+                $wallet = \App\Services\FarmerWalletService::getOrCreateWallet($farmerId);
+                $wallet->recalculateBalance();
+                $farmer = Farmer::find($farmerId);
+                $farmer?->recalculateBalance();
+            } catch (\Throwable $e) {}
+        }
+
+        AuditLog::log('Deleted Sales Product Entry', 'ProductSale', $saleId, [
             'sale_number' => $saleNum,
         ]);
 

@@ -1345,7 +1345,25 @@ class FarmerWalletService
 
                 $excess = round($netFeedInWallet - $actualFeedDue, 2);
 
-                // Remove unlinked duplicate credits (Opening Outstanding or manual Product/Feed Sale #) first
+                // Remove orphan credits whose referenced ProductSale was deleted
+                if (Schema::hasTable('product_sales')) {
+                    $existingSaleIds = ProductSale::where(function ($q) use ($farmerId) {
+                        $q->where('farmer_id', $farmerId);
+                    })->pluck('id')->map(fn ($id) => (string) $id)->all();
+
+                    foreach ($feedCredits as $tx) {
+                        if ($excess <= 0.01) break;
+                        if ($tx->reference_type === 'product_sales' && !empty($tx->reference_id) && !in_array((string) $tx->reference_id, $existingSaleIds, true)) {
+                            $amt = round((float) $tx->amount, 2);
+                            if ($amt <= $excess + 0.01) {
+                                $tx->delete();
+                                $excess = round($excess - $amt, 2);
+                            }
+                        }
+                    }
+                }
+
+                // Remove unlinked duplicate credits (Opening Outstanding or manual Product/Feed Sale #) next
                 $unlinkedDuplicates = $feedCredits->filter(function ($tx) {
                     return empty($tx->reference_id)
                         && (
