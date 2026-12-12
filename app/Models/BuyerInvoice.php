@@ -7,14 +7,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Carbon\Carbon;
+use App\Traits\BelongsToDairy;
 
 class BuyerInvoice extends Model
 {
-    use HasFactory;
+    use HasFactory, BelongsToDairy;
 
     protected $table = 'buyer_invoices';
 
     protected $fillable = [
+        'dairy_id',
         'invoice_number',
         'buyer_id',
         'period_start',

@@ -255,6 +255,65 @@ HTML;
     }
 })->name('migrate-multi-dairy');
 
+// Dedicated 1-Click Live Server DB Setup Route for Branches & Requests
+Route::match(['get', 'post'], '/migrate-branches', function (\Illuminate\Http\Request $request) {
+    try {
+        $result = \App\Models\Dairy::ensureBranchSetup();
+        $logs = $result['logs'] ?? [];
+
+        if ($request->wantsJson() || $request->query('json')) {
+            return response()->json($result, ($result['status'] ?? 'error') === 'success' ? 200 : 500);
+        }
+
+        $logHtml = '';
+        foreach ($logs as $l) {
+            $logHtml .= '<div class="py-0.5">' . htmlspecialchars($l) . '</div>';
+        }
+        $mainCount = (int) ($result['main_dairies_count'] ?? 0);
+        $branchCount = (int) ($result['branches_count'] ?? 0);
+        $statusBadge = ($result['status'] ?? '') === 'success'
+            ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-xs">SUCCESS</span>'
+            : '<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-xs">ERROR</span>';
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Branch Database Migration | SmartDairyWala</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex items-center justify-center">
+    <div class="max-w-2xl w-full bg-white rounded-3xl shadow-xl border border-slate-200 p-7 space-y-5">
+        <div class="flex items-center justify-between gap-3">
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-900">Branch &amp; Multi-Dairy DB Sync</h1>
+                <p class="text-xs text-slate-500">Main Dairies: {$mainCount} | Branches: {$branchCount}</p>
+            </div>
+            {$statusBadge}
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs font-mono text-slate-700 space-y-1 max-h-80 overflow-y-auto">
+            {$logHtml}
+        </div>
+        <div class="flex flex-wrap gap-3">
+            <a href="/superadmin/branches" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold">Open Super Admin Branches</a>
+            <a href="/branches" class="px-4 py-2.5 rounded-xl bg-[#002e79] hover:bg-[#001f52] text-white text-xs font-bold">Open Dairy Branches</a>
+            <a href="/dashboard" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">Dashboard</a>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+        return response($html);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+})->name('migrate-branches');
+
 // Dedicated 1-Click Route for Subscriptions & Modules Migration
 Route::match(['get', 'post'], '/migrate-subscriptions', function (\Illuminate\Http\Request $request) {
     try {
@@ -1936,6 +1995,14 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
         Route::post('/settings', [WebsiteController::class, 'updateSettings'])->name('settings');
     });
 
+    // Dairy Branches & Branch Requests Routes (Main Dairy Only)
+    Route::prefix('branches')->name('branches.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\DairyBranchController::class, 'index'])->name('index');
+        Route::post('/request', [\App\Http\Controllers\DairyBranchController::class, 'storeRequest'])->name('request.store');
+        Route::get('/{branch}/impersonate', [\App\Http\Controllers\DairyBranchController::class, 'impersonateBranch'])->name('impersonate');
+        Route::get('/exit/stop-impersonate', [\App\Http\Controllers\DairyBranchController::class, 'stopBranchImpersonate'])->name('stop-impersonate');
+    });
+
     // Super Admin Multi-Dairy Management & 1-Click Impersonation Routes
     Route::prefix('superadmin/dairies')->name('superadmin.dairies.')->group(function () {
         Route::get('/', [\App\Http\Controllers\SuperAdmin\DairyController::class, 'index'])->name('index');
@@ -1945,6 +2012,17 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
         Route::get('/{dairy}/impersonate', [\App\Http\Controllers\SuperAdmin\DairyController::class, 'impersonate'])->name('impersonate');
         Route::get('/exit/stop-impersonate', [\App\Http\Controllers\SuperAdmin\DairyController::class, 'stopImpersonate'])->name('stop-impersonate');
     });
+
+    // Super Admin Branch Management, Requests Approval & Direct Branch Login Routes
+    Route::prefix('superadmin/branches')->name('superadmin.branches.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SuperAdmin\BranchController::class, 'index'])->name('index');
+        Route::post('/', [\App\Http\Controllers\SuperAdmin\BranchController::class, 'store'])->name('store');
+        Route::put('/{branch}', [\App\Http\Controllers\SuperAdmin\BranchController::class, 'update'])->name('update');
+        Route::delete('/{branch}', [\App\Http\Controllers\SuperAdmin\BranchController::class, 'destroy'])->name('destroy');
+        Route::get('/{branch}/impersonate', [\App\Http\Controllers\SuperAdmin\BranchController::class, 'impersonate'])->name('impersonate');
+    });
+    Route::post('superadmin/branch-requests/{branchRequest}/approve', [\App\Http\Controllers\SuperAdmin\BranchController::class, 'approveRequest'])->name('superadmin.branch-requests.approve');
+    Route::post('superadmin/branch-requests/{branchRequest}/reject', [\App\Http\Controllers\SuperAdmin\BranchController::class, 'rejectRequest'])->name('superadmin.branch-requests.reject');
 
     // Super Admin All Users (CRUD) Routes
     Route::prefix('superadmin/users')->name('superadmin.users.')->group(function () {

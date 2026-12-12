@@ -82,11 +82,22 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         // Reset any prior impersonation and set dairy context if applicable
-        $request->session()->forget(['active_dairy_id', 'impersonating_dairy_name', 'impersonating_dairy_code']);
+        $request->session()->forget([
+            'active_dairy_id',
+            'impersonating_dairy_name',
+            'impersonating_dairy_code',
+            'active_branch_mode',
+            'parent_dairy_switch_from',
+            'parent_dairy_switch_name',
+            'parent_dairy_switch_code',
+        ]);
         if ($user->dairy_id && isset($dairy)) {
             $request->session()->put('active_dairy_id', $dairy->id);
             $request->session()->put('impersonating_dairy_name', $dairy->name);
             $request->session()->put('impersonating_dairy_code', $dairy->code);
+            if ($dairy->isBranch()) {
+                $request->session()->put('active_branch_mode', true);
+            }
         }
 
         AuditLog::log('User Logged In', 'User', $user->id, ['ip' => $request->ip()]);

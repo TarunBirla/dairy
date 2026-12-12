@@ -503,6 +503,8 @@
                 @if(!auth()->user()->isSuperAdmin() || session()->has('active_dairy_id'))
                     @php
                         $sidebarUnreadNotifs = \App\Models\Notification::unreadCountForCurrentContext();
+                        $sidebarActiveDairy = \App\Models\Dairy::current();
+                        $isBranchContext = $sidebarActiveDairy && $sidebarActiveDairy->isBranch();
                     @endphp
                     <a href="{{ route('notifications.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('notifications.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <div class="flex items-center gap-2.5">
@@ -523,6 +525,16 @@
                         </div>
                         <span class="text-[9px] px-1.5 py-0.2 bg-amber-100 text-amber-800 font-bold rounded">Plan</span>
                     </a>
+                    @if(!$isBranchContext && auth()->user()->isDairyAdmin())
+                        <!-- Branches Management & Request Menu (Hidden automatically inside Branch login) -->
+                        <a href="{{ route('branches.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('branches.*') ? 'bg-indigo-50 text-indigo-800 font-bold border border-indigo-200' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                            <div class="flex items-center gap-2.5">
+                                <i data-lucide="git-branch" class="w-4 h-4 {{ request()->routeIs('branches.*') ? 'text-indigo-600' : 'text-indigo-500' }}"></i>
+                                <span>Branches (शाखाएं)</span>
+                            </div>
+                            <span class="text-[9px] px-1.5 py-0.2 bg-indigo-100 text-indigo-800 font-bold rounded">Branch</span>
+                        </a>
+                    @endif
                 @endif
             </div>
 
@@ -542,6 +554,29 @@
                                 <span>All Dairies (डेयरियां)</span>
                             </div>
                             <span class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold uppercase bg-purple-600 text-white tracking-wider">CRUD</span>
+                        </a>
+
+                        @php
+                            $saPendingBranchReqs = 0;
+                            try {
+                                if (\Illuminate\Support\Facades\Schema::hasTable('branch_requests')) {
+                                    $saPendingBranchReqs = \App\Models\BranchRequest::withoutGlobalScope('dairy_scope')->where('status', 'pending')->count();
+                                }
+                            } catch (\Throwable $ignored) {}
+                        @endphp
+                        <!-- 1b. All Branches & Branch Requests -->
+                        <a href="{{ route('superadmin.branches.index') }}" class="flex items-center justify-between px-3 py-2 rounded-lg transition {{ request()->routeIs('superadmin.branches.*') ? 'bg-purple-100 text-purple-900 font-bold border border-purple-200' : 'text-slate-700 hover:bg-purple-50 hover:text-purple-900' }}">
+                            <div class="flex items-center gap-2.5">
+                                <i data-lucide="git-branch" class="w-4 h-4 text-purple-600"></i>
+                                <span>All Branches (शाखाएं)</span>
+                            </div>
+                            @if($saPendingBranchReqs > 0)
+                                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-900 leading-none">
+                                    {{ $saPendingBranchReqs }} Req
+                                </span>
+                            @else
+                                <span class="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold uppercase bg-indigo-100 text-indigo-800">Branch</span>
+                            @endif
                         </a>
 
                         <!-- 2. All Users (CRUD) -->
@@ -1095,23 +1130,44 @@
          class="flex-1 lg:pl-64 flex flex-col min-w-0 max-w-full min-h-screen overflow-x-hidden transition-[padding] duration-200"
          :class="isSidebarExpanded ? 'lg:pl-64' : 'lg:pl-[72px]'">
         
-        @if(auth()->check() && auth()->user()->isSuperAdmin() && session()->has('active_dairy_id'))
+        @if(session()->has('parent_dairy_switch_from'))
+            <!-- Parent Dairy -> Branch Impersonation Sticky Banner -->
+            <div class="bg-gradient-to-r from-indigo-600 via-blue-600 to-indigo-700 text-white px-4 py-2 text-xs flex flex-wrap items-center justify-between shadow-md sticky top-0 z-40 border-b border-indigo-400">
+                <div class="flex items-center space-x-2">
+                    <span class="px-2 py-0.5 rounded-full bg-black/25 font-bold uppercase tracking-wider text-[10px] flex items-center gap-1">
+                        <i data-lucide="git-branch" class="w-3.5 h-3.5"></i>
+                        Active Branch
+                    </span>
+                    <span>Managing Branch: <strong>{{ session('impersonating_dairy_name', 'Branch #' . session('active_dairy_id')) }}</strong> ({{ session('impersonating_dairy_code') }})</span>
+                    <span class="hidden sm:inline text-indigo-200">• Parent: {{ session('parent_dairy_switch_name') }}</span>
+                </div>
+                <div class="flex items-center space-x-2 mt-1 sm:mt-0">
+                    <a href="{{ route('branches.stop-impersonate') }}" class="bg-white text-indigo-800 px-3 py-1 rounded-lg font-bold text-xs hover:bg-indigo-50 transition shadow-2xs flex items-center gap-1">
+                        <i data-lucide="log-out" class="w-3 h-3"></i>
+                        <span>Exit Branch / मुख्य डेयरी में जाएं</span>
+                    </a>
+                </div>
+            </div>
+        @elseif(auth()->check() && auth()->user()->isSuperAdmin() && session()->has('active_dairy_id'))
             <!-- Super Admin Impersonation Sticky Banner (Super Admin Only) -->
             <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 text-white px-4 py-2 text-xs flex flex-wrap items-center justify-between shadow-md sticky top-0 z-40 border-b border-orange-400">
                 <div class="flex items-center space-x-2">
                     <span class="px-2 py-0.5 rounded-full bg-black/25 font-bold uppercase tracking-wider text-[10px] flex items-center gap-1">
-                        <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
-                        Active Dairy
+                        <i data-lucide="{{ session('active_branch_mode') ? 'git-branch' : 'building-2' }}" class="w-3.5 h-3.5"></i>
+                        {{ session('active_branch_mode') ? 'Active Branch' : 'Active Dairy' }}
                     </span>
                     <span>Currently Managing: <strong>{{ session('impersonating_dairy_name', 'Dairy #' . session('active_dairy_id')) }}</strong></span>
                 </div>
                 <div class="flex items-center space-x-2 mt-1 sm:mt-0">
                     <a href="{{ route('superadmin.dairies.index') }}" class="underline text-amber-100 hover:text-white mr-2 text-[11px]">
-                        All Dairies / अन्य डेयरी
+                        All Dairies
+                    </a>
+                    <a href="{{ route('superadmin.branches.index') }}" class="underline text-amber-100 hover:text-white mr-2 text-[11px]">
+                        All Branches
                     </a>
                     <a href="{{ route('superadmin.dairies.stop-impersonate') }}" class="bg-white text-orange-800 px-3 py-1 rounded-lg font-bold text-xs hover:bg-orange-50 transition shadow-2xs flex items-center gap-1">
                         <i data-lucide="log-out" class="w-3 h-3"></i>
-                        <span>Exit Dairy / बाहर निकलें</span>
+                        <span>{{ session('active_branch_mode') ? 'Exit Branch / बाहर निकलें' : 'Exit Dairy / बाहर निकलें' }}</span>
                     </a>
                 </div>
             </div>

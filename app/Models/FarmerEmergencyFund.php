@@ -5,12 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Traits\BelongsToDairy;
 
 class FarmerEmergencyFund extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, BelongsToDairy;
 
     protected $fillable = [
+        'dairy_id',
         'farmer_id',
         'request_no',
         'request_date',

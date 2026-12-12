@@ -4,9 +4,24 @@ namespace App\Traits;
 
 use App\Models\Dairy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Schema;
 
 trait BelongsToDairy
 {
+    protected static array $tableHasDairyColumnCache = [];
+
+    protected static function modelTableHasDairyColumn(string $table): bool
+    {
+        if (array_key_exists($table, self::$tableHasDairyColumnCache)) {
+            return self::$tableHasDairyColumnCache[$table];
+        }
+        try {
+            return self::$tableHasDairyColumnCache[$table] = Schema::hasColumn($table, 'dairy_id');
+        } catch (\Throwable $e) {
+            return self::$tableHasDairyColumnCache[$table] = false;
+        }
+    }
+
     /**
      * Boot the BelongsToDairy trait for the model.
      */
@@ -14,7 +29,7 @@ trait BelongsToDairy
     {
         // 1. Auto-assign dairy_id on creation if not explicitly set
         static::creating(function ($model) {
-            if (empty($model->dairy_id)) {
+            if (self::modelTableHasDairyColumn($model->getTable()) && empty($model->dairy_id)) {
                 $dairyId = self::resolveCurrentDairyId();
                 if ($dairyId) {
                     $model->dairy_id = $dairyId;
@@ -24,6 +39,11 @@ trait BelongsToDairy
 
         // 2. Global scope to automatically filter records by active dairy
         static::addGlobalScope('dairy_scope', function (Builder $builder) {
+            $table = $builder->getModel()->getTable();
+            if (!self::modelTableHasDairyColumn($table)) {
+                return;
+            }
+
             $headerDairyId = request()?->header('X-Active-Dairy-Id');
             // If Super Admin is viewing all dairies (no dairy impersonation active in session or header), bypass scope
             if (auth()->check() && auth()->user()->isSuperAdmin() && !session()->has('active_dairy_id') && empty($headerDairyId)) {
@@ -32,8 +52,6 @@ trait BelongsToDairy
 
             $dairyId = self::resolveCurrentDairyId();
             if ($dairyId) {
-                $table = $builder->getModel()->getTable();
-
                 // For shared master tables like deduction_categories, allow both dairy-specific & global (null) items
                 if ($table === 'deduction_categories') {
                     $builder->where(function ($query) use ($table, $dairyId) {

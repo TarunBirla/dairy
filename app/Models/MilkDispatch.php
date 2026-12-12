@@ -4,10 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\BelongsToDairy;
 
 class MilkDispatch extends Model
 {
-    use HasFactory;
+    use HasFactory, BelongsToDairy;
 
     protected $guarded = [];
 
