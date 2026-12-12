@@ -615,6 +615,58 @@ class FarmerInvoiceController extends Controller
     }
 
     /**
+     * Force-recalculate a pending invoice's milk totals after inline collection edits/adds.
+     */
+    public function syncCollections(FarmerInvoice $invoice)
+    {
+        if ($invoice->status !== 'pending') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only pending invoices can be updated.',
+            ], 422);
+        }
+
+        $start = $invoice->period_start instanceof Carbon
+            ? $invoice->period_start->format('Y-m-d')
+            : Carbon::parse($invoice->period_start)->format('Y-m-d');
+        $end = $invoice->period_end instanceof Carbon
+            ? $invoice->period_end->format('Y-m-d')
+            : Carbon::parse($invoice->period_end)->format('Y-m-d');
+
+        $metrics = $this->calculateInvoiceMetrics((int) $invoice->farmer_id, $start, $end, $invoice->id);
+
+        if (!$invoice->is_edited) {
+            $invoice->update($metrics);
+        } else {
+            $milkAmount = round((float) ($metrics['milk_amount'] ?? 0), 2);
+            $totalCredit = round((float) ($invoice->total_credit ?? 0), 2);
+            $totalAmount = round($milkAmount + $totalCredit, 2);
+            $totalDeduction = round((float) ($invoice->total_deduction ?? 0), 2);
+            $netPayment = round($totalAmount - $totalDeduction, 2);
+
+            $invoice->update([
+                'total_quantity' => round((float) ($metrics['total_quantity'] ?? 0), 2),
+                'milk_amount' => $milkAmount,
+                'total_amount' => $totalAmount,
+                'net_payment' => $netPayment,
+            ]);
+        }
+
+        $invoice->refresh();
+
+        return response()->json([
+            'success' => true,
+            'invoice' => [
+                'id' => $invoice->id,
+                'total_quantity' => round((float) $invoice->total_quantity, 2),
+                'milk_amount' => round((float) $invoice->milk_amount, 2),
+                'total_amount' => round((float) $invoice->total_amount, 2),
+                'net_payment' => round((float) $invoice->net_payment, 2),
+            ],
+        ]);
+    }
+
+    /**
      * Display Farmer Invoice Listing with Pending Invoices & Generated Invoices Tabs
      */
     public function index(Request $request)

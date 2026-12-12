@@ -308,7 +308,7 @@
                                     @endif
                                 </div>
                             </td>
-                            <td class="py-3 px-3 border-r border-slate-100 text-right font-mono bg-sky-50/30 font-semibold text-sky-900">
+                            <td data-col="total_quantity" class="py-3 px-3 border-r border-slate-100 text-right font-mono bg-sky-50/30 font-semibold text-sky-900">
                                 {{ number_format($inv->total_quantity, 2) }}
                             </td>
                             <td class="py-3 px-3 border-r border-slate-100 text-right font-mono text-slate-600">
@@ -341,10 +341,10 @@
                             <td class="py-3 px-3 border-r border-slate-100 text-right font-mono bg-amber-50/40 font-bold text-amber-700">
                                 {{ number_format($inv->total_credit, 2) }}
                             </td>
-                            <td class="py-3 px-3 border-r border-slate-100 text-right font-mono text-slate-700">
+                            <td data-col="milk_amount" class="py-3 px-3 border-r border-slate-100 text-right font-mono text-slate-700">
                                 {{ number_format($inv->milk_amount, 2) }}
                             </td>
-                            <td class="py-3 px-3 border-r border-slate-100 text-right font-mono font-semibold text-slate-800">
+                            <td data-col="total_amount" class="py-3 px-3 border-r border-slate-100 text-right font-mono font-semibold text-slate-800">
                                 {{ number_format($inv->total_amount, 2) }}
                             </td>
                             <td class="py-3 px-3 border-r border-slate-100 text-right font-mono">
@@ -377,7 +377,7 @@
                                     </span>
                                 @endif
                             </td>
-                            <td class="py-3 px-3 border-r border-slate-100 text-right font-mono {{ $inv->net_payment < 0 ? 'bg-rose-50/60 font-black text-rose-700' : 'bg-emerald-50/60 font-black text-emerald-700' }} text-xs">
+                            <td data-col="net_payment" class="py-3 px-3 border-r border-slate-100 text-right font-mono {{ $inv->net_payment < 0 ? 'bg-rose-50/60 font-black text-rose-700' : 'bg-emerald-50/60 font-black text-emerald-700' }} text-xs">
                                 {{ $inv->net_payment < 0 ? '-₹' . number_format(abs($inv->net_payment), 2) : '₹' . number_format($inv->net_payment, 2) }}
                             </td>
                             <td class="py-3 px-3 text-center">
@@ -703,10 +703,10 @@
                             Present Shift : 0/0
                         </div>
 
-                        <a href="#" id="revEditCollectionsLink" target="_blank" class="inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700">
+                        <button type="button" id="revEditCollectionsBtn" onclick="openInlineCollectionsEditor()" class="inline-flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700 cursor-pointer">
                             <i data-lucide="pencil" class="w-3 h-3"></i>
                             <span>Edit</span>
-                        </a>
+                        </button>
                     </div>
 
                     <div class="overflow-x-auto max-h-[290px]">
@@ -927,6 +927,74 @@
     </div>
 </div>
 
+<!-- ================= INLINE COLLECTIONS EDITOR MODAL (SAME-PAGE AJAX) ================= -->
+<div id="inlineCollectionsModal" class="fixed inset-0 z-[60] hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-6xl w-full shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col overflow-hidden">
+        <!-- Header -->
+        <div class="px-5 py-3.5 bg-[#002e79] text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div>
+                <h4 class="text-sm font-extrabold">Edit / Add Milk Collections</h4>
+                <p class="text-[11px] text-blue-100 mt-0.5" id="inlineColSubtitle">Farmer Collections</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="addInlineCollectionRow()"
+                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-[#002e79] hover:bg-blue-50 text-xs font-extrabold shadow-xs transition cursor-pointer">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Add Collection</span>
+                </button>
+                <button type="button" onclick="closeInlineCollectionsEditor()"
+                        class="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10 transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Error / Status Banner -->
+        <div id="inlineColAlert" class="hidden mx-5 mt-3 px-3.5 py-2 rounded-lg text-xs font-semibold"></div>
+
+        <!-- Editable Table -->
+        <div class="p-4 sm:p-5 overflow-auto flex-1">
+            <table class="w-full text-left border-collapse text-xs min-w-[820px]">
+                <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200 text-[11px] sticky top-0 z-10">
+                    <tr>
+                        <th class="py-2 px-2 border-r border-slate-200 w-32">Date</th>
+                        <th class="py-2 px-2 border-r border-slate-200 w-24">Shift</th>
+                        <th class="py-2 px-2 border-r border-slate-200 w-24">Milk</th>
+                        <th class="py-2 px-2 border-r border-slate-200 text-right w-24">Qty (L)</th>
+                        <th class="py-2 px-2 border-r border-slate-200 text-right w-20">FAT</th>
+                        <th class="py-2 px-2 border-r border-slate-200 text-right w-20">SNF</th>
+                        <th class="py-2 px-2 border-r border-slate-200 text-right w-20">CLR</th>
+                        <th class="py-2 px-2 border-r border-slate-200 text-right w-24">Rate</th>
+                        <th class="py-2 px-2 border-r border-slate-200 text-right w-28">Amount</th>
+                        <th class="py-2 px-2 text-center w-14">Del</th>
+                    </tr>
+                </thead>
+                <tbody id="inlineColTbody" class="divide-y divide-slate-100 text-slate-700">
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Footer -->
+        <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-4 text-xs font-bold text-slate-700">
+                <span>Total Qty: <span id="inlineColTotalQty" class="font-mono text-[#002e79]">0.00</span> L</span>
+                <span>Total Amount: <span id="inlineColTotalAmt" class="font-mono text-emerald-700">₹0.00</span></span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="closeInlineCollectionsEditor()"
+                        class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold transition cursor-pointer">
+                    Cancel
+                </button>
+                <button type="button" id="inlineColSaveBtn" onclick="saveInlineCollections()"
+                        class="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg bg-[#002e79] hover:bg-[#00225c] text-white text-xs font-extrabold shadow-xs transition cursor-pointer">
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                    <span id="inlineColSaveBtnText">Save &amp; Update Invoice</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- ================= MODAL 3: IN-PAGE INVOICE PREVIEW MODAL ================= -->
 <div id="invoicePreviewModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
     <div class="bg-white rounded-3xl max-w-4xl w-full p-5 sm:p-7 shadow-2xl border border-slate-200/80 max-h-[92vh] flex flex-col animate-in fade-in zoom-in-95 duration-150">
@@ -1121,7 +1189,6 @@
                 document.getElementById('revPresentShiftText').textContent = `Present Shift : ${data.present_shifts}/${data.total_shifts}`;
 
                 // Edit links
-                document.getElementById('revEditCollectionsLink').href = `/collections?farmer_id=${data.farmer.id}&from_date=${data.period_start}&to_date=${data.period_end}`;
                 document.getElementById('revEditFeedsLink').href = `/farmers/${data.farmer.id}?tab=purchases`;
 
                 // Render Collections Table
@@ -1925,6 +1992,352 @@
     function printFromPreviewModal() {
         if (currentPreviewInvoiceId) {
             window.open(`/farmer-invoices/print/${currentPreviewInvoiceId}`, '_blank');
+        }
+    }
+
+    // ================= INLINE COLLECTIONS EDITOR (SAME-PAGE AJAX) =================
+    let inlineColRows = [];
+    let inlineColDeletedIds = [];
+    let inlineRateTimers = {};
+
+    function openInlineCollectionsEditor() {
+        if (!currentReviewData || !currentReviewInvoiceId) return;
+
+        document.getElementById('inlineColSubtitle').textContent =
+            `Farmer: ${currentReviewData.farmer.code} - ${currentReviewData.farmer.name} | Period: ${currentReviewData.period_start_display} To ${currentReviewData.period_end_display}`;
+
+        inlineColDeletedIds = [];
+        inlineColRows = (currentReviewData.collections || []).map(c => ({
+            id: c.id,
+            collection_date: c.collection_date,
+            shift: (c.shift || 'morning').toLowerCase(),
+            milk_type: (c.milk_type || 'cow').toLowerCase(),
+            quantity_liters: parseFloat(c.quantity_liters || 0),
+            fat: parseFloat(c.fat || 0),
+            snf: parseFloat(c.snf || 0),
+            clr: parseFloat(c.clr || 0),
+            applied_rate: parseFloat(c.applied_rate || 0),
+            milk_amount: parseFloat(c.milk_amount || 0),
+            dirty: false,
+            isNew: false,
+        }));
+
+        hideInlineColAlert();
+        renderInlineCollectionsRows();
+        document.getElementById('inlineCollectionsModal').classList.remove('hidden');
+        if (window.lucide) window.lucide.createIcons();
+    }
+
+    function closeInlineCollectionsEditor() {
+        document.getElementById('inlineCollectionsModal').classList.add('hidden');
+    }
+
+    function showInlineColAlert(msg, isError = true) {
+        const el = document.getElementById('inlineColAlert');
+        el.textContent = msg;
+        el.className = isError
+            ? 'mx-5 mt-3 px-3.5 py-2 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200'
+            : 'mx-5 mt-3 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        el.classList.remove('hidden');
+    }
+
+    function hideInlineColAlert() {
+        document.getElementById('inlineColAlert').classList.add('hidden');
+    }
+
+    function addInlineCollectionRow() {
+        if (!currentReviewData) return;
+        const defaultDate = currentReviewData.period_end || currentReviewData.period_start;
+        inlineColRows.push({
+            id: null,
+            collection_date: defaultDate,
+            shift: 'morning',
+            milk_type: 'cow',
+            quantity_liters: '',
+            fat: '',
+            snf: '',
+            clr: '',
+            applied_rate: '',
+            milk_amount: 0,
+            dirty: true,
+            isNew: true,
+        });
+        renderInlineCollectionsRows();
+        if (window.lucide) window.lucide.createIcons();
+    }
+
+    function removeInlineCollectionRow(idx) {
+        const row = inlineColRows[idx];
+        if (!row) return;
+        if (!row.isNew && row.id) {
+            inlineColDeletedIds.push(row.id);
+        }
+        inlineColRows.splice(idx, 1);
+        renderInlineCollectionsRows();
+        if (window.lucide) window.lucide.createIcons();
+    }
+
+    function onInlineColFieldChange(idx, field, value, triggerRate = false) {
+        const row = inlineColRows[idx];
+        if (!row) return;
+        row[field] = value;
+        row.dirty = true;
+
+        if (field === 'quantity_liters' || field === 'applied_rate') {
+            const qty = parseFloat(row.quantity_liters || 0);
+            const rate = parseFloat(row.applied_rate || 0);
+            row.milk_amount = +(qty * rate).toFixed(2);
+            const amtEl = document.getElementById(`inlineColAmt_${idx}`);
+            if (amtEl) amtEl.textContent = row.milk_amount.toFixed(2);
+            recalcInlineCollectionsTotals();
+        }
+
+        if (triggerRate) {
+            clearTimeout(inlineRateTimers[idx]);
+            inlineRateTimers[idx] = setTimeout(() => fetchInlineRowRate(idx), 250);
+        }
+    }
+
+    function fetchInlineRowRate(idx) {
+        const row = inlineColRows[idx];
+        if (!row || !currentReviewData) return;
+
+        const fat = parseFloat(row.fat || 0);
+        const snf = parseFloat(row.snf || 0);
+        const clr = parseFloat(row.clr || 0);
+        if (fat <= 0 && snf <= 0 && clr <= 0) return;
+
+        fetch(`{{ route('collections.calc-rate') }}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json',
+            },
+            body: JSON.stringify({
+                farmer_id: currentReviewData.farmer.id,
+                fat: fat,
+                snf: snf,
+                clr: clr,
+                milk_type: row.milk_type || 'cow',
+                shift: row.shift || 'morning',
+                quantity_liters: parseFloat(row.quantity_liters || 0),
+            })
+        })
+        .then(r => r.json())
+        .then(res => {
+            if (res && res.rate !== undefined && parseFloat(res.rate) > 0) {
+                row.applied_rate = parseFloat(res.rate).toFixed(2);
+                if (res.snf !== undefined && parseFloat(res.snf) > 0) row.snf = parseFloat(res.snf).toFixed(1);
+                if (res.clr !== undefined && parseFloat(res.clr) > 0) row.clr = parseFloat(res.clr).toFixed(1);
+
+                const qty = parseFloat(row.quantity_liters || 0);
+                row.milk_amount = res.gross_amount !== undefined && qty > 0
+                    ? parseFloat(res.gross_amount)
+                    : +(qty * parseFloat(row.applied_rate)).toFixed(2);
+
+                const rateEl = document.getElementById(`inlineColRate_${idx}`);
+                const snfEl = document.getElementById(`inlineColSnf_${idx}`);
+                const clrEl = document.getElementById(`inlineColClr_${idx}`);
+                const amtEl = document.getElementById(`inlineColAmt_${idx}`);
+                if (rateEl) rateEl.value = row.applied_rate;
+                if (snfEl && row.snf !== '') snfEl.value = row.snf;
+                if (clrEl && row.clr !== '') clrEl.value = row.clr;
+                if (amtEl) amtEl.textContent = row.milk_amount.toFixed(2);
+                recalcInlineCollectionsTotals();
+            }
+        })
+        .catch(() => {});
+    }
+
+    function recalcInlineCollectionsTotals() {
+        let totalQty = 0, totalAmt = 0;
+        inlineColRows.forEach(r => {
+            totalQty += parseFloat(r.quantity_liters || 0);
+            totalAmt += parseFloat(r.milk_amount || 0);
+        });
+        document.getElementById('inlineColTotalQty').textContent = totalQty.toFixed(2);
+        document.getElementById('inlineColTotalAmt').textContent = '₹' + totalAmt.toFixed(2);
+    }
+
+    function renderInlineCollectionsRows() {
+        const tbody = document.getElementById('inlineColTbody');
+        if (inlineColRows.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="10" class="py-6 text-center text-slate-400 font-semibold">No collection rows. Click "+ Add Collection" to add one.</td></tr>`;
+            recalcInlineCollectionsTotals();
+            return;
+        }
+
+        let html = '';
+        inlineColRows.forEach((r, idx) => {
+            const rowBg = r.isNew ? 'bg-blue-50/40' : (r.dirty ? 'bg-amber-50/30' : 'hover:bg-slate-50');
+            html += `
+                <tr class="${rowBg}">
+                    <td class="py-1.5 px-1.5 border-r border-slate-100">
+                        <input type="date" value="${r.collection_date || ''}"
+                               onchange="onInlineColFieldChange(${idx}, 'collection_date', this.value)"
+                               class="w-full px-1.5 py-1 border border-slate-200 rounded text-[11px] font-mono">
+                    </td>
+                    <td class="py-1.5 px-1.5 border-r border-slate-100">
+                        <select onchange="onInlineColFieldChange(${idx}, 'shift', this.value, true)"
+                                class="w-full px-1.5 py-1 border border-slate-200 rounded text-[11px]">
+                            <option value="morning" ${r.shift === 'morning' ? 'selected' : ''}>Morning</option>
+                            <option value="evening" ${r.shift === 'evening' ? 'selected' : ''}>Evening</option>
+                        </select>
+                    </td>
+                    <td class="py-1.5 px-1.5 border-r border-slate-100">
+                        <select onchange="onInlineColFieldChange(${idx}, 'milk_type', this.value, true)"
+                                class="w-full px-1.5 py-1 border border-slate-200 rounded text-[11px]">
+                            <option value="cow" ${r.milk_type === 'cow' ? 'selected' : ''}>Cow</option>
+                            <option value="buffalo" ${r.milk_type === 'buffalo' ? 'selected' : ''}>Buffalo</option>
+                            <option value="mixed" ${r.milk_type === 'mixed' ? 'selected' : ''}>Mixed</option>
+                        </select>
+                    </td>
+                    <td class="py-1.5 px-1.5 border-r border-slate-100">
+                        <input type="number" step="0.01" min="0.1" value="${r.quantity_liters}"
+                               oninput="onInlineColFieldChange(${idx}, 'quantity_liters', this.value)"
+                               class="w-full px-1.5 py-1 border border-slate-200 rounded text-[11px] text-right font-mono font-bold">
+                    </td>
+                    <td class="py-1.5 px-1.5 border-r border-slate-100">
+                        <input type="number" step="0.1" min="0" value="${r.fat}"
+                               oninput="onInlineColFieldChange(${idx}, 'fat', this.value, true)"
+                               class="w-full px-1.5 py-1 border border-slate-200 rounded text-[11px] text-right font-mono">
+                    </td>
+                    <td class="py-1.5 px-1.5 border-r border-slate-100">
+                        <input type="number" step="0.1" min="0" id="inlineColSnf_${idx}" value="${r.snf}"
+                               oninput="onInlineColFieldChange(${idx}, 'snf', this.value, true)"
+                               class="w-full px-1.5 py-1 border border-slate-200 rounded text-[11px] text-right font-mono">
+                    </td>
+                    <td class="py-1.5 px-1.5 border-r border-slate-100">
+                        <input type="number" step="0.1" min="0" id="inlineColClr_${idx}" value="${r.clr}"
+                               oninput="onInlineColFieldChange(${idx}, 'clr', this.value, true)"
+                               class="w-full px-1.5 py-1 border border-slate-200 rounded text-[11px] text-right font-mono">
+                    </td>
+                    <td class="py-1.5 px-1.5 border-r border-slate-100">
+                        <input type="number" step="0.01" min="0" id="inlineColRate_${idx}" value="${r.applied_rate}"
+                               oninput="onInlineColFieldChange(${idx}, 'applied_rate', this.value)"
+                               class="w-full px-1.5 py-1 border border-slate-200 rounded text-[11px] text-right font-mono">
+                    </td>
+                    <td class="py-1.5 px-2 border-r border-slate-100 text-right font-mono font-bold text-slate-900">
+                        <span id="inlineColAmt_${idx}">${parseFloat(r.milk_amount || 0).toFixed(2)}</span>
+                    </td>
+                    <td class="py-1.5 px-1.5 text-center">
+                        <button type="button" onclick="removeInlineCollectionRow(${idx})" title="Remove Row"
+                                class="p-1 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded cursor-pointer">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
+        });
+
+        tbody.innerHTML = html;
+        recalcInlineCollectionsTotals();
+    }
+
+    async function saveInlineCollections() {
+        if (!currentReviewData || !currentReviewInvoiceId) return;
+        hideInlineColAlert();
+
+        const btn = document.getElementById('inlineColSaveBtn');
+        const btnText = document.getElementById('inlineColSaveBtnText');
+        btn.disabled = true;
+        btnText.textContent = 'Saving...';
+
+        const headers = {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+            'X-Requested-With': 'XMLHttpRequest',
+            'Accept': 'application/json',
+        };
+
+        try {
+            // 1. Delete removed existing rows
+            for (const delId of inlineColDeletedIds) {
+                const res = await fetch(`/collections/${delId}`, { method: 'DELETE', headers });
+                const data = await res.json();
+                if (!res.ok || data.success === false) {
+                    throw new Error(data.message || 'Failed to delete collection row.');
+                }
+            }
+            inlineColDeletedIds = [];
+
+            // 2. Save modified & new rows
+            for (let i = 0; i < inlineColRows.length; i++) {
+                const r = inlineColRows[i];
+                if (!r.dirty && !r.isNew) continue;
+
+                if (!r.collection_date || !r.quantity_liters || parseFloat(r.quantity_liters) <= 0) {
+                    throw new Error(`Row ${i + 1}: Please enter a valid Date and Quantity (> 0).`);
+                }
+
+                const payload = {
+                    farmer_id: currentReviewData.farmer.id,
+                    collection_date: r.collection_date,
+                    shift: r.shift || 'morning',
+                    milk_type: r.milk_type || 'cow',
+                    quantity_liters: parseFloat(r.quantity_liters),
+                    fat: r.fat !== '' && r.fat !== null ? parseFloat(r.fat) : 0,
+                    snf: r.snf !== '' && r.snf !== null ? parseFloat(r.snf) : 0,
+                    clr: r.clr !== '' && r.clr !== null && parseFloat(r.clr) > 0 ? parseFloat(r.clr) : null,
+                    applied_rate: r.applied_rate !== '' && r.applied_rate !== null ? parseFloat(r.applied_rate) : null,
+                };
+
+                const url = r.isNew ? `/collections` : `/collections/${r.id}`;
+                const method = r.isNew ? 'POST' : 'PUT';
+
+                const res = await fetch(url, { method, headers, body: JSON.stringify(payload) });
+                const data = await res.json();
+                if (!res.ok || data.success === false) {
+                    const errDetail = data.errors ? Object.values(data.errors).flat().join(' ') : (data.message || 'Validation error');
+                    throw new Error(`Row ${i + 1}: ${errDetail}`);
+                }
+
+                r.dirty = false;
+                r.isNew = false;
+                if (data.collection && data.collection.id) {
+                    r.id = data.collection.id;
+                }
+            }
+
+            // 3. Sync Pending Invoice in DB
+            const syncRes = await fetch(`/farmer-invoices/${currentReviewInvoiceId}/sync-collections`, {
+                method: 'POST',
+                headers,
+            });
+            const syncData = await syncRes.json();
+            if (!syncRes.ok || syncData.success === false) {
+                throw new Error(syncData.message || 'Failed to sync invoice totals.');
+            }
+
+            // 4. Update background Pending Invoices table row without reload
+            if (syncData.invoice) {
+                const tr = document.getElementById(`row-${syncData.invoice.id}`);
+                if (tr) {
+                    const fmt = (n) => parseFloat(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                    const qCell = tr.querySelector('[data-col="total_quantity"]');
+                    const mCell = tr.querySelector('[data-col="milk_amount"]');
+                    const tCell = tr.querySelector('[data-col="total_amount"]');
+                    const pCell = tr.querySelector('[data-col="net_payment"]');
+                    if (qCell) qCell.textContent = fmt(syncData.invoice.total_quantity);
+                    if (mCell) mCell.textContent = fmt(syncData.invoice.milk_amount);
+                    if (tCell) tCell.textContent = fmt(syncData.invoice.total_amount);
+                    if (pCell) {
+                        const np = parseFloat(syncData.invoice.net_payment || 0);
+                        pCell.textContent = np < 0 ? '-₹' + fmt(Math.abs(np)) : '₹' + fmt(np);
+                    }
+                }
+            }
+
+            // 5. Close inline editor and reload Pending Invoice modal via AJAX
+            closeInlineCollectionsEditor();
+            loadReviewInvoice(currentReviewInvoiceId);
+        } catch (err) {
+            showInlineColAlert(err.message || 'Error saving collections.', true);
+        } finally {
+            btn.disabled = false;
+            btnText.textContent = 'Save & Update Invoice';
         }
     }
 </script>

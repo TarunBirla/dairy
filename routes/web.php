@@ -1522,6 +1522,7 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
         Route::post('/bulk-delete', [FarmerInvoiceController::class, 'bulkDelete'])->name('bulk-delete');
         Route::get('/{invoice}', [FarmerInvoiceController::class, 'show'])->name('show');
         Route::post('/{invoice}/add-milk-entry', [FarmerInvoiceController::class, 'addMilkEntry'])->name('add-milk-entry');
+        Route::post('/{invoice}/sync-collections', [FarmerInvoiceController::class, 'syncCollections'])->name('sync-collections');
         Route::delete('/{invoice}', [FarmerInvoiceController::class, 'destroy'])->name('destroy');
     });
     Route::get('/invoice', function() {
