@@ -1398,9 +1398,16 @@
         } else {
             let html = '';
             filtered.forEach(c => {
+                const editedRowCls = c.is_edited ? 'bg-amber-50/90 hover:bg-amber-100/70 border-l-4 border-l-amber-500' : 'hover:bg-slate-50';
+                const editBadgeHtml = c.is_edited
+                    ? `<div class="mt-0.5 text-[10px] font-semibold text-amber-800 bg-amber-100/90 border border-amber-200 rounded px-1.5 py-0.5 inline-block" title="${(c.edit_note || '').replace(/"/g, '&quot;')}">${c.edit_note || 'Admin Edited'}</div>`
+                    : '';
                 html += `
-                    <tr class="hover:bg-slate-50">
-                        <td class="py-2 px-3 border-r border-slate-100 font-mono font-semibold">${c.day_num}</td>
+                    <tr class="${editedRowCls}">
+                        <td class="py-2 px-3 border-r border-slate-100 font-mono font-semibold">
+                            <div>${c.day_num}</div>
+                            ${editBadgeHtml}
+                        </td>
                         <td class="py-2 px-3 border-r border-slate-100">${c.shift}</td>
                         <td class="py-2 px-3 border-r border-slate-100">${c.milk_type}</td>
                         <td class="py-2 px-3 border-r border-slate-100 text-right font-mono font-bold">${parseFloat(c.quantity_liters).toFixed(2)}</td>
@@ -1829,9 +1836,16 @@
                 let collectionsRows = '';
                 if (data.collections && data.collections.length > 0) {
                     data.collections.forEach(c => {
+                        const rowCls = c.is_edited ? 'border-b border-amber-200 bg-amber-50/90 text-slate-800 border-l-4 border-l-amber-500' : 'border-b border-slate-100 text-slate-700';
+                        const noteHtml = c.is_edited
+                            ? `<div class="mt-0.5 text-[10px] font-semibold text-amber-800">${c.edit_note || 'Admin Edited'}</div>`
+                            : '';
                         collectionsRows += `
-                            <tr class="border-b border-slate-100 text-slate-700">
-                                <td class="py-1.5 px-2 font-mono">${c.collection_date}</td>
+                            <tr class="${rowCls}">
+                                <td class="py-1.5 px-2 font-mono">
+                                    <div>${c.collection_date}</div>
+                                    ${noteHtml}
+                                </td>
                                 <td class="py-1.5 px-2 capitalize">${c.shift || '-'}</td>
                                 <td class="py-1.5 px-2 capitalize">${c.milk_type || '-'}</td>
                                 <td class="py-1.5 px-2 text-right font-mono font-semibold">${parseFloat(c.quantity_liters || 0).toFixed(2)}</td>
@@ -2019,6 +2033,17 @@
             clr: parseFloat(c.clr || 0),
             applied_rate: parseFloat(c.applied_rate || 0),
             milk_amount: parseFloat(c.milk_amount || 0),
+            notes: c.notes || '',
+            orig: {
+                collection_date: c.collection_date,
+                shift: (c.shift || 'morning').toLowerCase(),
+                milk_type: (c.milk_type || 'cow').toLowerCase(),
+                quantity_liters: parseFloat(c.quantity_liters || 0),
+                fat: parseFloat(c.fat || 0),
+                snf: parseFloat(c.snf || 0),
+                clr: parseFloat(c.clr || 0),
+                applied_rate: parseFloat(c.applied_rate || 0),
+            },
             dirty: false,
             isNew: false,
         }));
@@ -2274,6 +2299,34 @@
                     throw new Error(`Row ${i + 1}: Please enter a valid Date and Quantity (> 0).`);
                 }
 
+                let autoNote = r.notes || '';
+                if (r.isNew) {
+                    autoNote = '[Admin Added via Invoice]';
+                } else if (r.orig) {
+                    const changes = [];
+                    if (r.collection_date !== r.orig.collection_date) changes.push(`Date ${r.orig.collection_date}→${r.collection_date}`);
+                    if ((r.shift || '') !== (r.orig.shift || '')) changes.push(`Shift ${r.orig.shift}→${r.shift}`);
+                    if ((r.milk_type || '') !== (r.orig.milk_type || '')) changes.push(`Milk ${r.orig.milk_type}→${r.milk_type}`);
+                    if (parseFloat(r.quantity_liters || 0).toFixed(2) !== parseFloat(r.orig.quantity_liters || 0).toFixed(2)) {
+                        changes.push(`Qty ${parseFloat(r.orig.quantity_liters || 0).toFixed(2)}→${parseFloat(r.quantity_liters || 0).toFixed(2)}`);
+                    }
+                    if (parseFloat(r.fat || 0).toFixed(1) !== parseFloat(r.orig.fat || 0).toFixed(1)) {
+                        changes.push(`FAT ${parseFloat(r.orig.fat || 0).toFixed(1)}→${parseFloat(r.fat || 0).toFixed(1)}`);
+                    }
+                    if (parseFloat(r.snf || 0).toFixed(1) !== parseFloat(r.orig.snf || 0).toFixed(1)) {
+                        changes.push(`SNF ${parseFloat(r.orig.snf || 0).toFixed(1)}→${parseFloat(r.snf || 0).toFixed(1)}`);
+                    }
+                    if (parseFloat(r.clr || 0).toFixed(1) !== parseFloat(r.orig.clr || 0).toFixed(1)) {
+                        changes.push(`CLR ${parseFloat(r.orig.clr || 0).toFixed(1)}→${parseFloat(r.clr || 0).toFixed(1)}`);
+                    }
+                    if (parseFloat(r.applied_rate || 0).toFixed(2) !== parseFloat(r.orig.applied_rate || 0).toFixed(2)) {
+                        changes.push(`Rate ${parseFloat(r.orig.applied_rate || 0).toFixed(2)}→${parseFloat(r.applied_rate || 0).toFixed(2)}`);
+                    }
+                    if (changes.length > 0) {
+                        autoNote = `[Admin Edited: ${changes.join(', ')}]`;
+                    }
+                }
+
                 const payload = {
                     farmer_id: currentReviewData.farmer.id,
                     collection_date: r.collection_date,
@@ -2284,6 +2337,7 @@
                     snf: r.snf !== '' && r.snf !== null ? parseFloat(r.snf) : 0,
                     clr: r.clr !== '' && r.clr !== null && parseFloat(r.clr) > 0 ? parseFloat(r.clr) : null,
                     applied_rate: r.applied_rate !== '' && r.applied_rate !== null ? parseFloat(r.applied_rate) : null,
+                    notes: autoNote,
                 };
 
                 const url = r.isNew ? `/collections` : `/collections/${r.id}`;

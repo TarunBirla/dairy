@@ -1187,6 +1187,12 @@ class FarmerInvoiceController extends Controller
                 $rate = (float) ($c->applied_rate ?: $c->calculated_rate ?: 0);
                 $gross = round((float) $c->quantity_liters * $rate, 2);
             }
+            $rawNotes = trim((string) ($c->notes ?? ''));
+            $isEdited = $rawNotes !== '' && (str_contains($rawNotes, '[Admin Edited') || str_contains($rawNotes, '[Admin Added'));
+            $editNote = '';
+            if ($isEdited && preg_match('/\[(Admin (?:Edited|Added)[^\]]*)\]/', $rawNotes, $m)) {
+                $editNote = trim($m[1]);
+            }
             return [
                 'id' => $c->id,
                 'collection_date' => $dt->format('Y-m-d'),
@@ -1201,6 +1207,9 @@ class FarmerInvoiceController extends Controller
                 'applied_rate' => (float) ($c->applied_rate ?: $c->calculated_rate ?: 0),
                 'milk_amount' => $gross,
                 'net_amount' => (float) $c->net_amount,
+                'notes' => $rawNotes,
+                'is_edited' => $isEdited,
+                'edit_note' => $editNote,
             ];
         });
 
