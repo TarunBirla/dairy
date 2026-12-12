@@ -2001,7 +2001,8 @@
     let inlineRateTimers = {};
 
     function openInlineCollectionsEditor() {
-        if (!currentReviewData || !currentReviewInvoiceId) return;
+        const invoiceId = reviewQueueIds[reviewQueueIndex];
+        if (!currentReviewData || !invoiceId) return;
 
         document.getElementById('inlineColSubtitle').textContent =
             `Farmer: ${currentReviewData.farmer.code} - ${currentReviewData.farmer.name} | Period: ${currentReviewData.period_start_display} To ${currentReviewData.period_end_display}`;
@@ -2237,7 +2238,8 @@
     }
 
     async function saveInlineCollections() {
-        if (!currentReviewData || !currentReviewInvoiceId) return;
+        const invoiceId = reviewQueueIds[reviewQueueIndex];
+        if (!currentReviewData || !invoiceId) return;
         hideInlineColAlert();
 
         const btn = document.getElementById('inlineColSaveBtn');
@@ -2302,7 +2304,7 @@
             }
 
             // 3. Sync Pending Invoice in DB
-            const syncRes = await fetch(`/farmer-invoices/${currentReviewInvoiceId}/sync-collections`, {
+            const syncRes = await fetch(`/farmer-invoices/${invoiceId}/sync-collections`, {
                 method: 'POST',
                 headers,
             });
@@ -2332,7 +2334,7 @@
 
             // 5. Close inline editor and reload Pending Invoice modal via AJAX
             closeInlineCollectionsEditor();
-            loadReviewInvoice(currentReviewInvoiceId);
+            loadCurrentReviewInvoice();
         } catch (err) {
             showInlineColAlert(err.message || 'Error saving collections.', true);
         } finally {
