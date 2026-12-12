@@ -656,7 +656,7 @@
                     </div>
                     <div class="flex items-center gap-3">
                         <span class="text-xs font-medium text-slate-900" x-text="invoiceBillFormat"></span>
-                        <button type="button" @click="selectedInvoiceBillFormat = invoiceBillFormat; openModal('invoiceBillFormatModal')" class="text-slate-400 hover:text-slate-700 p-1 rounded hover:bg-slate-100 transition">
+                        <button type="button" @click="selectedInvoiceBillFormat = invoiceBillFormat; previewInvoiceBillFormat = invoiceBillFormat; openModal('invoiceBillFormatModal')" class="text-slate-400 hover:text-slate-700 p-1 rounded hover:bg-slate-100 transition">
                             <i data-lucide="more-vertical" class="w-4 h-4"></i>
                         </button>
                     </div>
@@ -1842,26 +1842,187 @@
 
     <!-- Modal: Bill / Invoice Format (Format-1 vs Format-2) -->
     <div x-show="modal === 'invoiceBillFormatModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
-        <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
+        <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-2xl w-full overflow-hidden">
             <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Bill / Invoice Format</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
-            <div class="p-5 space-y-3 text-xs">
-                <label class="flex items-start gap-2.5 cursor-pointer text-slate-700 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50">
-                    <input type="radio" name="invoice_bill_format_radio" value="Format-1" x-model="selectedInvoiceBillFormat" class="mt-0.5 text-[#002e79]">
-                    <div>
-                        <div class="font-bold text-slate-900">Format-1 (Shift Separate)</div>
-                        <div class="text-[11px] text-slate-500">Morning table alag aur Evening table alag dikhegi</div>
+            <div class="p-5 space-y-4 text-xs max-h-[82vh] overflow-y-auto">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div @click="selectedInvoiceBillFormat = 'Format-1'; previewInvoiceBillFormat = 'Format-1'"
+                         class="flex items-start justify-between gap-2 cursor-pointer text-slate-700 p-3 rounded-lg border transition"
+                         :class="selectedInvoiceBillFormat === 'Format-1' ? 'border-[#002e79] bg-blue-50/50 ring-1 ring-[#002e79]' : 'border-slate-200 hover:bg-slate-50'">
+                        <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+                            <input type="radio" name="invoice_bill_format_radio" value="Format-1" x-model="selectedInvoiceBillFormat" @change="previewInvoiceBillFormat = 'Format-1'" class="mt-0.5 text-[#002e79]">
+                            <div>
+                                <div class="font-bold text-slate-900">Format-1 (Shift Separate)</div>
+                                <div class="text-[11px] text-slate-500 mt-0.5">Morning table alag aur Evening table alag dikhegi</div>
+                            </div>
+                        </label>
+                        <button type="button"
+                                @click.stop="previewInvoiceBillFormat = 'Format-1'"
+                                class="shrink-0 px-2 py-1 rounded text-[10px] font-semibold border transition cursor-pointer"
+                                :class="(previewInvoiceBillFormat || selectedInvoiceBillFormat) === 'Format-1' ? 'bg-[#002e79] text-white border-[#002e79]' : 'bg-white text-[#002e79] border-blue-200 hover:bg-blue-50'">
+                            Preview
+                        </button>
                     </div>
-                </label>
-                <label class="flex items-start gap-2.5 cursor-pointer text-slate-700 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50">
-                    <input type="radio" name="invoice_bill_format_radio" value="Format-2" x-model="selectedInvoiceBillFormat" class="mt-0.5 text-[#002e79]">
-                    <div>
-                        <div class="font-bold text-slate-900">Format-2 (Same Section / Combined)</div>
-                        <div class="text-[11px] text-slate-500">Morning aur Evening dono ek hi table mein date-wise dikhenge</div>
+
+                    <div @click="selectedInvoiceBillFormat = 'Format-2'; previewInvoiceBillFormat = 'Format-2'"
+                         class="flex items-start justify-between gap-2 cursor-pointer text-slate-700 p-3 rounded-lg border transition"
+                         :class="selectedInvoiceBillFormat === 'Format-2' ? 'border-[#002e79] bg-blue-50/50 ring-1 ring-[#002e79]' : 'border-slate-200 hover:bg-slate-50'">
+                        <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+                            <input type="radio" name="invoice_bill_format_radio" value="Format-2" x-model="selectedInvoiceBillFormat" @change="previewInvoiceBillFormat = 'Format-2'" class="mt-0.5 text-[#002e79]">
+                            <div>
+                                <div class="font-bold text-slate-900">Format-2 (Same Section / Combined)</div>
+                                <div class="text-[11px] text-slate-500 mt-0.5">Morning aur Evening dono ek hi table mein date-wise dikhenge</div>
+                            </div>
+                        </label>
+                        <button type="button"
+                                @click.stop="previewInvoiceBillFormat = 'Format-2'"
+                                class="shrink-0 px-2 py-1 rounded text-[10px] font-semibold border transition cursor-pointer"
+                                :class="(previewInvoiceBillFormat || selectedInvoiceBillFormat) === 'Format-2' ? 'bg-[#002e79] text-white border-[#002e79]' : 'bg-white text-[#002e79] border-blue-200 hover:bg-blue-50'">
+                            Preview
+                        </button>
                     </div>
-                </label>
+                </div>
+
+                <!-- Live Format Preview -->
+                <div class="border border-slate-200 rounded-lg bg-slate-50/70 p-3.5">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Bill Preview</span>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-[#002e79]"
+                              x-text="(previewInvoiceBillFormat || selectedInvoiceBillFormat) === 'Format-2' ? 'Format-2 (Combined Table)' : 'Format-1 (Shift Separate)'"></span>
+                    </div>
+
+                    <div class="bg-white border border-slate-300 rounded p-3 text-[10px] text-slate-800 shadow-2xs">
+                        <div class="flex items-center justify-between border-b border-slate-300 pb-1.5 mb-2 font-bold">
+                            <span>FMR0139 - FARMER NAME</span>
+                            <span>Date: 08/12/2026 To 10/12/2026</span>
+                        </div>
+
+                        <!-- Format-1 Preview -->
+                        <div x-show="(previewInvoiceBillFormat || selectedInvoiceBillFormat) !== 'Format-2'" class="space-y-2">
+                            <div>
+                                <div class="text-center font-bold text-[10px] mb-0.5">Morning</div>
+                                <table class="w-full border-collapse border border-slate-400 text-[9px]">
+                                    <thead class="bg-slate-50 font-bold">
+                                        <tr>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-center">Date</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-center">Milk Type</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">Liter</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">FAT</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">CLR</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">Rate</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">Amount</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-center">08/12/2026</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-center">Cow</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">10.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">4.5</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">27.0</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">45.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right font-semibold">450.00</td>
+                                        </tr>
+                                        <tr class="font-bold bg-slate-50">
+                                            <td colspan="2" class="border border-slate-400 px-1.5 py-0.5 text-center">Total</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">10.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">4.5</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">27.0</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">45.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">450.00</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div>
+                                <div class="text-center font-bold text-[10px] mb-0.5">Evening</div>
+                                <table class="w-full border-collapse border border-slate-400 text-[9px]">
+                                    <thead class="bg-slate-50 font-bold">
+                                        <tr>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-center">Date</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-center">Milk Type</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">Liter</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">FAT</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">CLR</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">Rate</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">Amount</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-center">08/12/2026</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-center">Buffalo</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">12.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">6.5</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">28.5</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">60.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right font-semibold">720.00</td>
+                                        </tr>
+                                        <tr class="font-bold bg-slate-50">
+                                            <td colspan="2" class="border border-slate-400 px-1.5 py-0.5 text-center">Total</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">12.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">6.5</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">28.5</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">60.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">720.00</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Format-2 Preview -->
+                        <div x-show="(previewInvoiceBillFormat || selectedInvoiceBillFormat) === 'Format-2'">
+                            <table class="w-full border-collapse border border-slate-400 text-[9px]">
+                                <thead class="bg-slate-50 font-bold">
+                                    <tr>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-center">Date</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-center">Shift</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-center">Milk Type</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-right">Liter</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-right">FAT</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-right">CLR</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-right">Rate</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-right">Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-center">08/12/2026</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-center font-semibold">Morning</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-center">Cow</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">10.00</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">4.5</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">27.0</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">45.00</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right font-semibold">450.00</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-center">08/12/2026</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-center font-semibold">Evening</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-center">Buffalo</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">12.00</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">6.5</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">28.5</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">60.00</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right font-semibold">720.00</td>
+                                    </tr>
+                                    <tr class="font-bold bg-slate-50">
+                                        <td colspan="3" class="border border-slate-400 px-1.5 py-0.5 text-center uppercase">Total Milk</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">22.00</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">5.5</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">27.8</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">53.18</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">1,170.00</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
@@ -3549,6 +3710,7 @@ function centerInformationApp() {
         selectedCollectionAmountRounding: {!! json_encode($settings["collection_amount_rounding"] ?? "None") !!},
         invoiceBillFormat: {!! json_encode($settings["invoice_bill_format"] ?? "Format-1") !!},
         selectedInvoiceBillFormat: {!! json_encode($settings["invoice_bill_format"] ?? "Format-1") !!},
+        previewInvoiceBillFormat: {!! json_encode($settings["invoice_bill_format"] ?? "Format-1") !!},
         snfFormat: {!! json_encode($settings["snf_format"] ?? "Round Down") !!},
         selectedSnfFormat: {!! json_encode($settings["snf_format"] ?? "Round Down") !!},
         computerLogin: {!! json_encode($settings["computer_login"] ?? "On") !!},
