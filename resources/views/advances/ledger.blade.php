@@ -93,7 +93,7 @@
 
                             <!-- Date (e.g. 08 Oct 2026) -->
                             <td class="py-3 px-3 font-mono text-slate-800">
-                                {{ $adv->advance_date->format('d/m/y') }}
+                                {{ $adv->advance_date->format('d/m/Y') }}
                             </td>
 
                             <!-- Voucher (e.g. 001) -->
@@ -118,7 +118,7 @@
 
                             <!-- Paid Date (-) -->
                             <td class="py-3 px-3 text-slate-500">
-                                {{ $adv->paid_date ? $adv->paid_date->format('d/m/y') : '-' }}
+                                {{ $adv->paid_date ? $adv->paid_date->format('d/m/Y') : '-' }}
                             </td>
 
                             <!-- Principal Balance (Rs. 500.00) -->
@@ -236,7 +236,7 @@
                     @foreach($allRepayments as $rIdx => $rep)
                         <tr class="hover:bg-slate-50/60">
                             <td class="py-2 px-3 text-center text-slate-500">{{ $rIdx + 1 }}</td>
-                            <td class="py-2 px-3 font-mono text-slate-800">{{ $rep->repayment_date ? \Carbon\Carbon::parse($rep->repayment_date)->format('d/m/y') : '—' }}</td>
+                            <td class="py-2 px-3 font-mono text-slate-800">{{ $rep->repayment_date ? \Carbon\Carbon::parse($rep->repayment_date)->format('d/m/Y') : '—' }}</td>
                             <td class="py-2 px-3 font-mono font-bold text-slate-900">#{{ $rep->voucher_no }}</td>
                             <td class="py-2 px-3">{{ $rep->payment_mode ?: 'Cash' }}</td>
                             <td class="py-2 px-3 text-slate-600">{{ $rep->remark ?: '—' }}</td>

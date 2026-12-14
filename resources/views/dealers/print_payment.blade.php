@@ -34,7 +34,7 @@
             </div>
             <div>
                 <span class="text-slate-400 block text-[10px] uppercase font-bold">Payment Date</span>
-                <span class="font-semibold text-slate-900">{{ $dealerPayment->payment_date->format('d/m/y') }}</span>
+                <span class="font-semibold text-slate-900">{{ $dealerPayment->payment_date->format('d/m/Y') }}</span>
             </div>
             <div>
                 <span class="text-slate-400 block text-[10px] uppercase font-bold">Payment Mode</span>

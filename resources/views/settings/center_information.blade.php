@@ -12,18 +12,46 @@
 @section('content')
 <div x-data="centerInformationApp()" class="space-y-6">
 
-    <div class="flex items-center justify-between text-xs text-slate-500 font-medium">
-        <div class="flex items-center gap-1.5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
             <span>Center Information</span>
             <span>-&gt;</span>
             <span class="text-slate-800 font-bold">{{ $center->name ?? \App\Models\SystemSetting::get('dairy_name', 'SmartDairyWala') }}</span>
         </div>
     </div>
 
-    <!-- ==================== CENTER DETAILS SECTION (Mobile Dairy Parity) ==================== -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <!-- Top 4-Tab Navigation (Clean & Organized, Blue Theme) -->
+    <div class="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl w-fit border border-slate-200/80 shadow-2xs text-xs">
+        <button type="button" @click="mainTab = 'profile'"
+                :class="mainTab === 'profile' ? 'bg-[#002e79] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-[#002e79] font-semibold'"
+                class="px-4 py-2 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5">
+            <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+            <span>Center &amp; Billing</span>
+        </button>
+        <button type="button" @click="mainTab = 'settings'"
+                :class="mainTab === 'settings' ? 'bg-[#002e79] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-[#002e79] font-semibold'"
+                class="px-4 py-2 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+            <span>Dairy Settings</span>
+        </button>
+        <button type="button" @click="mainTab = 'charges'"
+                :class="mainTab === 'charges' ? 'bg-[#002e79] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-[#002e79] font-semibold'"
+                class="px-4 py-2 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5">
+            <i data-lucide="wallet-cards" class="w-3.5 h-3.5"></i>
+            <span>Additions &amp; Deductions</span>
+        </button>
+        <button type="button" @click="mainTab = 'users'"
+                :class="mainTab === 'users' ? 'bg-[#002e79] text-white font-bold shadow-xs' : 'text-slate-600 hover:text-[#002e79] font-semibold'"
+                class="px-4 py-2 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5">
+            <i data-lucide="users" class="w-3.5 h-3.5"></i>
+            <span>Users &amp; Subscription</span>
+        </button>
+    </div>
+
+    <!-- ==================== TAB 1: CENTER & BILLING ==================== -->
+    <div x-show="mainTab === 'profile'" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         
-        <!-- LEFT COLUMN: Center + Billing Info -->
+        <!-- LEFT COLUMN: Center + Center Logo -->
         <div class="space-y-4">
             <!-- Center Card -->
             <div class="bg-white rounded border border-slate-200 overflow-hidden shadow-2xs">
@@ -95,6 +123,29 @@
                 </div>
             </div>
 
+            <!-- Center Logo Quick Card -->
+            <div class="bg-white rounded border border-slate-200 overflow-hidden shadow-2xs">
+                <div class="px-3.5 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
+                    <span class="text-xs font-bold text-[#002e79]">Center Logo (Bill / Receipt)</span>
+                    <button type="button" @click="openModal('centerLogoModal')" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-1 transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                        Change Logo
+                    </button>
+                </div>
+                <div class="p-3.5 flex items-center gap-4 text-xs">
+                    <div class="w-16 h-16 rounded border border-slate-200 bg-slate-50 flex items-center justify-center p-1 shrink-0 overflow-hidden">
+                        <img :src="centerLogoUrl" alt="Center Logo" class="max-h-full max-w-full object-contain">
+                    </div>
+                    <div class="space-y-1">
+                        <div class="font-semibold text-slate-800">Status: <span class="text-[#002e79] font-bold" x-text="centerLogoStatus"></span></div>
+                        <p class="text-[11px] text-slate-500">Printed on Farmer Milk Bills, Invoices &amp; Collection Receipts.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Billing Info + Location -->
+        <div class="space-y-4">
             <!-- Billing Info Card -->
             <div class="bg-white rounded border border-slate-200 overflow-hidden shadow-2xs">
                 <div class="px-3.5 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
@@ -134,41 +185,6 @@
                     </div>
                 </div>
             </div>
-        </div>
-
-        <!-- RIGHT COLUMN: Subscription + Location + Addition Type + Deduction Type -->
-        <div class="space-y-4">
-            <!-- Subscription Card -->
-            <div class="bg-white rounded border border-slate-200 overflow-hidden shadow-2xs">
-                <div class="px-3.5 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
-                    <span class="text-xs font-bold text-[#002e79]">Subscription</span>
-                    <div class="flex items-center gap-3">
-                        <button type="button" @click="openPayNowModal()" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-0.5 transition cursor-pointer">
-                            <span>₹</span> Pay Now
-                        </button>
-                        <button type="button" @click="openHistoryModal()" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-1 transition cursor-pointer">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            History
-                        </button>
-                    </div>
-                </div>
-                <div class="divide-y divide-slate-100 text-xs">
-                    <div class="px-3.5 py-2 flex items-start justify-between">
-                        <span class="w-1/2 font-semibold text-slate-700">Subscription</span>
-                        <span class="w-1/2 text-slate-800" x-text="subscriptionInfo.plan"></span>
-                    </div>
-                    <div class="px-3.5 py-2 flex items-start justify-between">
-                        <span class="w-1/2 font-semibold text-slate-700">Period</span>
-                        <span class="w-1/2 text-slate-800" x-text="subscriptionInfo.period"></span>
-                    </div>
-                    <div class="px-3.5 py-2 flex items-start justify-between">
-                        <span class="w-1/2 font-semibold text-slate-700">Status</span>
-                        <span class="w-1/2">
-                            <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" x-text="subscriptionInfo.status"></span>
-                        </span>
-                    </div>
-                </div>
-            </div>
 
             <!-- Location Card -->
             <div class="bg-white rounded border border-slate-200 overflow-hidden shadow-2xs">
@@ -196,18 +212,23 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
 
-            <!-- Addition Type Card (Matching Image 5) -->
-            <div class="bg-white rounded border border-slate-200 shadow-2xs relative">
-                <div class="px-3.5 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
-                    <span class="text-xs font-bold text-[#4338ca]">Addition Type</span>
+    <!-- ==================== TAB 3: ADDITIONS & DEDUCTIONS ==================== -->
+    <div x-show="mainTab === 'charges'" x-cloak class="space-y-4">
+        <div>
+            <!-- Addition Type Card (Compact Multi-Column Grid) -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-2xs relative">
+                <div class="px-4 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between rounded-t-xl">
+                    <span class="text-xs font-bold text-[#002e79]">Addition Type</span>
                     <button type="button" @click.stop="openAddAdditionModal()" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-1 transition cursor-pointer">
                         <span class="text-base leading-none font-bold">+</span> Add Extra Payment
                     </button>
                 </div>
-                <div class="divide-y divide-slate-100 text-xs">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 divide-y md:divide-y-0 md:gap-px bg-slate-100 text-xs">
                     <template x-for="(item, idx) in additionTypes" :key="'add-' + idx">
-                        <div class="px-3.5 py-2 flex items-center justify-between hover:bg-slate-50 transition relative">
+                        <div class="bg-white px-3.5 py-2.5 flex items-center justify-between hover:bg-blue-50/40 transition relative">
                             <span class="w-1/2 font-medium text-slate-800 cursor-pointer" @click="openEditAddition(idx)" x-text="item.name"></span>
                             <span class="w-1/3 text-slate-600 font-mono text-[11px] cursor-pointer" @click="openEditAddition(idx)" x-text="item.value"></span>
                             
@@ -231,18 +252,19 @@
                     </template>
                 </div>
             </div>
-
-            <!-- Deduction Type Card (Matching Image 5) -->
-            <div class="bg-white rounded border border-slate-200 shadow-2xs relative">
-                <div class="px-3.5 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
-                    <span class="text-xs font-bold text-[#4338ca]">Deduction Type</span>
+        </div>
+        <div>
+            <!-- Deduction Type Card (Compact Multi-Column Grid) -->
+            <div class="bg-white rounded-xl border border-slate-200 shadow-2xs relative">
+                <div class="px-4 py-2.5 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between rounded-t-xl">
+                    <span class="text-xs font-bold text-[#002e79]">Deduction Type</span>
                     <button type="button" @click.stop="openAddDeductionModal()" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-1 transition cursor-pointer">
                         <span class="text-base leading-none font-bold">+</span> Add Deduction
                     </button>
                 </div>
-                <div class="divide-y divide-slate-100 text-xs">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 divide-y md:divide-y-0 md:gap-px bg-slate-100 text-xs">
                     <template x-for="(item, idx) in deductionTypes" :key="'ded-' + idx">
-                        <div class="px-3.5 py-2 flex items-center justify-between hover:bg-slate-50 transition relative">
+                        <div class="bg-white px-3.5 py-2.5 flex items-center justify-between hover:bg-blue-50/40 transition relative">
                             <span class="w-1/2 font-medium text-slate-800 cursor-pointer" @click="openEditDeduction(idx)" x-text="item.name"></span>
                             <span class="w-1/3 text-slate-600 font-mono text-[11px] cursor-pointer" @click="openEditDeduction(idx)" x-text="item.value"></span>
                             
@@ -269,8 +291,9 @@
         </div>
     </div>
 
+    <!-- ==================== TAB 2: DAIRY SETTINGS ==================== -->
     <!-- Main Settings Card with Tabs -->
-    <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+    <div x-show="mainTab === 'settings'" x-cloak class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
         
         <!-- Card Header Title -->
         <div class="px-5 pt-4 pb-2 border-b border-slate-100">
@@ -282,49 +305,49 @@
             
             <!-- Collection Settings Tab (Active) -->
             <button type="button" @click="activeTab = 'collection'"
-                    :class="activeTab === 'collection' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'collection' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 Collection Settings
             </button>
 
             <!-- SMS Settings Tab -->
             <button type="button" @click="activeTab = 'sms'"
-                    :class="activeTab === 'sms' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'sms' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 SMS Settings
             </button>
 
             <!-- Invoice Settings Tab -->
             <button type="button" @click="activeTab = 'invoice'"
-                    :class="activeTab === 'invoice' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'invoice' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 Invoice Settings
             </button>
 
             <!-- Rate Chart Settings Tab -->
             <button type="button" @click="activeTab = 'rate_chart'"
-                    :class="activeTab === 'rate_chart' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'rate_chart' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 Rate Chart Settings
             </button>
 
             <!-- Farmer App Settings Tab -->
             <button type="button" @click="activeTab = 'farmer_app'"
-                    :class="activeTab === 'farmer_app' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'farmer_app' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 Farmer App Settings
             </button>
 
             <!-- Milk Sale Settings Tab -->
             <button type="button" @click="activeTab = 'milk_sale'"
-                    :class="activeTab === 'milk_sale' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'milk_sale' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 Milk Sale Settings
             </button>
 
             <!-- Other Settings Tab -->
             <button type="button" @click="activeTab = 'other'"
-                    :class="activeTab === 'other' ? 'bg-[#98d8c8]/40 text-[#005c53] font-bold border-b-2 border-[#005c53]' : 'text-slate-600 hover:text-slate-900 font-medium'"
+                    :class="activeTab === 'other' ? 'bg-blue-50 text-[#002e79] font-bold border-b-2 border-[#002e79]' : 'text-slate-600 hover:text-slate-900 font-medium'"
                     class="px-5 py-3 transition whitespace-nowrap">
                 Other Settings
             </button>
@@ -409,6 +432,20 @@
                     <div class="flex items-center gap-3">
                         <span class="text-xs font-medium text-slate-900" x-text="offlineCollection"></span>
                         <button type="button" @click="openModal('offlineCollection')" class="text-slate-400 hover:text-slate-700 p-1 rounded hover:bg-slate-100 transition">
+                            <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 6b. Collection Amount Round Off -->
+                <div class="flex items-center justify-between py-2 border-b border-slate-100">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-700">Collection Amount Round Off</p>
+                        <p class="text-[10px] text-slate-400">Paise rounding for milk collection amount</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs font-medium text-slate-900" x-text="collectionAmountRounding"></span>
+                        <button type="button" @click="selectedCollectionAmountRounding = collectionAmountRounding; openModal('collectionRoundingModal')" class="text-slate-400 hover:text-slate-700 p-1 rounded hover:bg-slate-100 transition">
                             <i data-lucide="more-vertical" class="w-4 h-4"></i>
                         </button>
                     </div>
@@ -606,6 +643,20 @@
                     <div class="flex items-center gap-3">
                         <span class="text-xs font-medium text-slate-900" x-text="invoicePrintFormat"></span>
                         <button type="button" @click="openModal('invoicePrintSetting')" class="text-slate-400 hover:text-slate-700 p-1 rounded hover:bg-slate-100 transition">
+                            <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4. Bill / Invoice Format (Format-1 Separate vs Format-2 Combined) -->
+                <div class="flex items-center justify-between py-2 border-b border-slate-100">
+                    <div>
+                        <p class="text-xs font-semibold text-slate-700">Bill / Invoice Format</p>
+                        <p class="text-[10px] text-slate-400">Morning &amp; Evening separate or combined table</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs font-medium text-slate-900" x-text="invoiceBillFormat"></span>
+                        <button type="button" @click="selectedInvoiceBillFormat = invoiceBillFormat; previewInvoiceBillFormat = invoiceBillFormat; openModal('invoiceBillFormatModal')" class="text-slate-400 hover:text-slate-700 p-1 rounded hover:bg-slate-100 transition">
                             <i data-lucide="more-vertical" class="w-4 h-4"></i>
                         </button>
                     </div>
@@ -891,8 +942,9 @@
 
     </div>
 
-    <!-- Center Users Table Section (Matching Bottom of Screenshot 1) -->
-    <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
+    <!-- ==================== TAB 4: USERS & SUBSCRIPTION ==================== -->
+    <div x-show="mainTab === 'users'" x-cloak class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        <div class="lg:col-span-2 bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
         
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <h3 class="text-sm font-bold text-slate-800">Center Users</h3>
@@ -934,6 +986,39 @@
             </table>
         </div>
 
+        </div>
+
+        <!-- Subscription Card (Moved cleanly into Users & Subscription tab) -->
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
+            <div class="px-4 py-3 bg-[#f8faff] border-b border-slate-200 flex items-center justify-between">
+                <span class="text-xs font-bold text-[#002e79]">Subscription</span>
+                <div class="flex items-center gap-3">
+                    <button type="button" @click="openPayNowModal()" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-0.5 transition cursor-pointer">
+                        <span>₹</span> Pay Now
+                    </button>
+                    <button type="button" @click="openHistoryModal()" class="text-blue-600 hover:text-blue-800 text-xs font-semibold flex items-center gap-1 transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        History
+                    </button>
+                </div>
+            </div>
+            <div class="divide-y divide-slate-100 text-xs">
+                <div class="px-4 py-2.5 flex items-start justify-between">
+                    <span class="w-1/2 font-semibold text-slate-700">Subscription</span>
+                    <span class="w-1/2 text-slate-800" x-text="subscriptionInfo.plan"></span>
+                </div>
+                <div class="px-4 py-2.5 flex items-start justify-between">
+                    <span class="w-1/2 font-semibold text-slate-700">Period</span>
+                    <span class="w-1/2 text-slate-800" x-text="subscriptionInfo.period"></span>
+                </div>
+                <div class="px-4 py-2.5 flex items-start justify-between">
+                    <span class="w-1/2 font-semibold text-slate-700">Status</span>
+                    <span class="w-1/2">
+                        <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" x-text="subscriptionInfo.status"></span>
+                    </span>
+                </div>
+            </div>
+        </div>
     </div>
 
 
@@ -942,21 +1027,21 @@
     <!-- Modal 1: Collection Type -->
     <div x-show="modal === 'collectionType'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Collection Type</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-2.5 text-xs">
                 <template x-for="item in collectionTypeOptions" :key="item">
                     <label class="flex items-center gap-2 cursor-pointer text-slate-700 hover:text-slate-900">
-                        <input type="radio" name="collection_type_radio" :value="item" x-model="selectedCollectionType" class="text-[#005c53] focus:ring-[#005c53]">
+                        <input type="radio" name="collection_type_radio" :value="item" x-model="selectedCollectionType" class="text-[#002e79] focus:ring-[#002e79]">
                         <span x-text="item"></span>
                     </label>
                 </template>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('collection_type', selectedCollectionType, 'collectionType')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('collection_type', selectedCollectionType, 'collectionType')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -964,27 +1049,27 @@
     <!-- Modal 2: Milk Type -->
     <div x-show="modal === 'milkType'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Milk Type</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="Cow" x-model="selectedMilkTypes" class="text-[#005c53] rounded">
+                    <input type="checkbox" value="Cow" x-model="selectedMilkTypes" class="text-[#002e79] rounded">
                     <span>Cow</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="Buffalo" x-model="selectedMilkTypes" class="text-[#005c53] rounded">
+                    <input type="checkbox" value="Buffalo" x-model="selectedMilkTypes" class="text-[#002e79] rounded">
                     <span>Buffalo</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="Mix" x-model="selectedMilkTypes" class="text-[#005c53] rounded">
+                    <input type="checkbox" value="Mix" x-model="selectedMilkTypes" class="text-[#002e79] rounded">
                     <span>Mix</span>
                 </label>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('milk_type', selectedMilkTypes.join(', '), 'milkType')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('milk_type', selectedMilkTypes.join(', '), 'milkType')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -992,31 +1077,31 @@
     <!-- Modal 3: Collection Shift -->
     <div x-show="modal === 'collectionShift'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Collection Shift</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="shift_radio" value="Morning" x-model="selectedCollectionShift" class="text-[#005c53]">
+                    <input type="radio" name="shift_radio" value="Morning" x-model="selectedCollectionShift" class="text-[#002e79]">
                     <span>Morning</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="shift_radio" value="Evening" x-model="selectedCollectionShift" class="text-[#005c53]">
+                    <input type="radio" name="shift_radio" value="Evening" x-model="selectedCollectionShift" class="text-[#002e79]">
                     <span>Evening</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="shift_radio" value="Morning + Evening" x-model="selectedCollectionShift" class="text-[#005c53]">
+                    <input type="radio" name="shift_radio" value="Morning + Evening" x-model="selectedCollectionShift" class="text-[#002e79]">
                     <span>Morning + Evening</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="shift_radio" value="Auto (Morning + Evening)" x-model="selectedCollectionShift" class="text-[#005c53]">
+                    <input type="radio" name="shift_radio" value="Auto (Morning + Evening)" x-model="selectedCollectionShift" class="text-[#002e79]">
                     <span>Auto (Morning + Evening)</span>
                 </label>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('collection_shift', selectedCollectionShift, 'collectionShift')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('collection_shift', selectedCollectionShift, 'collectionShift')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1024,27 +1109,27 @@
     <!-- Modal 4: Show Previous Collection -->
     <div x-show="modal === 'showPreviousCollection'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Show Previous Collection</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="prev_col" value="Yesterday's both shift" x-model="selectedPreviousCollection" class="text-[#005c53]">
+                    <input type="radio" name="prev_col" value="Yesterday's both shift" x-model="selectedPreviousCollection" class="text-[#002e79]">
                     <span>Yesterday's both shift</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="prev_col" value="Previous Shift" x-model="selectedPreviousCollection" class="text-[#005c53]">
+                    <input type="radio" name="prev_col" value="Previous Shift" x-model="selectedPreviousCollection" class="text-[#002e79]">
                     <span>Previous Shift</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="prev_col" value="None" x-model="selectedPreviousCollection" class="text-[#005c53]">
+                    <input type="radio" name="prev_col" value="None" x-model="selectedPreviousCollection" class="text-[#002e79]">
                     <span>None</span>
                 </label>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('show_previous_collection', selectedPreviousCollection, 'showPreviousCollection')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('show_previous_collection', selectedPreviousCollection, 'showPreviousCollection')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1052,27 +1137,27 @@
     <!-- Modal 5: Collection Input -->
     <div x-show="modal === 'collectionInput'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Collection Input</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="input_mode" value="Manual" x-model="selectedCollectionInput" class="text-[#005c53]">
+                    <input type="radio" name="input_mode" value="Manual" x-model="selectedCollectionInput" class="text-[#002e79]">
                     <span>Manual</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="input_mode" value="Automatic" x-model="selectedCollectionInput" class="text-[#005c53]">
+                    <input type="radio" name="input_mode" value="Automatic" x-model="selectedCollectionInput" class="text-[#002e79]">
                     <span>Automatic</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="input_mode" value="Manual + Automatic" x-model="selectedCollectionInput" class="text-[#005c53]">
+                    <input type="radio" name="input_mode" value="Manual + Automatic" x-model="selectedCollectionInput" class="text-[#002e79]">
                     <span>Manual + Automatic</span>
                 </label>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('collection_input', selectedCollectionInput, 'collectionInput')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('collection_input', selectedCollectionInput, 'collectionInput')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1080,23 +1165,23 @@
     <!-- Modal 6: Offline Collection -->
     <div x-show="modal === 'offlineCollection'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Offline Collection</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="offline_col" value="On" x-model="selectedOfflineCollection" class="text-[#005c53]">
+                    <input type="radio" name="offline_col" value="On" x-model="selectedOfflineCollection" class="text-[#002e79]">
                     <span>On</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="offline_col" value="Off" x-model="selectedOfflineCollection" class="text-[#005c53]">
+                    <input type="radio" name="offline_col" value="Off" x-model="selectedOfflineCollection" class="text-[#002e79]">
                     <span>Off</span>
                 </label>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('offline_collection', selectedOfflineCollection, 'offlineCollection')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('offline_collection', selectedOfflineCollection, 'offlineCollection')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1104,17 +1189,17 @@
     <!-- Modal 6B: Route Wise Collection -->
     <div x-show="modal === 'routeWiseCollection'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Route Wise Collection</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="route_wise_col_radio" value="On" x-model="selectedRouteWiseCollection" class="text-[#005c53]">
+                    <input type="radio" name="route_wise_col_radio" value="On" x-model="selectedRouteWiseCollection" class="text-[#002e79]">
                     <span>On</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="route_wise_col_radio" value="Off" x-model="selectedRouteWiseCollection" class="text-[#005c53]">
+                    <input type="radio" name="route_wise_col_radio" value="Off" x-model="selectedRouteWiseCollection" class="text-[#002e79]">
                     <span>Off</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -1123,7 +1208,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('route_wise_collection', selectedRouteWiseCollection, 'routeWiseCollection')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('route_wise_collection', selectedRouteWiseCollection, 'routeWiseCollection')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1131,21 +1216,21 @@
     <!-- Modal 6C: Farmer Search Mode in Collection -->
     <div x-show="modal === 'farmerSearchMode'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Farmer Search Mode</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="farmer_search_mode_radio" value="Both" x-model="selectedFarmerSearchMode" class="text-[#005c53]">
+                    <input type="radio" name="farmer_search_mode_radio" value="Both" x-model="selectedFarmerSearchMode" class="text-[#002e79]">
                     <span class="font-semibold">Both (Farmer Code & Name)</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="farmer_search_mode_radio" value="Farmer Code Only" x-model="selectedFarmerSearchMode" class="text-[#005c53]">
+                    <input type="radio" name="farmer_search_mode_radio" value="Farmer Code Only" x-model="selectedFarmerSearchMode" class="text-[#002e79]">
                     <span class="font-semibold">Farmer Code Only</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="farmer_search_mode_radio" value="Farmer Name Only" x-model="selectedFarmerSearchMode" class="text-[#005c53]">
+                    <input type="radio" name="farmer_search_mode_radio" value="Farmer Name Only" x-model="selectedFarmerSearchMode" class="text-[#002e79]">
                     <span class="font-semibold">Farmer Name Only</span>
                 </label>
                 <p class="text-[11px] text-slate-500 pt-1">
@@ -1154,7 +1239,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('farmer_search_mode', selectedFarmerSearchMode, 'farmerSearchMode')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('farmer_search_mode', selectedFarmerSearchMode, 'farmerSearchMode')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1162,7 +1247,7 @@
     <!-- Modal 7: Morning Shift Time (Matching Screenshot 2, Top Right) -->
     <div x-show="modal === 'morningShiftTime'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Morning Shift Time</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -1197,7 +1282,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveShiftTime('morning')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveShiftTime('morning')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1205,7 +1290,7 @@
     <!-- Modal 8: Evening Shift Time -->
     <div x-show="modal === 'eveningShiftTime'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Evening Shift Time</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -1240,7 +1325,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveShiftTime('evening')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveShiftTime('evening')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1248,7 +1333,7 @@
     <!-- Modal 9: Collection Print Setting (Matching Screenshot 2, Top Left) -->
     <div x-show="modal === 'printSetting'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Collection Print Setting</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -1272,43 +1357,43 @@
                     <span class="text-slate-700 font-semibold">Receipt Printing</span>
                     <div class="col-span-2 grid grid-cols-2 gap-y-2 gap-x-4">
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" x-model="printSettings.fat" class="rounded text-[#005c53]">
+                            <input type="checkbox" x-model="printSettings.fat" class="rounded text-[#002e79]">
                             <span>FAT</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" x-model="printSettings.amount" class="rounded text-[#005c53]">
+                            <input type="checkbox" x-model="printSettings.amount" class="rounded text-[#002e79]">
                             <span>Amount</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" x-model="printSettings.snf" class="rounded text-[#005c53]">
+                            <input type="checkbox" x-model="printSettings.snf" class="rounded text-[#002e79]">
                             <span>SNF</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" x-model="printSettings.total_liter" class="rounded text-[#005c53]">
+                            <input type="checkbox" x-model="printSettings.total_liter" class="rounded text-[#002e79]">
                             <span>Total Liter</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" x-model="printSettings.clr" class="rounded text-[#005c53]">
+                            <input type="checkbox" x-model="printSettings.clr" class="rounded text-[#002e79]">
                             <span>CLR</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" x-model="printSettings.total_amount" class="rounded text-[#005c53]">
+                            <input type="checkbox" x-model="printSettings.total_amount" class="rounded text-[#002e79]">
                             <span>Total Amount</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" x-model="printSettings.liter" class="rounded text-[#005c53]">
+                            <input type="checkbox" x-model="printSettings.liter" class="rounded text-[#002e79]">
                             <span>Liter</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" x-model="printSettings.center_logo" class="rounded text-[#005c53]">
+                            <input type="checkbox" x-model="printSettings.center_logo" class="rounded text-[#002e79]">
                             <span>Center Logo</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" x-model="printSettings.rate" class="rounded text-[#005c53]">
+                            <input type="checkbox" x-model="printSettings.rate" class="rounded text-[#002e79]">
                             <span>Rate</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" x-model="printSettings.number_in_language" class="rounded text-[#005c53]">
+                            <input type="checkbox" x-model="printSettings.number_in_language" class="rounded text-[#002e79]">
                             <span>Number in language</span>
                         </label>
                     </div>
@@ -1327,15 +1412,15 @@
                     <span class="text-slate-700 font-semibold">Print Format</span>
                     <div class="col-span-2 flex items-center gap-4">
                         <label class="flex items-center gap-1.5 cursor-pointer">
-                            <input type="radio" value="Format-1" x-model="printSettings.format" class="text-[#005c53]">
+                            <input type="radio" value="Format-1" x-model="printSettings.format" class="text-[#002e79]">
                             <span>Format-1</span>
                         </label>
                         <label class="flex items-center gap-1.5 cursor-pointer">
-                            <input type="radio" value="Format-2" x-model="printSettings.format" class="text-[#005c53]">
+                            <input type="radio" value="Format-2" x-model="printSettings.format" class="text-[#002e79]">
                             <span>Format-2</span>
                         </label>
                         <label class="flex items-center gap-1.5 cursor-pointer">
-                            <input type="radio" value="Format-3" x-model="printSettings.format" class="text-[#005c53]">
+                            <input type="radio" value="Format-3" x-model="printSettings.format" class="text-[#002e79]">
                             <span>Format-3</span>
                         </label>
                     </div>
@@ -1351,7 +1436,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="savePrintSettings()" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="savePrintSettings()" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1359,7 +1444,7 @@
     <!-- Modal 10: Receipt Image Preview (Matching Screenshot 2, Bottom Left) -->
     <div x-show="showReceiptPreview" x-cloak class="fixed inset-0 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4" style="z-index: 99999;">
         <div @click.away="showReceiptPreview = false" class="bg-white rounded-lg shadow-2xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Collection Print Preview</h4>
                 <button type="button" @click="showReceiptPreview = false" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -1430,7 +1515,7 @@
     <!-- Modal 11: Previous Shift Bonus / Penalty (Matching Screenshot 2, Bottom Right) -->
     <div x-show="modal === 'bonusPenalty'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Previous Shift Bonus / Penalty</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -1505,7 +1590,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveBonusPenalty()" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveBonusPenalty()" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1515,21 +1600,21 @@
     <!-- Modal: SMS Type (Matching Screenshot 1) -->
     <div x-show="modal === 'smsType'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>SMS Type</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="Farmer App" x-model="selectedSmsTypes" class="rounded text-[#005c53]">
+                    <input type="checkbox" value="Farmer App" x-model="selectedSmsTypes" class="rounded text-[#002e79]">
                     <span>Farmer App</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="SIM Card" x-model="selectedSmsTypes" class="rounded text-[#005c53]">
+                    <input type="checkbox" value="SIM Card" x-model="selectedSmsTypes" class="rounded text-[#002e79]">
                     <span>SIM Card</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="Server SMS Pack" x-model="selectedSmsTypes" class="rounded text-[#005c53]">
+                    <input type="checkbox" value="Server SMS Pack" x-model="selectedSmsTypes" class="rounded text-[#002e79]">
                     <span>Server SMS Pack</span>
                 </label>
 
@@ -1541,7 +1626,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSmsType()" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSmsType()" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1549,47 +1634,47 @@
     <!-- Modal: Send SMS For (Matching Screenshot 4) -->
     <div x-show="modal === 'sendSmsFor'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Send SMS For</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-2.5 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="Collection" x-model="selectedSendSmsFor" class="rounded text-[#005c53]">
+                    <input type="checkbox" value="Collection" x-model="selectedSendSmsFor" class="rounded text-[#002e79]">
                     <span>Collection</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="Feed" x-model="selectedSendSmsFor" class="rounded text-[#005c53]">
+                    <input type="checkbox" value="Feed" x-model="selectedSendSmsFor" class="rounded text-[#002e79]">
                     <span>Feed</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="Invoice Payment" x-model="selectedSendSmsFor" class="rounded text-[#005c53]">
+                    <input type="checkbox" value="Invoice Payment" x-model="selectedSendSmsFor" class="rounded text-[#002e79]">
                     <span>Invoice Payment</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="Loan" x-model="selectedSendSmsFor" class="rounded text-[#005c53]">
+                    <input type="checkbox" value="Loan" x-model="selectedSendSmsFor" class="rounded text-[#002e79]">
                     <span>Loan</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="Loan Installment" x-model="selectedSendSmsFor" class="rounded text-[#005c53]">
+                    <input type="checkbox" value="Loan Installment" x-model="selectedSendSmsFor" class="rounded text-[#002e79]">
                     <span>Loan Installment</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="Milk Sale" x-model="selectedSendSmsFor" class="rounded text-[#005c53]">
+                    <input type="checkbox" value="Milk Sale" x-model="selectedSendSmsFor" class="rounded text-[#002e79]">
                     <span>Milk Sale</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="Milk Receive" x-model="selectedSendSmsFor" class="rounded text-[#005c53]">
+                    <input type="checkbox" value="Milk Receive" x-model="selectedSendSmsFor" class="rounded text-[#002e79]">
                     <span>Milk Receive</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="checkbox" value="Milk Dispatch" x-model="selectedSendSmsFor" class="rounded text-[#005c53]">
+                    <input type="checkbox" value="Milk Dispatch" x-model="selectedSendSmsFor" class="rounded text-[#002e79]">
                     <span>Milk Dispatch</span>
                 </label>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSendSmsFor()" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSendSmsFor()" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1597,17 +1682,17 @@
     <!-- Modal: Farmer App Link in SMS (Matching Screenshot 2) -->
     <div x-show="modal === 'farmerAppLinkInSms'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Farmer App Link In SMS</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="app_link_radio" value="On" x-model="selectedFarmerAppLinkInSms" class="text-[#005c53]">
+                    <input type="radio" name="app_link_radio" value="On" x-model="selectedFarmerAppLinkInSms" class="text-[#002e79]">
                     <span>On</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="app_link_radio" value="Off" x-model="selectedFarmerAppLinkInSms" class="text-[#005c53]">
+                    <input type="radio" name="app_link_radio" value="Off" x-model="selectedFarmerAppLinkInSms" class="text-[#002e79]">
                     <span>Off</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -1616,7 +1701,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('farmer_app_link_in_sms', selectedFarmerAppLinkInSms, 'farmerAppLinkInSms')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('farmer_app_link_in_sms', selectedFarmerAppLinkInSms, 'farmerAppLinkInSms')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1624,17 +1709,17 @@
     <!-- Modal: Total in Collection SMS (Matching Screenshot 5) -->
     <div x-show="modal === 'totalInCollectionSms'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Total In Collection SMS</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="total_sms_radio" value="On" x-model="selectedTotalInCollectionSms" class="text-[#005c53]">
+                    <input type="radio" name="total_sms_radio" value="On" x-model="selectedTotalInCollectionSms" class="text-[#002e79]">
                     <span>On</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="total_sms_radio" value="Off" x-model="selectedTotalInCollectionSms" class="text-[#005c53]">
+                    <input type="radio" name="total_sms_radio" value="Off" x-model="selectedTotalInCollectionSms" class="text-[#002e79]">
                     <span>Off</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -1643,7 +1728,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('total_in_collection_sms', selectedTotalInCollectionSms, 'totalInCollectionSms')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('total_in_collection_sms', selectedTotalInCollectionSms, 'totalInCollectionSms')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1651,7 +1736,7 @@
     <!-- Modal: Center Name in SMS (Matching Screenshot 3) -->
     <div x-show="modal === 'centerNameInSms'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Center Name In SMS</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -1663,7 +1748,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('center_name_in_sms', customCenterNameInSms, 'centerNameInSms')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('center_name_in_sms', customCenterNameInSms, 'centerNameInSms')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1674,21 +1759,21 @@
     <!-- Modal: Payment Period (Matching Screenshot 6) -->
     <div x-show="modal === 'paymentPeriod'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Payment Period</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-2.5 text-xs max-h-72 overflow-y-auto">
                 <template x-for="p in paymentPeriodOptions" :key="p">
                     <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                        <input type="radio" name="pay_period_radio" :value="p" x-model="selectedPaymentPeriod" class="text-[#005c53]">
+                        <input type="radio" name="pay_period_radio" :value="p" x-model="selectedPaymentPeriod" class="text-[#002e79]">
                         <span x-text="p"></span>
                     </label>
                 </template>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('payment_period', selectedPaymentPeriod, 'paymentPeriod')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('payment_period', selectedPaymentPeriod, 'paymentPeriod')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1696,7 +1781,7 @@
     <!-- Modal: Payment Register Print Setting (Matching Screenshot 8) -->
     <div x-show="modal === 'paymentRegisterPrintSetting'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Payment Register Print Setting</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -1730,11 +1815,11 @@
                     <span class="font-semibold text-slate-700">Print Format</span>
                     <div class="flex items-center gap-4">
                         <label class="flex items-center gap-1.5 cursor-pointer">
-                            <input type="radio" value="Format-1" x-model="paymentRegisterData.format" class="text-[#005c53]">
+                            <input type="radio" value="Format-1" x-model="paymentRegisterData.format" class="text-[#002e79]">
                             <span>Format-1</span>
                         </label>
                         <label class="flex items-center gap-1.5 cursor-pointer">
-                            <input type="radio" value="Format-2" x-model="paymentRegisterData.format" class="text-[#005c53]">
+                            <input type="radio" value="Format-2" x-model="paymentRegisterData.format" class="text-[#002e79]">
                             <span>Format-2</span>
                         </label>
                     </div>
@@ -1750,7 +1835,198 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="savePaymentRegisterSetting()" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="savePaymentRegisterSetting()" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Bill / Invoice Format (Format-1 vs Format-2) -->
+    <div x-show="modal === 'invoiceBillFormatModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+        <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-2xl w-full overflow-hidden">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
+                <h4>Bill / Invoice Format</h4>
+                <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
+            </div>
+            <div class="p-5 space-y-4 text-xs max-h-[82vh] overflow-y-auto">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div @click="selectedInvoiceBillFormat = 'Format-1'; previewInvoiceBillFormat = 'Format-1'"
+                         class="flex items-start justify-between gap-2 cursor-pointer text-slate-700 p-3 rounded-lg border transition"
+                         :class="selectedInvoiceBillFormat === 'Format-1' ? 'border-[#002e79] bg-blue-50/50 ring-1 ring-[#002e79]' : 'border-slate-200 hover:bg-slate-50'">
+                        <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+                            <input type="radio" name="invoice_bill_format_radio" value="Format-1" x-model="selectedInvoiceBillFormat" @change="previewInvoiceBillFormat = 'Format-1'" class="mt-0.5 text-[#002e79]">
+                            <div>
+                                <div class="font-bold text-slate-900">Format-1 (Shift Separate)</div>
+                                <div class="text-[11px] text-slate-500 mt-0.5">Morning table alag aur Evening table alag dikhegi</div>
+                            </div>
+                        </label>
+                        <button type="button"
+                                @click.stop="previewInvoiceBillFormat = 'Format-1'"
+                                class="shrink-0 px-2 py-1 rounded text-[10px] font-semibold border transition cursor-pointer"
+                                :class="(previewInvoiceBillFormat || selectedInvoiceBillFormat) === 'Format-1' ? 'bg-[#002e79] text-white border-[#002e79]' : 'bg-white text-[#002e79] border-blue-200 hover:bg-blue-50'">
+                            Preview
+                        </button>
+                    </div>
+
+                    <div @click="selectedInvoiceBillFormat = 'Format-2'; previewInvoiceBillFormat = 'Format-2'"
+                         class="flex items-start justify-between gap-2 cursor-pointer text-slate-700 p-3 rounded-lg border transition"
+                         :class="selectedInvoiceBillFormat === 'Format-2' ? 'border-[#002e79] bg-blue-50/50 ring-1 ring-[#002e79]' : 'border-slate-200 hover:bg-slate-50'">
+                        <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+                            <input type="radio" name="invoice_bill_format_radio" value="Format-2" x-model="selectedInvoiceBillFormat" @change="previewInvoiceBillFormat = 'Format-2'" class="mt-0.5 text-[#002e79]">
+                            <div>
+                                <div class="font-bold text-slate-900">Format-2 (Same Section / Combined)</div>
+                                <div class="text-[11px] text-slate-500 mt-0.5">Morning aur Evening dono ek hi table mein date-wise dikhenge</div>
+                            </div>
+                        </label>
+                        <button type="button"
+                                @click.stop="previewInvoiceBillFormat = 'Format-2'"
+                                class="shrink-0 px-2 py-1 rounded text-[10px] font-semibold border transition cursor-pointer"
+                                :class="(previewInvoiceBillFormat || selectedInvoiceBillFormat) === 'Format-2' ? 'bg-[#002e79] text-white border-[#002e79]' : 'bg-white text-[#002e79] border-blue-200 hover:bg-blue-50'">
+                            Preview
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Live Format Preview -->
+                <div class="border border-slate-200 rounded-lg bg-slate-50/70 p-3.5">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Bill Preview</span>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-[#002e79]"
+                              x-text="(previewInvoiceBillFormat || selectedInvoiceBillFormat) === 'Format-2' ? 'Format-2 (Combined Table)' : 'Format-1 (Shift Separate)'"></span>
+                    </div>
+
+                    <div class="bg-white border border-slate-300 rounded p-3 text-[10px] text-slate-800 shadow-2xs">
+                        <div class="flex items-center justify-between border-b border-slate-300 pb-1.5 mb-2 font-bold">
+                            <span>FMR0139 - FARMER NAME</span>
+                            <span>Date: 08/12/2026 To 10/12/2026</span>
+                        </div>
+
+                        <!-- Format-1 Preview -->
+                        <div x-show="(previewInvoiceBillFormat || selectedInvoiceBillFormat) !== 'Format-2'" class="space-y-2">
+                            <div>
+                                <div class="text-center font-bold text-[10px] mb-0.5">Morning</div>
+                                <table class="w-full border-collapse border border-slate-400 text-[9px]">
+                                    <thead class="bg-slate-50 font-bold">
+                                        <tr>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-center">Date</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-center">Milk Type</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">Liter</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">FAT</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">CLR</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">Rate</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">Amount</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-center">08/12/2026</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-center">Cow</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">10.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">4.5</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">27.0</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">45.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right font-semibold">450.00</td>
+                                        </tr>
+                                        <tr class="font-bold bg-slate-50">
+                                            <td colspan="2" class="border border-slate-400 px-1.5 py-0.5 text-center">Total</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">10.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">4.5</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">27.0</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">45.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">450.00</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div>
+                                <div class="text-center font-bold text-[10px] mb-0.5">Evening</div>
+                                <table class="w-full border-collapse border border-slate-400 text-[9px]">
+                                    <thead class="bg-slate-50 font-bold">
+                                        <tr>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-center">Date</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-center">Milk Type</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">Liter</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">FAT</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">CLR</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">Rate</th>
+                                            <th class="border border-slate-400 px-1.5 py-0.5 text-right">Amount</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-center">08/12/2026</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-center">Buffalo</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">12.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">6.5</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">28.5</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">60.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right font-semibold">720.00</td>
+                                        </tr>
+                                        <tr class="font-bold bg-slate-50">
+                                            <td colspan="2" class="border border-slate-400 px-1.5 py-0.5 text-center">Total</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">12.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">6.5</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">28.5</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">60.00</td>
+                                            <td class="border border-slate-400 px-1.5 py-0.5 text-right">720.00</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Format-2 Preview -->
+                        <div x-show="(previewInvoiceBillFormat || selectedInvoiceBillFormat) === 'Format-2'">
+                            <table class="w-full border-collapse border border-slate-400 text-[9px]">
+                                <thead class="bg-slate-50 font-bold">
+                                    <tr>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-center">Date</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-center">Shift</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-center">Milk Type</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-right">Liter</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-right">FAT</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-right">CLR</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-right">Rate</th>
+                                        <th class="border border-slate-400 px-1.5 py-0.5 text-right">Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-center">08/12/2026</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-center font-semibold">Morning</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-center">Cow</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">10.00</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">4.5</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">27.0</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">45.00</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right font-semibold">450.00</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-center">08/12/2026</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-center font-semibold">Evening</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-center">Buffalo</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">12.00</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">6.5</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">28.5</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">60.00</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right font-semibold">720.00</td>
+                                    </tr>
+                                    <tr class="font-bold bg-slate-50">
+                                        <td colspan="3" class="border border-slate-400 px-1.5 py-0.5 text-center uppercase">Total Milk</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">22.00</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">5.5</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">27.8</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">53.18</td>
+                                        <td class="border border-slate-400 px-1.5 py-0.5 text-right">1,170.00</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
+                <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
+                <button type="button" @click="saveSetting('invoice_bill_format', selectedInvoiceBillFormat, 'invoiceBillFormatModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1758,7 +2034,7 @@
     <!-- Modal: Invoice Print Setting (Matching Screenshot 7) -->
     <div x-show="modal === 'invoicePrintSetting'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-2xl w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Invoice Print Setting</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -1790,15 +2066,15 @@
                             <span class="font-semibold text-slate-700">FAT SNF CLR Columns</span>
                             <div class="flex items-center gap-3">
                                 <label class="flex items-center gap-1 cursor-pointer">
-                                    <input type="checkbox" x-model="invoicePrintData.fat" class="rounded text-[#005c53]">
+                                    <input type="checkbox" x-model="invoicePrintData.fat" class="rounded text-[#002e79]">
                                     <span>FAT</span>
                                 </label>
                                 <label class="flex items-center gap-1 cursor-pointer">
-                                    <input type="checkbox" x-model="invoicePrintData.snf" class="rounded text-[#005c53]">
+                                    <input type="checkbox" x-model="invoicePrintData.snf" class="rounded text-[#002e79]">
                                     <span>SNF</span>
                                 </label>
                                 <label class="flex items-center gap-1 cursor-pointer">
-                                    <input type="checkbox" x-model="invoicePrintData.clr" class="rounded text-[#005c53]">
+                                    <input type="checkbox" x-model="invoicePrintData.clr" class="rounded text-[#002e79]">
                                     <span>CLR</span>
                                 </label>
                             </div>
@@ -1878,15 +2154,15 @@
                             <span class="font-semibold text-slate-700">Print Format</span>
                             <div class="flex items-center gap-3">
                                 <label class="flex items-center gap-1 cursor-pointer">
-                                    <input type="radio" value="Format-1" x-model="invoicePrintData.format" class="text-[#005c53]">
+                                    <input type="radio" value="Format-1" x-model="invoicePrintData.format" class="text-[#002e79]">
                                     <span>Format-1</span>
                                 </label>
                                 <label class="flex items-center gap-1 cursor-pointer">
-                                    <input type="radio" value="Format-2" x-model="invoicePrintData.format" class="text-[#005c53]">
+                                    <input type="radio" value="Format-2" x-model="invoicePrintData.format" class="text-[#002e79]">
                                     <span>Format-2</span>
                                 </label>
                                 <label class="flex items-center gap-1 cursor-pointer">
-                                    <input type="radio" value="Format-3" x-model="invoicePrintData.format" class="text-[#005c53]">
+                                    <input type="radio" value="Format-3" x-model="invoicePrintData.format" class="text-[#002e79]">
                                     <span>Format-3</span>
                                 </label>
                             </div>
@@ -1897,7 +2173,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveInvoicePrintSetting()" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveInvoicePrintSetting()" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -1905,7 +2181,7 @@
     <!-- Modal: Payment Register Print Preview (Matching Screenshot 9) -->
     <div x-show="showPaymentRegisterPreview" x-cloak class="fixed inset-0 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4" style="z-index: 99999;">
         <div @click.away="showPaymentRegisterPreview = false" class="bg-white rounded-lg shadow-2xl border border-slate-200 max-w-3xl w-full overflow-hidden">
-            <div class="px-5 py-3 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Payment Register Print Preview</h4>
                 <button type="button" @click="showPaymentRegisterPreview = false" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -2030,17 +2306,17 @@
     <!-- Modal: Rate Chart (Matching Screenshot 2) -->
     <div x-show="modal === 'rateChartModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Rate Chart</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="rate_chart_status_radio" value="On" x-model="selectedRateChartStatus" class="text-[#005c53]">
+                    <input type="radio" name="rate_chart_status_radio" value="On" x-model="selectedRateChartStatus" class="text-[#002e79]">
                     <span>On</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="rate_chart_status_radio" value="Off" x-model="selectedRateChartStatus" class="text-[#005c53]">
+                    <input type="radio" name="rate_chart_status_radio" value="Off" x-model="selectedRateChartStatus" class="text-[#002e79]">
                     <span>Off</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -2049,7 +2325,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('rate_chart_status', selectedRateChartStatus, 'rateChartModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('rate_chart_status', selectedRateChartStatus, 'rateChartModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2057,21 +2333,21 @@
     <!-- Modal: Farmer Wise Rate (Matching Screenshot 3) -->
     <div x-show="modal === 'farmerWiseRateModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Farmer Wise Rate</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="farmer_wise_radio" value="As per Rate Chart" x-model="selectedFarmerWiseRate" class="text-[#005c53]">
+                    <input type="radio" name="farmer_wise_radio" value="As per Rate Chart" x-model="selectedFarmerWiseRate" class="text-[#002e79]">
                     <span>As per Rate Chart</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="farmer_wise_radio" value="Rate Wise" x-model="selectedFarmerWiseRate" class="text-[#005c53]">
+                    <input type="radio" name="farmer_wise_radio" value="Rate Wise" x-model="selectedFarmerWiseRate" class="text-[#002e79]">
                     <span>Rate Wise</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="farmer_wise_radio" value="Fat Wise" x-model="selectedFarmerWiseRate" class="text-[#005c53]">
+                    <input type="radio" name="farmer_wise_radio" value="Fat Wise" x-model="selectedFarmerWiseRate" class="text-[#002e79]">
                     <span>Fat Wise</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -2080,7 +2356,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('farmer_wise_rate', selectedFarmerWiseRate, 'farmerWiseRateModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('farmer_wise_rate', selectedFarmerWiseRate, 'farmerWiseRateModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2088,7 +2364,7 @@
     <!-- Modal: Shift Wise Rate (Matching Screenshot 4) -->
     <div x-show="modal === 'shiftWiseRateModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Shift Wise Rate</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -2105,7 +2381,7 @@
 
                 <div class="pt-2">
                     <label class="flex items-start gap-2 cursor-pointer text-slate-700 text-[11px]">
-                        <input type="checkbox" x-model="shiftWiseEveningCondition" class="rounded text-[#005c53] mt-0.5">
+                        <input type="checkbox" x-model="shiftWiseEveningCondition" class="rounded text-[#002e79] mt-0.5">
                         <span>I want to apply evening bonus only when there is a morning collection for the farmer on same date</span>
                     </label>
                 </div>
@@ -2116,7 +2392,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveShiftWiseRate()" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveShiftWiseRate()" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2127,17 +2403,17 @@
     <!-- Modal: Show Advance/Loan Interest Rate in Farmer App (Matching Screenshot 5) -->
     <div x-show="modal === 'showAdvanceInterestRateModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Show Advance/Loan Interest Rate In Farmer App</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="adv_interest_radio" value="On" x-model="selectedShowAdvanceInterestRate" class="text-[#005c53]">
+                    <input type="radio" name="adv_interest_radio" value="On" x-model="selectedShowAdvanceInterestRate" class="text-[#002e79]">
                     <span>On</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="adv_interest_radio" value="Off" x-model="selectedShowAdvanceInterestRate" class="text-[#005c53]">
+                    <input type="radio" name="adv_interest_radio" value="Off" x-model="selectedShowAdvanceInterestRate" class="text-[#002e79]">
                     <span>Off</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -2146,7 +2422,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('show_advance_interest_rate_farmer_app', selectedShowAdvanceInterestRate, 'showAdvanceInterestRateModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('show_advance_interest_rate_farmer_app', selectedShowAdvanceInterestRate, 'showAdvanceInterestRateModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2154,17 +2430,17 @@
     <!-- Modal: Show Rate Chart in Farmer App -->
     <div x-show="modal === 'showRateChartModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Show Rate Chart In Farmer App</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="show_rc_radio" value="On" x-model="selectedShowRateChart" class="text-[#005c53]">
+                    <input type="radio" name="show_rc_radio" value="On" x-model="selectedShowRateChart" class="text-[#002e79]">
                     <span>On</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="show_rc_radio" value="Off" x-model="selectedShowRateChart" class="text-[#005c53]">
+                    <input type="radio" name="show_rc_radio" value="Off" x-model="selectedShowRateChart" class="text-[#002e79]">
                     <span>Off</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -2173,7 +2449,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('show_rate_chart_farmer_app', selectedShowRateChart, 'showRateChartModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('show_rate_chart_farmer_app', selectedShowRateChart, 'showRateChartModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2181,17 +2457,17 @@
     <!-- Modal: Show Collection After Invoice Save (Matching Screenshot 6) -->
     <div x-show="modal === 'showCollectionAfterInvoiceSaveModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Show Collection After Invoice Save</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="show_after_inv_radio" value="On" x-model="selectedShowCollectionAfterInvoiceSave" class="text-[#005c53]">
+                    <input type="radio" name="show_after_inv_radio" value="On" x-model="selectedShowCollectionAfterInvoiceSave" class="text-[#002e79]">
                     <span>On</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="show_after_inv_radio" value="Off" x-model="selectedShowCollectionAfterInvoiceSave" class="text-[#005c53]">
+                    <input type="radio" name="show_after_inv_radio" value="Off" x-model="selectedShowCollectionAfterInvoiceSave" class="text-[#002e79]">
                     <span>Off</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -2200,7 +2476,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('show_collection_after_invoice_save', selectedShowCollectionAfterInvoiceSave, 'showCollectionAfterInvoiceSaveModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('show_collection_after_invoice_save', selectedShowCollectionAfterInvoiceSave, 'showCollectionAfterInvoiceSaveModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2208,17 +2484,17 @@
     <!-- Modal: Show Collection After Shift Finish -->
     <div x-show="modal === 'showCollectionAfterShiftFinishModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Show Collection After Shift Finish</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="show_after_shift_radio" value="On" x-model="selectedShowCollectionAfterShiftFinish" class="text-[#005c53]">
+                    <input type="radio" name="show_after_shift_radio" value="On" x-model="selectedShowCollectionAfterShiftFinish" class="text-[#002e79]">
                     <span>On</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="show_after_shift_radio" value="Off" x-model="selectedShowCollectionAfterShiftFinish" class="text-[#005c53]">
+                    <input type="radio" name="show_after_shift_radio" value="Off" x-model="selectedShowCollectionAfterShiftFinish" class="text-[#002e79]">
                     <span>Off</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -2227,7 +2503,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('show_collection_after_shift_finish', selectedShowCollectionAfterShiftFinish, 'showCollectionAfterShiftFinishModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('show_collection_after_shift_finish', selectedShowCollectionAfterShiftFinish, 'showCollectionAfterShiftFinishModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2235,17 +2511,17 @@
     <!-- Modal: Hide Collection Rate (Matching Screenshot 7) -->
     <div x-show="modal === 'hideCollectionRateModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Hide Collection Rate</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="hide_rate_radio" value="On" x-model="selectedHideCollectionRate" class="text-[#005c53]">
+                    <input type="radio" name="hide_rate_radio" value="On" x-model="selectedHideCollectionRate" class="text-[#002e79]">
                     <span>On</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="hide_rate_radio" value="Off" x-model="selectedHideCollectionRate" class="text-[#005c53]">
+                    <input type="radio" name="hide_rate_radio" value="Off" x-model="selectedHideCollectionRate" class="text-[#002e79]">
                     <span>Off</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -2254,7 +2530,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('hide_collection_rate_farmer_app', selectedHideCollectionRate, 'hideCollectionRateModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('hide_collection_rate_farmer_app', selectedHideCollectionRate, 'hideCollectionRateModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2264,21 +2540,21 @@
     <!-- Modal: Billing Period (Milk Sale) -->
     <div x-show="modal === 'milkSaleBillingPeriodModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Billing Period</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-2.5 text-xs max-h-72 overflow-y-auto">
                 <template x-for="p in milkSaleBillingPeriodOptions" :key="p">
                     <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                        <input type="radio" name="milk_sale_period_radio" :value="p" x-model="selectedMilkSaleBillingPeriod" class="text-[#005c53]">
+                        <input type="radio" name="milk_sale_period_radio" :value="p" x-model="selectedMilkSaleBillingPeriod" class="text-[#002e79]">
                         <span x-text="p"></span>
                     </label>
                 </template>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('milk_sale_billing_period', selectedMilkSaleBillingPeriod, 'milkSaleBillingPeriodModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('milk_sale_billing_period', selectedMilkSaleBillingPeriod, 'milkSaleBillingPeriodModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2286,7 +2562,7 @@
     <!-- Modal: Milk Sale Bill Print Setting -->
     <div x-show="modal === 'milkSalePrintModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Milk Sale Bill Print Setting</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -2319,11 +2595,11 @@
                     <span class="font-semibold text-slate-700">Print Format</span>
                     <div class="flex items-center gap-4">
                         <label class="flex items-center gap-1.5 cursor-pointer">
-                            <input type="radio" value="Format-1" x-model="milkSalePrintData.format" class="text-[#005c53]">
+                            <input type="radio" value="Format-1" x-model="milkSalePrintData.format" class="text-[#002e79]">
                             <span>Format-1</span>
                         </label>
                         <label class="flex items-center gap-1.5 cursor-pointer">
-                            <input type="radio" value="Format-2" x-model="milkSalePrintData.format" class="text-[#005c53]">
+                            <input type="radio" value="Format-2" x-model="milkSalePrintData.format" class="text-[#002e79]">
                             <span>Format-2</span>
                         </label>
                     </div>
@@ -2336,7 +2612,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveMilkSalePrintSetting()" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveMilkSalePrintSetting()" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2347,23 +2623,23 @@
     <!-- Modal: Bank Details (Other Settings) -->
     <div x-show="modal === 'otherBankDetailsModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Bank Details</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="bank_det_radio" value="On" x-model="selectedOtherBankDetails" class="text-[#005c53]">
+                    <input type="radio" name="bank_det_radio" value="On" x-model="selectedOtherBankDetails" class="text-[#002e79]">
                     <span>On</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="bank_det_radio" value="Off" x-model="selectedOtherBankDetails" class="text-[#005c53]">
+                    <input type="radio" name="bank_det_radio" value="Off" x-model="selectedOtherBankDetails" class="text-[#002e79]">
                     <span>Off</span>
                 </label>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('other_bank_details', selectedOtherBankDetails, 'otherBankDetailsModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('other_bank_details', selectedOtherBankDetails, 'otherBankDetailsModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2371,25 +2647,25 @@
     <!-- Modal: Weighing Scale Format (Other Settings) -->
     <div x-show="modal === 'weighingScaleModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Weighing Scale Format</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="ws_format_radio" value="As per Weighing Scale" x-model="selectedWeighingScaleFormat" class="text-[#005c53]">
+                    <input type="radio" name="ws_format_radio" value="As per Weighing Scale" x-model="selectedWeighingScaleFormat" class="text-[#002e79]">
                     <span>As per Weighing Scale</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="ws_format_radio" value="Zero digit (00)" x-model="selectedWeighingScaleFormat" class="text-[#005c53]">
+                    <input type="radio" name="ws_format_radio" value="Zero digit (00)" x-model="selectedWeighingScaleFormat" class="text-[#002e79]">
                     <span>Zero digit (00)</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="ws_format_radio" value="One digit (00.0)" x-model="selectedWeighingScaleFormat" class="text-[#005c53]">
+                    <input type="radio" name="ws_format_radio" value="One digit (00.0)" x-model="selectedWeighingScaleFormat" class="text-[#002e79]">
                     <span>One digit (00.0)</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="ws_format_radio" value="Two digit (00.00)" x-model="selectedWeighingScaleFormat" class="text-[#005c53]">
+                    <input type="radio" name="ws_format_radio" value="Two digit (00.00)" x-model="selectedWeighingScaleFormat" class="text-[#002e79]">
                     <span>Two digit (00.00)</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -2398,7 +2674,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('weighing_scale_format', selectedWeighingScaleFormat, 'weighingScaleModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('weighing_scale_format', selectedWeighingScaleFormat, 'weighingScaleModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2406,21 +2682,21 @@
     <!-- Modal: CLR/Lacto Format (Other Settings) -->
     <div x-show="modal === 'clrLactoModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>CLR/Lacto Format</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="clr_lacto_radio" value="As per analyser" x-model="selectedClrLactoFormat" class="text-[#005c53]">
+                    <input type="radio" name="clr_lacto_radio" value="As per analyser" x-model="selectedClrLactoFormat" class="text-[#002e79]">
                     <span>As per analyser</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="clr_lacto_radio" value="One digit(00)" x-model="selectedClrLactoFormat" class="text-[#005c53]">
+                    <input type="radio" name="clr_lacto_radio" value="One digit(00)" x-model="selectedClrLactoFormat" class="text-[#002e79]">
                     <span>One digit(00)</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="clr_lacto_radio" value="Step (00.5)" x-model="selectedClrLactoFormat" class="text-[#005c53]">
+                    <input type="radio" name="clr_lacto_radio" value="Step (00.5)" x-model="selectedClrLactoFormat" class="text-[#002e79]">
                     <span>Step (00.5)</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -2429,7 +2705,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('clr_lacto_format', selectedClrLactoFormat, 'clrLactoModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('clr_lacto_format', selectedClrLactoFormat, 'clrLactoModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2437,7 +2713,7 @@
     <!-- Modal: Contact Details (Other Settings) -->
     <div x-show="modal === 'contactDetailsModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Contact Details</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -2460,7 +2736,46 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveContactDetails()" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveContactDetails()" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Collection Amount Round Off (Collection Settings) -->
+    <div x-show="modal === 'collectionRoundingModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+        <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
+                <h4>Collection Amount Round Off</h4>
+                <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
+            </div>
+            <div class="p-5 space-y-3 text-xs">
+                <label class="flex items-center gap-2 cursor-pointer text-slate-700">
+                    <input type="radio" name="collection_rounding_radio" value="None" x-model="selectedCollectionAmountRounding" class="text-[#002e79]">
+                    <span>None (Exact Paise)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer text-slate-700">
+                    <input type="radio" name="collection_rounding_radio" value="Round" x-model="selectedCollectionAmountRounding" class="text-[#002e79]">
+                    <span>Round (Nearest Rupee)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer text-slate-700">
+                    <input type="radio" name="collection_rounding_radio" value="Round Up" x-model="selectedCollectionAmountRounding" class="text-[#002e79]">
+                    <span>Round Up</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer text-slate-700">
+                    <input type="radio" name="collection_rounding_radio" value="Round Down" x-model="selectedCollectionAmountRounding" class="text-[#002e79]">
+                    <span>Round Down</span>
+                </label>
+                <div class="text-[10px] text-slate-500 leading-tight pt-1 border-t border-slate-100">
+                    <p class="font-semibold text-slate-600 mb-0.5">Examples:</p>
+                    <p>None: 100.87 &rarr; 100.87</p>
+                    <p>Round: 100.49 &rarr; 100.00, 100.50 &rarr; 101.00</p>
+                    <p>Round Up: 100.01 &rarr; 101.00</p>
+                    <p>Round Down: 100.99 &rarr; 100.00</p>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
+                <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
+                <button type="button" @click="saveSetting('collection_amount_rounding', selectedCollectionAmountRounding, 'collectionRoundingModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2468,21 +2783,21 @@
     <!-- Modal: FAT Format (Other Settings) -->
     <div x-show="modal === 'fatFormatModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>FAT Format</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="fat_format_radio" value="Round Down" x-model="selectedFatFormat" class="text-[#005c53]">
+                    <input type="radio" name="fat_format_radio" value="Round Down" x-model="selectedFatFormat" class="text-[#002e79]">
                     <span>Round Down</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="fat_format_radio" value="Round Up" x-model="selectedFatFormat" class="text-[#005c53]">
+                    <input type="radio" name="fat_format_radio" value="Round Up" x-model="selectedFatFormat" class="text-[#002e79]">
                     <span>Round Up</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="fat_format_radio" value="Round" x-model="selectedFatFormat" class="text-[#005c53]">
+                    <input type="radio" name="fat_format_radio" value="Round" x-model="selectedFatFormat" class="text-[#002e79]">
                     <span>Round</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -2497,7 +2812,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('fat_format', selectedFatFormat, 'fatFormatModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('fat_format', selectedFatFormat, 'fatFormatModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2505,21 +2820,21 @@
     <!-- Modal: SNF Format (Other Settings) -->
     <div x-show="modal === 'snfFormatModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>SNF Format</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="snf_format_radio" value="Round Down" x-model="selectedSnfFormat" class="text-[#005c53]">
+                    <input type="radio" name="snf_format_radio" value="Round Down" x-model="selectedSnfFormat" class="text-[#002e79]">
                     <span>Round Down</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="snf_format_radio" value="Round Up" x-model="selectedSnfFormat" class="text-[#005c53]">
+                    <input type="radio" name="snf_format_radio" value="Round Up" x-model="selectedSnfFormat" class="text-[#002e79]">
                     <span>Round Up</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="snf_format_radio" value="Round" x-model="selectedSnfFormat" class="text-[#005c53]">
+                    <input type="radio" name="snf_format_radio" value="Round" x-model="selectedSnfFormat" class="text-[#002e79]">
                     <span>Round</span>
                 </label>
                 <p class="text-[11px] text-rose-500 font-semibold pt-1">
@@ -2534,7 +2849,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('snf_format', selectedSnfFormat, 'snfFormatModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('snf_format', selectedSnfFormat, 'snfFormatModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2542,23 +2857,23 @@
     <!-- Modal: Computer Login (Other Settings) -->
     <div x-show="modal === 'computerLoginModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Computer Login</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-5 space-y-3 text-xs">
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="comp_login_radio" value="On" x-model="selectedComputerLogin" class="text-[#005c53]">
+                    <input type="radio" name="comp_login_radio" value="On" x-model="selectedComputerLogin" class="text-[#002e79]">
                     <span>On</span>
                 </label>
                 <label class="flex items-center gap-2 cursor-pointer text-slate-700">
-                    <input type="radio" name="comp_login_radio" value="Off" x-model="selectedComputerLogin" class="text-[#005c53]">
+                    <input type="radio" name="comp_login_radio" value="Off" x-model="selectedComputerLogin" class="text-[#002e79]">
                     <span>Off</span>
                 </label>
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveSetting('computer_login', selectedComputerLogin, 'computerLoginModal')" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveSetting('computer_login', selectedComputerLogin, 'computerLoginModal')" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2566,21 +2881,28 @@
     <!-- Modal: Center Logo (Other Settings) -->
     <div x-show="modal === 'centerLogoModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-sm w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Center Logo</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
             <div class="p-6 space-y-4 text-xs text-center">
-                <div class="w-28 h-28 mx-auto border-2 border-dashed border-slate-300 rounded-lg flex flex-col items-center justify-center bg-slate-50 text-slate-400 cursor-pointer hover:border-[#005c53]">
-                    <span class="text-3xl font-light text-slate-400">+</span>
-                </div>
+                <label class="block w-32 h-32 mx-auto border-2 border-dashed border-slate-300 rounded-lg flex flex-col items-center justify-center bg-slate-50 text-slate-400 cursor-pointer hover:border-[#002e79] overflow-hidden p-2">
+                    <img :src="centerLogoPreview || centerLogoUrl" alt="Center Logo" class="max-h-full max-w-full object-contain">
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" @change="onCenterLogoSelected($event)">
+                </label>
+                <p class="text-[11px] text-slate-500">Click above box to choose PNG/JPG logo (max 2MB)</p>
                 <p class="text-[11px] text-rose-500 font-semibold">
-                    This logo will be printed on bill print
+                    This logo will be printed on Bill, Invoice &amp; Receipt (Default: SmartDairyWala)
                 </p>
             </div>
-            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
-                <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="modal = null" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2 text-xs font-bold">
+                <button type="button" @click="resetCenterLogo()" class="px-3 py-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200">Use Default</button>
+                <div class="flex items-center gap-2">
+                    <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
+                    <button type="button" @click="uploadCenterLogo()" :disabled="uploadingLogo" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white disabled:opacity-50">
+                        <span x-text="uploadingLogo ? 'Uploading...' : 'Save'"></span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -2588,7 +2910,7 @@
     <!-- Modal: Annual Bonus Print Setting (Other Settings) -->
     <div x-show="modal === 'annualBonusPrintModal'" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="modal = null" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-2xl w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Annual Bonus Print Setting</h4>
                 <button type="button" @click="modal = null" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -2670,7 +2992,7 @@
             </div>
             <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex justify-end gap-2 text-xs font-bold">
                 <button type="button" @click="modal = null" class="px-4 py-1.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700">Cancel</button>
-                <button type="button" @click="saveAnnualBonusSetting()" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Save</button>
+                <button type="button" @click="saveAnnualBonusSetting()" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Save</button>
             </div>
         </div>
     </div>
@@ -2678,7 +3000,7 @@
     <!-- Modal 12: Add Center User -->
     <div x-show="showAddUserModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4">
         <div @click.away="showAddUserModal = false" class="bg-white rounded-lg shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
-            <div class="px-5 py-3.5 bg-[#52b79a] text-white flex items-center justify-between font-bold text-sm">
+            <div class="px-5 py-3.5 bg-[#002e79] text-white flex items-center justify-between font-bold text-sm">
                 <h4>Add Center User</h4>
                 <button type="button" @click="showAddUserModal = false" class="text-white hover:text-slate-200 text-lg leading-none">&times;</button>
             </div>
@@ -2707,7 +3029,7 @@
                 </div>
                 <div class="pt-3 flex justify-end gap-2 font-bold">
                     <button type="button" @click="showAddUserModal = false" class="px-4 py-1.5 rounded bg-slate-200 text-slate-700 hover:bg-slate-300">Cancel</button>
-                    <button type="submit" class="px-5 py-1.5 rounded bg-[#005c53] hover:bg-[#004740] text-white">Add User</button>
+                    <button type="submit" class="px-5 py-1.5 rounded bg-[#002e79] hover:bg-[#00225c] text-white">Add User</button>
                 </div>
             </form>
         </div>
@@ -2717,7 +3039,7 @@
     <div x-show="showEditCenterModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" @click="showEditCenterModal = false"></div>
         <div class="bg-white rounded-lg shadow-2xl max-w-2xl w-full overflow-hidden text-xs relative z-10" @click.stop>
-            <div class="bg-[#98d8c8] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
+            <div class="bg-[#dbeafe] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
                 <span>Edit Center Details</span>
                 <button type="button" @click="showEditCenterModal = false" class="text-slate-600 hover:text-slate-900 text-xl font-bold leading-none cursor-pointer">&times;</button>
             </div>
@@ -2731,16 +3053,16 @@
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Center Name (mother tongue)</label>
-                            <input type="text" x-model="centerDetailsData.name_mother_tongue" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] focus:ring-1 focus:ring-[#388e7e] outline-none">
+                            <input type="text" x-model="centerDetailsData.name_mother_tongue" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] focus:ring-1 focus:ring-[#002e79] outline-none">
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Center Name (English)</label>
-                            <input type="text" x-model="centerDetailsData.name_english" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] focus:ring-1 focus:ring-[#388e7e] outline-none">
+                            <input type="text" x-model="centerDetailsData.name_english" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] focus:ring-1 focus:ring-[#002e79] outline-none">
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Vehicle Route</label>
                             <div class="relative">
-                                <select x-model="centerDetailsData.vehicle_route" class="w-full px-3 py-2 border-2 border-[#388e7e] rounded bg-white text-slate-800 font-medium focus:outline-none appearance-none pr-8">
+                                <select x-model="centerDetailsData.vehicle_route" class="w-full px-3 py-2 border-2 border-[#002e79] rounded bg-white text-slate-800 font-medium focus:outline-none appearance-none pr-8">
                                     <option value="-">-</option>
                                     @if(isset($routes))
                                         @foreach($routes as $rt)
@@ -2757,7 +3079,7 @@
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Block</label>
                             <div class="relative">
-                                <input type="text" x-model="centerDetailsData.block" placeholder="-" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] outline-none pr-8">
+                                <input type="text" x-model="centerDetailsData.block" placeholder="-" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] outline-none pr-8">
                                 <div class="absolute right-2 top-2.5 flex items-center gap-1 pointer-events-none text-slate-400">
                                     <span class="text-xs">&times;</span>
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -2766,7 +3088,7 @@
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Status</label>
-                            <select x-model="centerDetailsData.status" class="w-full px-3 py-2 border border-slate-300 rounded bg-white text-slate-800 focus:border-[#388e7e] outline-none">
+                            <select x-model="centerDetailsData.status" class="w-full px-3 py-2 border border-slate-300 rounded bg-white text-slate-800 focus:border-[#002e79] outline-none">
                                 <option value="Active">Active</option>
                                 <option value="Inactive">Inactive</option>
                             </select>
@@ -2777,19 +3099,19 @@
                     <div class="space-y-3">
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Village</label>
-                            <input type="text" x-model="centerDetailsData.village" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                            <input type="text" x-model="centerDetailsData.village" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Taluka</label>
-                            <input type="text" x-model="centerDetailsData.taluka" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                            <input type="text" x-model="centerDetailsData.taluka" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">District</label>
-                            <input type="text" x-model="centerDetailsData.district" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                            <input type="text" x-model="centerDetailsData.district" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">State</label>
-                            <select x-model="centerDetailsData.state" class="w-full px-3 py-2 border border-slate-300 rounded bg-white text-slate-800 focus:border-[#388e7e] outline-none">
+                            <select x-model="centerDetailsData.state" class="w-full px-3 py-2 border border-slate-300 rounded bg-white text-slate-800 focus:border-[#002e79] outline-none">
                                 <option value="Madhya Pradesh">Madhya Pradesh</option>
                                 <option value="Maharashtra">Maharashtra</option>
                                 <option value="Gujarat">Gujarat</option>
@@ -2804,7 +3126,7 @@
                         </div>
                         <div>
                             <label class="block text-slate-700 font-semibold mb-1">Address (mother tongue)</label>
-                            <input type="text" x-model="centerDetailsData.address_mother_tongue" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                            <input type="text" x-model="centerDetailsData.address_mother_tongue" class="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                         </div>
                     </div>
                 </div>
@@ -2812,7 +3134,7 @@
                 <!-- Footer Buttons matching Image 1 -->
                 <div class="pt-4 flex justify-end gap-3 border-t border-slate-100">
                     <button type="button" @click="showEditCenterModal = false" class="px-6 py-2 rounded bg-[#cfd8dc] text-slate-700 hover:bg-[#b0bec5] font-semibold text-xs transition">Cancel</button>
-                    <button type="submit" class="px-7 py-2 rounded bg-[#388e7e] hover:bg-[#2e7d6f] text-white font-semibold text-xs shadow-xs transition">Save</button>
+                    <button type="submit" class="px-7 py-2 rounded bg-[#002e79] hover:bg-[#00225c] text-white font-semibold text-xs shadow-xs transition">Save</button>
                 </div>
             </form>
         </div>
@@ -2822,40 +3144,40 @@
     <div x-show="showEditBillingModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" @click="showEditBillingModal = false"></div>
         <div class="bg-white rounded-lg shadow-2xl max-w-lg w-full overflow-hidden text-xs relative z-10" @click.stop>
-            <div class="bg-[#98d8c8] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
+            <div class="bg-[#dbeafe] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
                 <span>Billing Info Edit</span>
                 <button type="button" @click="showEditBillingModal = false" class="text-slate-600 hover:text-slate-900 text-xl font-bold leading-none cursor-pointer">&times;</button>
             </div>
             <form @submit.prevent="saveBillingInfo()" class="p-5 space-y-3">
                 <div class="grid grid-cols-4 items-center gap-3">
                     <label class="font-semibold text-slate-700 col-span-1">Name:</label>
-                    <input type="text" x-model="billingInfoData.name" required class="col-span-3 px-3 py-1.5 border border-slate-300 rounded uppercase font-semibold focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="billingInfoData.name" required class="col-span-3 px-3 py-1.5 border border-slate-300 rounded uppercase font-semibold focus:border-[#002e79] outline-none">
                 </div>
                 <div class="grid grid-cols-4 items-center gap-3">
                     <label class="font-semibold text-slate-700 col-span-1">Address:</label>
-                    <input type="text" x-model="billingInfoData.address" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="billingInfoData.address" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                 </div>
                 <div class="grid grid-cols-4 items-center gap-3">
                     <label class="font-semibold text-slate-700 col-span-1">Pincode:</label>
-                    <input type="text" x-model="billingInfoData.pincode" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="billingInfoData.pincode" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                 </div>
                 <div class="grid grid-cols-4 items-center gap-3">
                     <label class="font-semibold text-slate-700 col-span-1">Phone:</label>
-                    <input type="text" x-model="billingInfoData.phone" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="billingInfoData.phone" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                 </div>
                 <div class="grid grid-cols-4 items-center gap-3">
                     <label class="font-semibold text-slate-700 col-span-1">Email:</label>
-                    <input type="email" x-model="billingInfoData.email" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#388e7e] outline-none">
+                    <input type="email" x-model="billingInfoData.email" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                 </div>
                 <div class="grid grid-cols-4 items-center gap-3">
                     <label class="font-semibold text-slate-700 col-span-1">GSTIN:</label>
-                    <input type="text" x-model="billingInfoData.gstin" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded uppercase font-semibold focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="billingInfoData.gstin" class="col-span-3 px-3 py-1.5 border border-slate-300 rounded uppercase font-semibold focus:border-[#002e79] outline-none">
                 </div>
 
                 <!-- Footer Buttons Matching Image 5 -->
                 <div class="pt-4 flex justify-end gap-3 border-t border-slate-100">
                     <button type="button" @click="showEditBillingModal = false" class="px-6 py-2 rounded bg-[#cfd8dc] text-slate-700 hover:bg-[#b0bec5] font-semibold text-xs transition">Cancel</button>
-                    <button type="submit" class="px-7 py-2 rounded bg-[#388e7e] hover:bg-[#2e7d6f] text-white font-semibold text-xs shadow-xs transition">Save</button>
+                    <button type="submit" class="px-7 py-2 rounded bg-[#002e79] hover:bg-[#00225c] text-white font-semibold text-xs shadow-xs transition">Save</button>
                 </div>
             </form>
         </div>
@@ -2865,28 +3187,28 @@
     <div x-show="showEditLocationModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" @click="showEditLocationModal = false"></div>
         <div class="bg-white rounded-lg shadow-2xl max-w-sm w-full overflow-hidden text-xs relative z-10" @click.stop>
-            <div class="bg-[#98d8c8] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
+            <div class="bg-[#dbeafe] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
                 <span>Update Location</span>
                 <button type="button" @click="showEditLocationModal = false" class="text-slate-600 hover:text-slate-900 text-xl font-bold leading-none cursor-pointer">&times;</button>
             </div>
             <form @submit.prevent="saveLocationInfo()" class="p-5 space-y-3">
                 <div class="space-y-1">
                     <label class="block font-semibold text-slate-700">Latitude</label>
-                    <input type="text" x-model="locationInfoData.latitude" required class="w-full px-3 py-1.5 border border-slate-300 rounded font-mono focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="locationInfoData.latitude" required class="w-full px-3 py-1.5 border border-slate-300 rounded font-mono focus:border-[#002e79] outline-none">
                 </div>
                 <div class="space-y-1">
                     <label class="block font-semibold text-slate-700">Longitude</label>
-                    <input type="text" x-model="locationInfoData.longitude" required class="w-full px-3 py-1.5 border border-slate-300 rounded font-mono focus:border-[#388e7e] outline-none">
+                    <input type="text" x-model="locationInfoData.longitude" required class="w-full px-3 py-1.5 border border-slate-300 rounded font-mono focus:border-[#002e79] outline-none">
                 </div>
                 <div class="pt-1">
-                    <button type="button" @click="getCurrentLocation()" class="w-full py-1.5 px-3 border border-[#388e7e] text-[#388e7e] hover:bg-[#98d8c8]/20 rounded font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                    <button type="button" @click="getCurrentLocation()" class="w-full py-1.5 px-3 border border-[#002e79] text-[#002e79] hover:bg-[#dbeafe]/20 rounded font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/></svg>
                         Get Current GPS Location
                     </button>
                 </div>
                 <div class="pt-4 flex justify-end gap-3 border-t border-slate-100">
                     <button type="button" @click="showEditLocationModal = false" class="px-6 py-2 rounded bg-[#cfd8dc] text-slate-700 hover:bg-[#b0bec5] font-semibold text-xs cursor-pointer transition">Cancel</button>
-                    <button type="submit" class="px-7 py-2 rounded bg-[#388e7e] hover:bg-[#2e7d6f] text-white font-semibold text-xs shadow-xs cursor-pointer transition">Save</button>
+                    <button type="submit" class="px-7 py-2 rounded bg-[#002e79] hover:bg-[#00225c] text-white font-semibold text-xs shadow-xs cursor-pointer transition">Save</button>
                 </div>
             </form>
         </div>
@@ -2896,7 +3218,7 @@
     <div x-show="showPayNowModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" @click="showPayNowModal = false"></div>
         <div class="bg-white rounded-lg shadow-2xl max-w-md w-full overflow-hidden text-xs relative z-10" @click.stop>
-            <div class="bg-[#98d8c8] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
+            <div class="bg-[#dbeafe] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
                 <span>Payment</span>
                 <button type="button" @click="showPayNowModal = false" class="text-slate-600 hover:text-slate-900 text-xl font-bold leading-none cursor-pointer">&times;</button>
             </div>
@@ -2906,7 +3228,7 @@
                     <div class="border border-slate-200 rounded-lg p-4 bg-slate-50/50 space-y-3">
                         <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
                             <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
-                                <input type="checkbox" checked disabled class="w-4 h-4 text-[#388e7e] rounded accent-[#388e7e]">
+                                <input type="checkbox" checked disabled class="w-4 h-4 text-[#002e79] rounded accent-[#002e79]">
                                 <span>Advance Plan - One Year - 3200</span>
                             </label>
                             <span class="font-bold text-slate-800 text-sm">₹ 3,200.00</span>
@@ -2926,7 +3248,7 @@
                 </div>
 
                 <div class="pt-3 flex justify-end">
-                    <button type="button" @click="processSubscriptionPay()" class="px-8 py-2.5 rounded bg-[#84b8aa] hover:bg-[#388e7e] text-white font-bold text-xs shadow-xs cursor-pointer transition">
+                    <button type="button" @click="processSubscriptionPay()" class="px-8 py-2.5 rounded bg-[#2563eb] hover:bg-[#002e79] text-white font-bold text-xs shadow-xs cursor-pointer transition">
                         Pay Now
                     </button>
                 </div>
@@ -2938,7 +3260,7 @@
     <div x-show="showHistoryModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" @click="showHistoryModal = false"></div>
         <div class="bg-white rounded-lg shadow-2xl max-w-xl w-full overflow-hidden text-xs relative z-10" @click.stop>
-            <div class="bg-[#98d8c8] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
+            <div class="bg-[#dbeafe] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
                 <span>History</span>
                 <button type="button" @click="showHistoryModal = false" class="text-slate-600 hover:text-slate-900 text-xl font-bold leading-none cursor-pointer">&times;</button>
             </div>
@@ -2947,7 +3269,7 @@
                     <h3 class="text-base font-bold text-[#4338ca]">Subscription History</h3>
                     <div class="flex items-center gap-2">
                         <span class="text-slate-600 font-medium">Search:</span>
-                        <input type="text" x-model="historySearch" class="px-2.5 py-1 border border-slate-300 rounded text-xs focus:border-[#388e7e] outline-none">
+                        <input type="text" x-model="historySearch" class="px-2.5 py-1 border border-slate-300 rounded text-xs focus:border-[#002e79] outline-none">
                     </div>
                 </div>
 
@@ -2983,7 +3305,7 @@
                     </div>
                     <div class="flex gap-1">
                         <button type="button" class="px-2 py-0.5 border border-slate-200 rounded bg-slate-50 text-slate-400 cursor-not-allowed">Previous</button>
-                        <button type="button" class="px-2 py-0.5 border border-[#388e7e] rounded bg-[#388e7e] text-white font-bold">1</button>
+                        <button type="button" class="px-2 py-0.5 border border-[#002e79] rounded bg-[#002e79] text-white font-bold">1</button>
                         <button type="button" class="px-2 py-0.5 border border-slate-200 rounded bg-slate-50 text-slate-400 cursor-not-allowed">Next</button>
                     </div>
                 </div>
@@ -2996,7 +3318,7 @@
         <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" @click="showAddAdditionModal = false"></div>
         <div class="bg-white rounded-lg shadow-2xl max-w-sm w-full overflow-hidden text-xs relative z-10" @click.stop>
             <!-- Header matching Image 1 & 2 -->
-            <div class="bg-[#98d8c8] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
+            <div class="bg-[#dbeafe] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
                 <span x-text="currentAdditionForm.is_edit ? 'Edit Extra Payment' : 'Add Extra Payment'"></span>
                 <button type="button" @click="showAddAdditionModal = false" class="text-slate-600 hover:text-slate-900 text-xl font-bold leading-none cursor-pointer">&times;</button>
             </div>
@@ -3008,7 +3330,7 @@
                     <div class="relative flex-1" @click.outside="additionDropdownOpen = false">
                         <button type="button" 
                                 @click="additionDropdownOpen = !additionDropdownOpen" 
-                                class="w-full flex items-center justify-between px-3 py-1.5 bg-white border-[1.5px] border-[#009688] rounded text-xs text-left cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#009688]">
+                                class="w-full flex items-center justify-between px-3 py-1.5 bg-white border-[1.5px] border-[#002e79] rounded text-xs text-left cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#002e79]">
                             <span :class="currentAdditionForm.name ? 'text-slate-800 font-medium' : 'text-slate-600'" 
                                   x-text="currentAdditionForm.name || 'Tap To Select'"></span>
                             <svg class="w-4 h-4 text-slate-600 transition-transform shrink-0" :class="additionDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3023,9 +3345,9 @@
                             <template x-for="opt in availableAdditionTypes" :key="opt">
                                 <div @click="selectAdditionType(opt)" 
                                      class="px-3 py-2 text-slate-800 hover:bg-slate-50 cursor-pointer transition flex items-center justify-between"
-                                     :class="currentAdditionForm.name === opt ? 'bg-emerald-50 text-[#009688] font-semibold' : ''">
+                                     :class="currentAdditionForm.name === opt ? 'bg-blue-50 text-[#002e79] font-semibold' : ''">
                                     <span x-text="opt"></span>
-                                    <span x-show="currentAdditionForm.name === opt" class="text-[#009688]">✓</span>
+                                    <span x-show="currentAdditionForm.name === opt" class="text-[#002e79]">✓</span>
                                 </div>
                             </template>
                         </div>
@@ -3036,18 +3358,18 @@
                 <div x-show="currentAdditionForm.name" class="space-y-3 pt-1 border-t border-slate-100">
                     <div class="flex items-center gap-6">
                         <label class="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                            <input type="radio" value="all_farmers" x-model="currentAdditionForm.farmer_type" class="text-[#388e7e] focus:ring-[#388e7e]">
+                            <input type="radio" value="all_farmers" x-model="currentAdditionForm.farmer_type" class="text-[#002e79] focus:ring-[#002e79]">
                             <span>All Farmers</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                            <input type="radio" value="farmer_wise" x-model="currentAdditionForm.farmer_type" class="text-[#388e7e] focus:ring-[#388e7e]">
+                            <input type="radio" value="farmer_wise" x-model="currentAdditionForm.farmer_type" class="text-[#002e79] focus:ring-[#002e79]">
                             <span>Farmer Wise</span>
                         </label>
                     </div>
 
                     <div x-show="currentAdditionForm.farmer_type === 'all_farmers'" class="flex items-center gap-3">
                         <label class="font-medium text-slate-600 shrink-0 text-xs">Amount:</label>
-                        <input type="number" step="0.01" x-model="currentAdditionForm.amount" class="flex-1 px-3 py-1.5 border border-slate-300 rounded focus:border-[#009688] outline-none">
+                        <input type="number" step="0.01" x-model="currentAdditionForm.amount" class="flex-1 px-3 py-1.5 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                     </div>
 
                     <div class="p-2.5 bg-slate-50 border border-slate-200 rounded text-slate-600 text-[11px] leading-relaxed">
@@ -3065,7 +3387,7 @@
                     <button type="button" @click="resetAdditionForm()" class="px-6 py-1.5 rounded bg-[#dce2e6] hover:bg-[#cfd8dc] text-slate-700 font-semibold text-xs transition cursor-pointer">
                         Reset
                     </button>
-                    <button type="submit" class="px-7 py-1.5 rounded bg-[#358376] hover:bg-[#2c6e63] text-white font-semibold text-xs shadow-xs transition cursor-pointer">
+                    <button type="submit" class="px-7 py-1.5 rounded bg-[#00225c] hover:bg-[#00225c] text-white font-semibold text-xs shadow-xs transition cursor-pointer">
                         Save
                     </button>
                 </div>
@@ -3078,7 +3400,7 @@
         <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity" @click="showAddDeductionModal = false"></div>
         <div class="bg-white rounded-lg shadow-2xl max-w-sm w-full overflow-hidden text-xs relative z-10" @click.stop>
             <!-- Header matching Image 3 & 4 -->
-            <div class="bg-[#98d8c8] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
+            <div class="bg-[#dbeafe] text-slate-800 px-5 py-3 flex items-center justify-between font-bold text-sm border-b border-slate-200">
                 <span x-text="currentDeductionForm.is_edit ? 'Edit Deduction' : 'Add Deduction'"></span>
                 <button type="button" @click="showAddDeductionModal = false" class="text-slate-600 hover:text-slate-900 text-xl font-bold leading-none cursor-pointer">&times;</button>
             </div>
@@ -3090,7 +3412,7 @@
                     <div class="relative flex-1" @click.outside="deductionDropdownOpen = false">
                         <button type="button" 
                                 @click="deductionDropdownOpen = !deductionDropdownOpen" 
-                                class="w-full flex items-center justify-between px-3 py-1.5 bg-white border-[1.5px] border-[#009688] rounded text-xs text-left cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#009688]">
+                                class="w-full flex items-center justify-between px-3 py-1.5 bg-white border-[1.5px] border-[#002e79] rounded text-xs text-left cursor-pointer focus:outline-none focus:ring-1 focus:ring-[#002e79]">
                             <span :class="currentDeductionForm.name ? 'text-slate-800 font-medium' : 'text-slate-600'" 
                                   x-text="currentDeductionForm.name || 'Tap To Select'"></span>
                             <svg class="w-4 h-4 text-slate-600 transition-transform shrink-0" :class="deductionDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3105,9 +3427,9 @@
                             <template x-for="opt in availableDeductionTypes" :key="opt">
                                 <div @click="selectDeductionType(opt)" 
                                      class="px-3 py-2 text-slate-800 hover:bg-slate-50 cursor-pointer transition flex items-center justify-between"
-                                     :class="currentDeductionForm.name === opt ? 'bg-emerald-50 text-[#009688] font-semibold' : ''">
+                                     :class="currentDeductionForm.name === opt ? 'bg-blue-50 text-[#002e79] font-semibold' : ''">
                                     <span x-text="opt"></span>
-                                    <span x-show="currentDeductionForm.name === opt" class="text-[#009688]">✓</span>
+                                    <span x-show="currentDeductionForm.name === opt" class="text-[#002e79]">✓</span>
                                 </div>
                             </template>
                         </div>
@@ -3118,18 +3440,18 @@
                 <div x-show="currentDeductionForm.name" class="space-y-3 pt-1 border-t border-slate-100">
                     <div class="flex items-center gap-6">
                         <label class="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                            <input type="radio" value="all_farmers" x-model="currentDeductionForm.farmer_type" class="text-[#388e7e] focus:ring-[#388e7e]">
+                            <input type="radio" value="all_farmers" x-model="currentDeductionForm.farmer_type" class="text-[#002e79] focus:ring-[#002e79]">
                             <span>All Farmers</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                            <input type="radio" value="farmer_wise" x-model="currentDeductionForm.farmer_type" class="text-[#388e7e] focus:ring-[#388e7e]">
+                            <input type="radio" value="farmer_wise" x-model="currentDeductionForm.farmer_type" class="text-[#002e79] focus:ring-[#002e79]">
                             <span>Farmer Wise</span>
                         </label>
                     </div>
 
                     <div x-show="currentDeductionForm.farmer_type === 'all_farmers'" class="flex items-center gap-3">
                         <label class="font-medium text-slate-600 shrink-0 text-xs">Amount:</label>
-                        <input type="number" step="0.01" x-model="currentDeductionForm.amount" class="flex-1 px-3 py-1.5 border border-slate-300 rounded focus:border-[#009688] outline-none">
+                        <input type="number" step="0.01" x-model="currentDeductionForm.amount" class="flex-1 px-3 py-1.5 border border-slate-300 rounded focus:border-[#002e79] outline-none">
                     </div>
 
                     <div class="p-2.5 bg-slate-50 border border-slate-200 rounded text-slate-600 text-[11px] leading-relaxed">
@@ -3144,7 +3466,7 @@
                     <!-- Auto Reset Checkbox Matching Image 5 -->
                     <div class="space-y-1 pt-1">
                         <label class="flex items-start gap-2 cursor-pointer text-slate-700">
-                            <input type="checkbox" x-model="currentDeductionForm.auto_reset" class="w-4 h-4 mt-0.5 rounded text-[#009688] focus:ring-[#009688]">
+                            <input type="checkbox" x-model="currentDeductionForm.auto_reset" class="w-4 h-4 mt-0.5 rounded text-[#002e79] focus:ring-[#002e79]">
                             <span class="text-[11px] leading-tight font-medium">I want to automatically set <strong x-text="currentDeductionForm.name"></strong> to 0.00 on the below-mentioned reset date.</span>
                         </label>
                         <p class="text-[10px] text-slate-500 pl-6">Note: The deduction amount will be automatically set to 0.00 on the specified reset date.</p>
@@ -3156,7 +3478,7 @@
                     <button type="button" @click="resetDeductionForm()" class="px-6 py-1.5 rounded bg-[#dce2e6] hover:bg-[#cfd8dc] text-slate-700 font-semibold text-xs transition cursor-pointer">
                         Reset
                     </button>
-                    <button type="submit" class="px-7 py-1.5 rounded bg-[#358376] hover:bg-[#2c6e63] text-white font-semibold text-xs shadow-xs transition cursor-pointer">
+                    <button type="submit" class="px-7 py-1.5 rounded bg-[#00225c] hover:bg-[#00225c] text-white font-semibold text-xs shadow-xs transition cursor-pointer">
                         Save
                     </button>
                 </div>
@@ -3170,6 +3492,7 @@
 <script>
 function centerInformationApp() {
     return {
+        mainTab: 'profile',
         activeTab: '{{ $activeTab ?? "collection" }}',
         modal: null,
         showReceiptPreview: false,
@@ -3383,11 +3706,20 @@ function centerInformationApp() {
         },
         fatFormat: {!! json_encode($settings["fat_format"] ?? "Round Down") !!},
         selectedFatFormat: {!! json_encode($settings["fat_format"] ?? "Round Down") !!},
+        collectionAmountRounding: {!! json_encode($settings["collection_amount_rounding"] ?? "None") !!},
+        selectedCollectionAmountRounding: {!! json_encode($settings["collection_amount_rounding"] ?? "None") !!},
+        invoiceBillFormat: {!! json_encode($settings["invoice_bill_format"] ?? "Format-1") !!},
+        selectedInvoiceBillFormat: {!! json_encode($settings["invoice_bill_format"] ?? "Format-1") !!},
+        previewInvoiceBillFormat: {!! json_encode($settings["invoice_bill_format"] ?? "Format-1") !!},
         snfFormat: {!! json_encode($settings["snf_format"] ?? "Round Down") !!},
         selectedSnfFormat: {!! json_encode($settings["snf_format"] ?? "Round Down") !!},
         computerLogin: {!! json_encode($settings["computer_login"] ?? "On") !!},
         selectedComputerLogin: {!! json_encode($settings["computer_login"] ?? "On") !!},
-        centerLogoStatus: {!! json_encode($settings["center_logo_status"] ?? "Center Logo") !!},
+        centerLogoStatus: {!! json_encode(!empty($settings["center_logo_path"]) ? "Uploaded" : ($settings["center_logo_status"] ?? "Default")) !!},
+        centerLogoUrl: {!! json_encode(!empty($settings["center_logo_path"]) && file_exists(public_path($settings["center_logo_path"])) ? asset($settings["center_logo_path"]) : asset('logo.PNG')) !!},
+        centerLogoPreview: null,
+        centerLogoFile: null,
+        uploadingLogo: false,
         annualBonusPrintStatus: {!! json_encode($settings["annual_bonus_print_status"] ?? "Not Available") !!},
         annualBonusData: {
             language: {!! json_encode($settings["annual_bonus_language"] ?? "English") !!},
@@ -3508,6 +3840,73 @@ function centerInformationApp() {
             return res;
         },
 
+        onCenterLogoSelected(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            this.centerLogoFile = file;
+            const reader = new FileReader();
+            reader.onload = (ev) => { this.centerLogoPreview = ev.target.result; };
+            reader.readAsDataURL(file);
+        },
+
+        async uploadCenterLogo() {
+            if (!this.centerLogoFile) {
+                this.modal = null;
+                return;
+            }
+            this.uploadingLogo = true;
+            try {
+                const fd = new FormData();
+                fd.append('logo', this.centerLogoFile);
+                const res = await fetch("{{ route('settings.center-information.upload-logo') }}", {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                        'Accept': 'application/json'
+                    },
+                    body: fd
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Upload failed');
+                this.centerLogoUrl = data.logo_url;
+                this.centerLogoStatus = data.status || 'Uploaded';
+                this.centerLogoPreview = null;
+                this.centerLogoFile = null;
+                this.modal = null;
+            } catch (err) {
+                alert(err.message || 'Failed to upload logo');
+            } finally {
+                this.uploadingLogo = false;
+            }
+        },
+
+        async resetCenterLogo() {
+            this.uploadingLogo = true;
+            try {
+                const fd = new FormData();
+                fd.append('remove_logo', '1');
+                const res = await fetch("{{ route('settings.center-information.upload-logo') }}", {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                        'Accept': 'application/json'
+                    },
+                    body: fd
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Reset failed');
+                this.centerLogoUrl = data.logo_url;
+                this.centerLogoStatus = data.status || 'Default';
+                this.centerLogoPreview = null;
+                this.centerLogoFile = null;
+                this.modal = null;
+            } catch (err) {
+                alert(err.message || 'Failed to reset logo');
+            } finally {
+                this.uploadingLogo = false;
+            }
+        },
+
         async saveSetting(key, val, modalToClose) {
             try {
                 await this.postData({
@@ -3539,6 +3938,8 @@ function centerInformationApp() {
                 if (key === 'weighing_scale_format') this.weighingScaleFormat = val;
                 if (key === 'clr_lacto_format') this.clrLactoFormat = val;
                 if (key === 'fat_format') this.fatFormat = val;
+                if (key === 'collection_amount_rounding') this.collectionAmountRounding = val;
+                if (key === 'invoice_bill_format') this.invoiceBillFormat = val;
                 if (key === 'snf_format') this.snfFormat = val;
                 if (key === 'computer_login') this.computerLogin = val;
                 if (key === 'center_logo') this.centerLogo = val;
@@ -3971,13 +4372,17 @@ function centerInformationApp() {
             if (!amount && item.value && item.value !== 'Farmer Wise' && item.value !== '-') {
                 amount = item.value.replace(/[^0-9.]/g, '');
             }
+            let unitVal = item.unit || '';
+            if (!unitVal || unitVal.toLowerCase() === 'farmer wise') {
+                unitVal = ((item.name || '').toLowerCase().includes('stationary') || (item.name || '').toLowerCase().includes('invoice')) ? '/Invoice' : '/liter';
+            }
             this.currentDeductionForm = {
                 is_edit: true,
                 index: idx,
                 name: item.name || '',
                 farmer_type: isFarmerWise ? 'farmer_wise' : 'all_farmers',
                 amount: amount || '0.00',
-                unit: item.unit || '/liter',
+                unit: unitVal,
                 auto_reset: !!item.auto_reset
             };
             this.deductionDropdownOpen = false;
@@ -4004,13 +4409,17 @@ function centerInformationApp() {
                 return;
             }
             const isFarmerWise = this.currentDeductionForm.farmer_type === 'farmer_wise';
-            const valStr = isFarmerWise ? 'Farmer Wise' : ((this.currentDeductionForm.amount || '0.00') + (this.currentDeductionForm.unit || '/liter'));
+            let unitToSave = this.currentDeductionForm.unit || '/liter';
+            if (!isFarmerWise && unitToSave.toLowerCase() === 'farmer wise') {
+                unitToSave = ((this.currentDeductionForm.name || '').toLowerCase().includes('stationary') || (this.currentDeductionForm.name || '').toLowerCase().includes('invoice')) ? '/Invoice' : '/liter';
+            }
+            const valStr = isFarmerWise ? 'Farmer Wise' : ((this.currentDeductionForm.amount || '0.00') + unitToSave);
             
             const record = {
                 name: this.currentDeductionForm.name,
                 farmer_type: this.currentDeductionForm.farmer_type,
                 amount: this.currentDeductionForm.amount || '0.00',
-                unit: this.currentDeductionForm.unit || '/liter',
+                unit: unitToSave,
                 auto_reset: !!this.currentDeductionForm.auto_reset,
                 value: valStr
             };

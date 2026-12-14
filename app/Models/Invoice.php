@@ -4,12 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Traits\BelongsToDairy;
 
 class Invoice extends Model
 {
-    use HasFactory;
+    use HasFactory, BelongsToDairy;
 
     protected $fillable = [
+        'dairy_id',
         'invoice_number',
         'customer_id',
         'branch_id',

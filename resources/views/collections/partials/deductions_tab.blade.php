@@ -132,9 +132,11 @@
                 <tbody class="divide-y divide-slate-100 text-xs text-slate-700">
                     @forelse($deductionFarmers ?? [] as $farmer)
                         @php
-                            $given = (float) $farmer->deductions->where('transaction_type', 'given')->sum('amount');
-                            $received = (float) $farmer->deductions->where('transaction_type', 'received')->sum('amount');
-                            $netAmount = $given - $received;
+                            $given = (float) $farmer->deductions->where('transaction_type', 'given')->where('deduction_type', '!=', 'advance_recovery')->sum('amount');
+                            $received = (float) $farmer->deductions->where('transaction_type', 'received')->where('deduction_type', '!=', 'advance_recovery')->sum('amount');
+                            $netDeduction = max(0, $given - $received);
+                            $unpaidProductSales = (float) ($farmer->productSales ? $farmer->productSales->where('remaining_amount', '>', 0)->sum('remaining_amount') : 0);
+                            $netAmount = round($netDeduction + $unpaidProductSales, 2);
                             $latestDeduction = $farmer->deductions->first();
                         @endphp
                         <tr class="hover:bg-slate-50/80 transition-colors">

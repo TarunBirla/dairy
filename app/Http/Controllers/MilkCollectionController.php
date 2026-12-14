@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use App\Models\MilkCollection;
 use App\Models\Farmer;
 use App\Models\CollectionCenter;
@@ -37,6 +39,7 @@ class MilkCollectionController extends Controller
         $fatFormat = SystemSetting::get('fat_format', 'Automatic + Manual');
         $snfFormat = SystemSetting::get('snf_format', 'Automatic + Manual');
         $clrFormat = SystemSetting::get('clr_lacto_format', 'Automatic + Manual');
+        $amountRounding = SystemSetting::get('collection_amount_rounding', 'None');
 
         $centerDetails = json_decode(SystemSetting::get('center_details', '{}'), true) ?: [];
         $centerVehicleRoute = (!empty($centerDetails['vehicle_route']) && trim($centerDetails['vehicle_route']) !== '-')
@@ -141,6 +144,7 @@ class MilkCollectionController extends Controller
             'fat_format' => $fatFormat,
             'snf_format' => $snfFormat,
             'clr_lacto_format' => $clrFormat,
+            'amount_rounding' => $amountRounding,
             'show_fat' => $showFat,
             'show_clr' => $showClr,
             'show_snf' => $showSnf,
@@ -151,6 +155,17 @@ class MilkCollectionController extends Controller
             'addition_types' => $additionTypes,
             'deduction_types' => $deductionTypes,
         ];
+    }
+
+    private function applyAmountRounding(float $amount, ?string $mode = null): float
+    {
+        $mode = $mode ?? SystemSetting::get('collection_amount_rounding', 'None');
+        return match ($mode) {
+            'Round' => (float) round($amount, 0),
+            'Round Up' => (float) ceil($amount),
+            'Round Down' => (float) floor($amount),
+            default => round($amount, 2),
+        };
     }
 
     /**
@@ -822,34 +837,48 @@ class MilkCollectionController extends Controller
                   ->orWhere('phone', 'like', "%{$deductionSearch}%");
             });
         }
-        if ($deductionType && $deductionType !== 'all') {
-            $deductionFarmersQuery->whereHas('deductions', function ($q) use ($deductionType) {
-                $q->where('deduction_type', $deductionType)->where('amount', '>', 0);
-            });
-        } else {
-            $deductionFarmersQuery->where(function ($q) {
-                $q->whereHas('deductions', function ($dq) {
-                    $dq->where('amount', '>', 0);
-                })->orWhereHas('productSales', function ($sq) {
+        $deductionFarmersQuery->where(function ($q) use ($deductionType) {
+            $typeFilterSql = ($deductionType && $deductionType !== 'all') ? " AND deduction_type = ?" : "";
+            $bindings = ($deductionType && $deductionType !== 'all') ? [$deductionType] : [];
+            $q->whereRaw(
+                "ABS(COALESCE((SELECT SUM(CASE WHEN transaction_type = 'given' THEN amount WHEN transaction_type = 'received' THEN -amount ELSE 0 END) FROM farmer_deductions WHERE farmer_deductions.farmer_id = farmers.id AND deduction_type != 'advance_recovery'{$typeFilterSql}), 0)) > 0.01",
+                $bindings
+            );
+            if (!$deductionType || $deductionType === 'all') {
+                $q->orWhereHas('productSales', function ($sq) {
                     $sq->where('remaining_amount', '>', 0);
                 });
-            });
-        }
-        $deductionFarmersQuery->with(['deductions' => function ($q) use ($deductionType) {
-            if ($deductionType && $deductionType !== 'all') {
-                $q->where('deduction_type', $deductionType);
             }
-            $q->latest('entry_date');
-        }]);
+        });
+        $deductionFarmersQuery->with([
+            'deductions' => function ($q) use ($deductionType) {
+                $q->where('deduction_type', '!=', 'advance_recovery');
+                if ($deductionType && $deductionType !== 'all') {
+                    $q->where('deduction_type', $deductionType);
+                }
+                $q->latest('entry_date');
+            },
+            'productSales' => function ($sq) {
+                $sq->where('remaining_amount', '>', 0);
+            },
+        ]);
         $deductionFarmers = $deductionFarmersQuery->orderBy('name')->paginate($deductionPerPage, ['*'], 'ded_page')->withQueryString();
 
         $deductionTotalGiven = 0;
         $deductionTotalReceived = 0;
+        $deductionTotalUnpaidSales = 0;
         if (\Illuminate\Support\Facades\Schema::hasTable('farmer_deductions')) {
-            $deductionTotalGiven = (float) \App\Models\FarmerDeduction::where('transaction_type', 'given')->sum('amount');
-            $deductionTotalReceived = (float) \App\Models\FarmerDeduction::where('transaction_type', 'received')->sum('amount');
+            $deductionTotalGiven = (float) \App\Models\FarmerDeduction::where('transaction_type', 'given')
+                ->where('deduction_type', '!=', 'advance_recovery')
+                ->sum('amount');
+            $deductionTotalReceived = (float) \App\Models\FarmerDeduction::where('transaction_type', 'received')
+                ->where('deduction_type', '!=', 'advance_recovery')
+                ->sum('amount');
         }
-        $netDeductionBalance = $deductionTotalGiven - $deductionTotalReceived;
+        if (\Illuminate\Support\Facades\Schema::hasTable('product_sales')) {
+            $deductionTotalUnpaidSales = (float) \App\Models\ProductSale::where('remaining_amount', '>', 0)->sum('remaining_amount');
+        }
+        $netDeductionBalance = max(0, round(($deductionTotalGiven - $deductionTotalReceived) + $deductionTotalUnpaidSales, 2));
 
         $deductionFarmerColumns = ['id', 'farmer_code', 'name', 'phone'];
         if (\Illuminate\Support\Facades\Schema::hasColumn('farmers', 'name_hi')) {
@@ -1027,6 +1056,81 @@ class MilkCollectionController extends Controller
     }
 
     /**
+     * Bulk round off existing milk collection amounts for a selected date range.
+     */
+    public function bulkRoundOff(Request $request)
+    {
+        @set_time_limit(300);
+
+        $validated = $request->validate([
+            'from_date' => 'required|date',
+            'to_date' => 'required|date|after_or_equal:from_date',
+            'rounding_mode' => 'required|in:None,Round,Round Up,Round Down',
+        ]);
+
+        $collections = MilkCollection::whereBetween('collection_date', [$validated['from_date'], $validated['to_date']])
+            ->get();
+
+        if ($collections->isEmpty()) {
+            return back()->with('error', 'Selected date range mein koi milk collection entry nahi mili.');
+        }
+
+        $updatedCount = 0;
+        $skippedSettled = 0;
+        $affectedFarmerIds = [];
+
+        DB::transaction(function () use ($collections, $validated, &$updatedCount, &$skippedSettled, &$affectedFarmerIds) {
+            foreach ($collections as $col) {
+                $colDate = $col->collection_date ? $col->collection_date->format('Y-m-d') : null;
+                if ($col->payment_status === 'paid' || ($colDate && FarmerInvoice::getLockingInvoice((int) $col->farmer_id, $colDate))) {
+                    $skippedSettled++;
+                    continue;
+                }
+
+                $baseGross = ((float) $col->applied_rate > 0)
+                    ? ((float) $col->quantity_liters * (float) $col->applied_rate)
+                    : (float) $col->gross_amount;
+
+                $newGross = $this->applyAmountRounding($baseGross, $validated['rounding_mode']);
+                $newNet = max(0, $this->applyAmountRounding($newGross + (float) $col->bonus - (float) $col->deduction, $validated['rounding_mode']));
+
+                $col->update([
+                    'gross_amount' => $newGross,
+                    'net_amount' => $newNet,
+                ]);
+
+                if (Schema::hasTable('farmer_ledgers')) {
+                    FarmerLedger::where('reference_type', 'milk_collection')
+                        ->where('reference_id', $col->id)
+                        ->update(['amount' => $newNet]);
+                }
+
+                $affectedFarmerIds[(int) $col->farmer_id] = true;
+                $updatedCount++;
+            }
+
+            foreach (array_keys($affectedFarmerIds) as $fId) {
+                Farmer::find($fId)?->recalculateBalance();
+            }
+        });
+
+        AuditLog::log('Bulk Round Off Milk Collections', 'MilkCollection', null, [
+            'from_date' => $validated['from_date'],
+            'to_date' => $validated['to_date'],
+            'mode' => $validated['rounding_mode'],
+            'updated' => $updatedCount,
+            'skipped_settled' => $skippedSettled,
+        ]);
+
+        $msg = "{$updatedCount} collection entries ka amount '{$validated['rounding_mode']}' ke hisaab se update ho gaya!";
+        if ($skippedSettled > 0) {
+            $msg .= " ({$skippedSettled} settled/locked entries ko safe rakha gaya)";
+        }
+
+        return back()->with($updatedCount > 0 ? 'success' : 'error', $msg);
+    }
+
+    /**
      * Dedicated create page (redirects to modal or standalone)
      */
     public function create()
@@ -1114,7 +1218,7 @@ class MilkCollectionController extends Controller
             $charges = \App\Services\CenterAdditionDeductionService::calculateForCollection($farmer, $qty, $gross);
             $bonus = $charges['total_additions'];
             $deduction = $charges['total_deductions'];
-            $net = max(0, round($gross + $bonus - $deduction, 2));
+            $net = max(0, $this->applyAmountRounding($gross + $bonus - $deduction));
         }
 
         return response()->json(array_merge($resolved, $stats, [
@@ -1199,7 +1303,8 @@ class MilkCollectionController extends Controller
         }
 
         $qty = (float) $validated['quantity_liters'];
-        $gross = round($qty * $appliedRate, 2);
+        $roundingMode = $config['amount_rounding'] ?? 'None';
+        $gross = $this->applyAmountRounding($qty * $appliedRate, $roundingMode);
 
         $charges = \App\Services\CenterAdditionDeductionService::calculateForCollection($farmer, $qty, $gross);
 
@@ -1212,7 +1317,7 @@ class MilkCollectionController extends Controller
             ? (float) $validated['deduction']
             : $charges['total_deductions'];
 
-        $net = max(0, round($gross + $bonus - $deduction, 2));
+        $net = max(0, $this->applyAmountRounding($gross + $bonus - $deduction, $roundingMode));
 
         $receiptNumber = MilkCollection::generateNextReceiptNumber();
 
@@ -1370,7 +1475,8 @@ class MilkCollectionController extends Controller
         }
 
         $qty = (float) $validated['quantity_liters'];
-        $gross = round($qty * $appliedRate, 2);
+        $roundingMode = SystemSetting::get('collection_amount_rounding', 'None');
+        $gross = $this->applyAmountRounding($qty * $appliedRate, $roundingMode);
         $charges = \App\Services\CenterAdditionDeductionService::calculateForCollection($newFarmer, $qty, $gross);
         $bonus = isset($validated['bonus']) && $validated['bonus'] !== ''
             ? (float) $validated['bonus']
@@ -1378,7 +1484,7 @@ class MilkCollectionController extends Controller
         $deduction = isset($validated['deduction']) && $validated['deduction'] !== ''
             ? (float) $validated['deduction']
             : $charges['total_deductions'];
-        $newNet = max(0, round($gross + $bonus - $deduction, 2));
+        $newNet = max(0, $this->applyAmountRounding($gross + $bonus - $deduction, $roundingMode));
 
         // Update collection
         $collection->update([

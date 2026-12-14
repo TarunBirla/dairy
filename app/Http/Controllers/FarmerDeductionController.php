@@ -145,19 +145,19 @@ class FarmerDeductionController extends Controller
             });
         }
 
-        if ($deductionType && $deductionType !== 'all') {
-            $farmersQuery->whereHas('deductions', function ($q) use ($deductionType) {
-                $q->where('deduction_type', $deductionType)->where('amount', '>', 0);
-            });
-        } else {
-            $farmersQuery->where(function ($q) {
-                $q->whereHas('deductions', function ($dq) {
-                    $dq->where('amount', '>', 0);
-                })->orWhereHas('productSales', function ($sq) {
+        $farmersQuery->where(function ($q) use ($deductionType) {
+            $typeFilterSql = ($deductionType && $deductionType !== 'all') ? " AND deduction_type = ?" : "";
+            $bindings = ($deductionType && $deductionType !== 'all') ? [$deductionType] : [];
+            $q->whereRaw(
+                "ABS(COALESCE((SELECT SUM(CASE WHEN transaction_type = 'given' THEN amount WHEN transaction_type = 'received' THEN -amount ELSE 0 END) FROM farmer_deductions WHERE farmer_deductions.farmer_id = farmers.id AND deduction_type != 'advance_recovery'{$typeFilterSql}), 0)) > 0.01",
+                $bindings
+            );
+            if (!$deductionType || $deductionType === 'all') {
+                $q->orWhereHas('productSales', function ($sq) {
                     $sq->where('remaining_amount', '>', 0);
                 });
-            });
-        }
+            }
+        });
 
         // Include relations
         $farmersQuery->with(['wallet', 'deductions' => function ($q) use ($deductionType) {

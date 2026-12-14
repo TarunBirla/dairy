@@ -40,7 +40,7 @@
         <div class="grid grid-cols-2 gap-4 my-5 text-xs">
             <div class="space-y-1">
                 <p><span class="text-slate-400">Voucher No:</span> <strong class="font-mono text-slate-900">{{ $purchase->purchase_number }}</strong></p>
-                <p><span class="text-slate-400">Date:</span> <strong class="text-slate-900">{{ $purchase->purchase_date->format('d/m/y') }}</strong></p>
+                <p><span class="text-slate-400">Date:</span> <strong class="text-slate-900">{{ $purchase->purchase_date->format('d/m/Y') }}</strong></p>
                 <p><span class="text-slate-400">Shift:</span> <span class="capitalize font-semibold text-slate-900">{{ $purchase->shift }} Shift</span></p>
             </div>
             <div class="space-y-1 text-right">

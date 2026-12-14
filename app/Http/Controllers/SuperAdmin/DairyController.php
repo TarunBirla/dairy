@@ -27,10 +27,11 @@ class DairyController extends Controller
         $status = $request->query('status');
 
         $query = Dairy::query()
+            ->when(Dairy::hasParentColumn(), fn ($q) => $q->whereNull('parent_dairy_id'))
             ->with(['users' => function ($q) {
                 $q->where('role', User::ROLE_DAIRY_ADMIN)->orderBy('id');
             }])
-            ->withCount(['farmers', 'collections', 'users', 'products']);
+            ->withCount(['farmers', 'collections', 'users', 'products', 'branches']);
 
         if (!empty($search)) {
             $query->where(function ($q) use ($search) {
@@ -49,8 +50,8 @@ class DairyController extends Controller
 
         $dairies = $query->orderBy('id', 'asc')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
-        $totalDairies = Dairy::count();
-        $activeDairies = Dairy::where('status', 'active')->count();
+        $totalDairies = Dairy::when(Dairy::hasParentColumn(), fn ($q) => $q->whereNull('parent_dairy_id'))->count();
+        $activeDairies = Dairy::when(Dairy::hasParentColumn(), fn ($q) => $q->whereNull('parent_dairy_id'))->where('status', 'active')->count();
         $totalFarmers = Farmer::withoutGlobalScope('dairy_scope')->count();
         $todayMilk = MilkCollection::withoutGlobalScope('dairy_scope')
             ->whereDate('collection_date', Carbon::today())
@@ -385,10 +386,17 @@ class DairyController extends Controller
             abort(403, 'Unauthorized action. Only Super Admin can login as a dairy.');
         }
 
+        session()->forget([
+            'parent_dairy_switch_from',
+            'parent_dairy_switch_name',
+            'parent_dairy_switch_code',
+        ]);
+
         session([
             'active_dairy_id' => $dairy->id,
             'impersonating_dairy_name' => $dairy->name,
             'impersonating_dairy_code' => $dairy->code,
+            'active_branch_mode' => $dairy->isBranch(),
         ]);
 
         return redirect()->route('dashboard')->with('success', "सफलतापूर्वक '{$dairy->name}' ({$dairy->code}) में लॉगिन हो चुके हैं। अब आप इस डेयरी का पूरा डेटा देख और प्रबंधित कर सकते हैं।");
@@ -400,9 +408,18 @@ class DairyController extends Controller
     public function stopImpersonate()
     {
         $dairyName = session('impersonating_dairy_name', 'डेयरी');
-        session()->forget(['active_dairy_id', 'impersonating_dairy_name', 'impersonating_dairy_code']);
+        $wasBranch = (bool) session('active_branch_mode', false);
+        session()->forget([
+            'active_dairy_id',
+            'impersonating_dairy_name',
+            'impersonating_dairy_code',
+            'active_branch_mode',
+            'parent_dairy_switch_from',
+            'parent_dairy_switch_name',
+            'parent_dairy_switch_code',
+        ]);
 
-        return redirect()->route('superadmin.dairies.index')
+        return redirect()->route($wasBranch ? 'superadmin.branches.index' : 'superadmin.dairies.index')
             ->with('info', "आप '{$dairyName}' से बाहर आ गए हैं और अब वापस सुपर एडमिन मोड में हैं।");
     }
 }

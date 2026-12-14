@@ -47,7 +47,7 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($expenses as $e)
                         <tr class="hover:bg-slate-50/50">
-                            <td class="py-3.5 px-4 font-mono">{{ $e->expense_date->format('d/m/y') }}</td>
+                            <td class="py-3.5 px-4 font-mono">{{ $e->expense_date->format('d/m/Y') }}</td>
                             <td class="py-3.5 px-4 font-bold text-slate-900">{{ $e->category->name }}</td>
                             <td class="py-3.5 px-4 text-slate-700">{{ $e->description }}</td>
                             <td class="py-3.5 px-4 text-slate-500">{{ $e->vendor_name ?? '—' }}</td>

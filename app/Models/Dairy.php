@@ -15,6 +15,7 @@ class Dairy extends Model
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
+        'parent_dairy_id',
         'name',
         'code',
         'owner_name',
@@ -35,6 +36,41 @@ class Dairy extends Model
         'settings' => 'array',
         'subscription_end_date' => 'date',
     ];
+
+    protected static ?bool $hasParentColumnCache = null;
+
+    public static function hasParentColumn(): bool
+    {
+        if (self::$hasParentColumnCache !== null) {
+            return self::$hasParentColumnCache;
+        }
+        try {
+            self::$hasParentColumnCache = Schema::hasTable('dairies') && Schema::hasColumn('dairies', 'parent_dairy_id');
+        } catch (\Throwable $e) {
+            self::$hasParentColumnCache = false;
+        }
+        return self::$hasParentColumnCache;
+    }
+
+    public function parentDairy()
+    {
+        return $this->belongsTo(self::class, 'parent_dairy_id');
+    }
+
+    public function branches()
+    {
+        return $this->hasMany(self::class, 'parent_dairy_id');
+    }
+
+    public function branchRequests()
+    {
+        return $this->hasMany(BranchRequest::class, 'dairy_id');
+    }
+
+    public function isBranch(): bool
+    {
+        return !empty($this->parent_dairy_id);
+    }
 
     public function users()
     {
@@ -91,6 +127,14 @@ class Dairy extends Model
                 ->first();
         }
 
+        // Branch Dairies automatically inherit parent dairy's active subscription if they don't have an override
+        if (!$sub && !empty($this->parent_dairy_id)) {
+            $parent = $this->parentDairy;
+            if ($parent) {
+                return $parent->activeSubscription();
+            }
+        }
+
         return $sub;
     }
 
@@ -98,8 +142,9 @@ class Dairy extends Model
     {
         $sub = $this->activeSubscription();
         if (!$sub) {
-            // If this is Dairy #1 and no subscription record has been created yet, allow full access as default
-            if ($this->id == 1 && \App\Models\DairySubscription::where('dairy_id', 1)->count() === 0) {
+            // If this is Dairy #1 (or branch of Dairy #1) and no subscription record exists yet, allow full access
+            $effectiveDairyId = !empty($this->parent_dairy_id) ? (int) $this->parent_dairy_id : (int) $this->id;
+            if ($effectiveDairyId === 1 && \App\Models\DairySubscription::where('dairy_id', 1)->count() === 0) {
                 return true;
             }
             return false;
@@ -321,6 +366,97 @@ class Dairy extends Model
                 'message' => 'Multi-Dairy setup executed successfully! All tables and default Dairy #1 are ready.',
                 'logs' => $logs,
                 'dairies_count' => self::count(),
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'status' => 'error',
+                'message' => $e->getMessage(),
+                'logs' => $logs,
+            ];
+        }
+    }
+
+    /**
+     * Ensure multi-branch schema (dairies.parent_dairy_id, branch_requests table, and full tenant isolation)
+     */
+    public static function ensureBranchSetup(): array
+    {
+        $logs = [];
+
+        try {
+            $base = self::ensureMultiDairySetup();
+            if (!empty($base['logs']) && is_array($base['logs'])) {
+                $logs = array_merge($logs, $base['logs']);
+            }
+
+            // 1. Add parent_dairy_id column to dairies table
+            if (Schema::hasTable('dairies')) {
+                if (!Schema::hasColumn('dairies', 'parent_dairy_id')) {
+                    Schema::table('dairies', function (Blueprint $table) {
+                        $table->unsignedBigInteger('parent_dairy_id')->nullable()->after('id')->index();
+                    });
+                    self::$hasParentColumnCache = true;
+                    $logs[] = "✅ Added `parent_dairy_id` column to `dairies` table.";
+                } else {
+                    self::$hasParentColumnCache = true;
+                    $logs[] = "ℹ️ Column `parent_dairy_id` already exists on `dairies`.";
+                }
+            }
+
+            // 2. Create branch_requests table if not exists
+            if (!Schema::hasTable('branch_requests')) {
+                Schema::create('branch_requests', function (Blueprint $table) {
+                    $table->id();
+                    $table->unsignedBigInteger('dairy_id')->index(); // Parent Dairy ID
+                    $table->unsignedBigInteger('requested_by')->nullable()->index();
+                    $table->string('branch_name');
+                    $table->string('branch_code', 60);
+                    $table->string('manager_name')->nullable();
+                    $table->string('phone', 25)->nullable();
+                    $table->string('email')->nullable();
+                    $table->text('password_encrypted')->nullable();
+                    $table->text('address')->nullable();
+                    $table->string('city', 120)->nullable();
+                    $table->string('state', 120)->nullable();
+                    $table->string('pincode', 20)->nullable();
+                    $table->string('morning_shift_time', 60)->nullable();
+                    $table->string('evening_shift_time', 60)->nullable();
+                    $table->text('notes')->nullable();
+                    $table->string('status', 20)->default('pending')->index(); // pending, approved, rejected
+                    $table->text('admin_remark')->nullable();
+                    $table->unsignedBigInteger('created_branch_dairy_id')->nullable()->index();
+                    $table->unsignedBigInteger('approved_by')->nullable();
+                    $table->timestamp('approved_at')->nullable();
+                    $table->timestamps();
+                });
+                $logs[] = "✅ Table `branch_requests` created successfully.";
+            } else {
+                $logs[] = "ℹ️ Table `branch_requests` already exists.";
+            }
+
+            // 3. Ensure any remaining transactional tables also have dairy_id
+            $extraTenantTables = ['product_purchases', 'farmer_loans'];
+            foreach ($extraTenantTables as $table) {
+                if (Schema::hasTable($table)) {
+                    if (!Schema::hasColumn($table, 'dairy_id')) {
+                        Schema::table($table, function (Blueprint $t) {
+                            $t->unsignedBigInteger('dairy_id')->nullable()->default(1)->index();
+                        });
+                        $logs[] = "✅ Added `dairy_id` column to `{$table}`.";
+                    }
+                    DB::table($table)
+                        ->whereNull('dairy_id')
+                        ->orWhere('dairy_id', 0)
+                        ->update(['dairy_id' => 1]);
+                }
+            }
+
+            return [
+                'status' => 'success',
+                'message' => 'Branch & Multi-Dairy database schema updated successfully!',
+                'logs' => $logs,
+                'main_dairies_count' => self::hasParentColumn() ? self::whereNull('parent_dairy_id')->count() : self::count(),
+                'branches_count' => self::hasParentColumn() ? self::whereNotNull('parent_dairy_id')->count() : 0,
             ];
         } catch (\Throwable $e) {
             return [

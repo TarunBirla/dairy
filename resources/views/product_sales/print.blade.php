@@ -40,7 +40,7 @@
         <div class="grid grid-cols-2 gap-4 my-5 text-xs">
             <div class="space-y-1">
                 <p><span class="text-slate-400">Bill No:</span> <strong class="font-mono text-slate-900">{{ $sale->sale_number }}</strong></p>
-                <p><span class="text-slate-400">Date:</span> <strong class="text-slate-900">{{ $sale->sale_date->format('d/m/y') }}</strong></p>
+                <p><span class="text-slate-400">Date:</span> <strong class="text-slate-900">{{ $sale->sale_date->format('d/m/Y') }}</strong></p>
                 <p><span class="text-slate-400">Payment:</span> <span class="font-semibold text-emerald-700">{{ $sale->payment_mode }}</span></p>
             </div>
             <div class="space-y-1 text-right">

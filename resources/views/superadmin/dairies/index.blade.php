@@ -264,6 +264,13 @@
                                     {{ $dairy->address ?: 'Address not set' }}
                                     @if($dairy->city) • {{ $dairy->city }} @endif
                                 </div>
+                                @if(($dairy->branches_count ?? 0) > 0)
+                                    <a href="{{ route('superadmin.branches.index', ['parent_dairy_id' => $dairy->id]) }}"
+                                       class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition">
+                                        <i data-lucide="git-branch" class="w-3 h-3"></i>
+                                        <span>{{ $dairy->branches_count }} {{ $dairy->branches_count == 1 ? 'Branch' : 'Branches' }}</span>
+                                    </a>
+                                @endif
                             </td>
 
                             <!-- Owner & Contact -->

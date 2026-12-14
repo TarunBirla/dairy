@@ -55,11 +55,15 @@
 <body class="py-4 px-2 sm:px-6">
 
     @php
-        $settings = \App\Models\SystemSetting::all()->pluck('value', 'key');
+        $invDairyId = $invoice->dairy_id ?? 1;
+        $settings = \App\Models\SystemSetting::withoutGlobalScopes()
+            ->where('dairy_id', $invDairyId)
+            ->pluck('value', 'key');
         $billingInfoRaw = json_decode($settings['center_billing_info'] ?? '{}', true) ?: [];
-        $dairyName = $billingInfoRaw['name'] ?? (\App\Models\Dairy::current()?->name ?? 'SmartDairyWala');
-        $dairyAddress = $billingInfoRaw['address'] ?? 'Bediya, Bediya, khargone';
-        $dairyPhone = $billingInfoRaw['phone'] ?? '9753441810';
+        $dairyObj = \App\Models\Dairy::find($invDairyId);
+        $dairyName = $billingInfoRaw['name'] ?? ($dairyObj?->name ?? 'SmartDairyWala');
+        $dairyAddress = $billingInfoRaw['address'] ?? ($dairyObj?->address ?? 'Bediya, Bediya, khargone');
+        $dairyPhone = $billingInfoRaw['phone'] ?? ($dairyObj?->phone ?? '9753441810');
         $contactPerson = 'KAMLESH MALVIYA';
 
         $catBreakdown = $invoice->getCategoryDeductionsBreakdown();
@@ -136,32 +140,36 @@
         $grandAvgClr = $collections->count() > 0 ? (float) ($collections->avg('clr') ?: $collections->avg('snf')) : 0.0;
         $grandAvgRate = $grandQuantity > 0 ? ($grandAmount / $grandQuantity) : 0.0;
 
-        // Target WhatsApp mobile number from logged-in dairy user's profile (/profile), fallback to Dairy phone
-        $loggedUser = auth()->user();
-        $activeDairyObj = \App\Models\Dairy::current();
-        $dairyProfilePhone = ($loggedUser && !empty($loggedUser->phone))
-            ? $loggedUser->phone
-            : (($activeDairyObj && !empty($activeDairyObj->phone)) ? $activeDairyObj->phone : $dairyPhone);
-        $waPhoneDigits = ltrim(preg_replace('/[^0-9]/', '', (string) $dairyProfilePhone), '0');
+        // Target WhatsApp mobile number: Farmer's mobile number (so clicking WhatsApp sends directly to the farmer)
+        $farmerPhoneRaw = trim((string) ($farmer->phone ?? ''));
+        $waPhoneDigits = ltrim(preg_replace('/[^0-9]/', '', $farmerPhoneRaw), '0');
         if (strlen($waPhoneDigits) === 10) {
             $waPhoneDigits = '91' . $waPhoneDigits;
         }
+        $customLogoPath = $settings['center_logo_path'] ?? '';
+        $billLogoUrl = (!empty($customLogoPath) && file_exists(public_path($customLogoPath)))
+            ? asset($customLogoPath)
+            : asset('logo.PNG');
+        $invoiceBillFormat = $settings['invoice_bill_format'] ?? 'Format-1';
+        $publicBillUrl = \Illuminate\Support\Facades\Route::has('public.farmer-bill')
+            ? $invoice->getPublicShareUrl()
+            : route('farmer-invoices.print', $invoice->id);
 
         $waLines = [
             "*" . strtoupper($dairyName) . "*",
-            "🧾 *Farmer Milk Bill / किसान दूध बिल*",
+            "*Farmer Milk Bill / किसान दूध बिल*",
             "Bill No: *" . $invoice->invoice_number . "*",
             "Farmer: " . $farmer->farmer_code . " - " . strtoupper($farmer->name),
-            "Period: " . $invoice->period_start->format('d/m/y') . " to " . $invoice->period_end->format('d/m/y'),
+            "Period: " . $invoice->period_start->format('d/m/Y') . " to " . $invoice->period_end->format('d/m/Y'),
             "------------------------",
-            "🥛 Total Milk: *" . number_format($grandQuantity, 2) . " Ltr*",
-            "📊 Avg FAT: " . number_format($grandAvgFat, 1) . "% | CLR/SNF: " . number_format($grandAvgClr, 1),
-            "💰 Milk Amount: ₹" . number_format($invoice->total_amount, 2),
-            "➖ Deductions: ₹" . number_format($invoice->total_deduction, 2),
-            "✅ *Net Payment: ₹" . number_format($invoice->net_payment, 2) . "*",
-            "📌 Current Balance: " . ($totalRemainingDebt > 0 ? "- ₹" . number_format($totalRemainingDebt, 2) : "₹0.00"),
+            "Total Milk: *" . number_format($grandQuantity, 2) . " Ltr*",
+            "Avg FAT: " . number_format($grandAvgFat, 1) . "% | CLR/SNF: " . number_format($grandAvgClr, 1),
+            "Milk Amount: Rs. " . number_format($invoice->total_amount, 2),
+            "Deductions: Rs. " . number_format($invoice->total_deduction, 2),
+            "*Net Payment: Rs. " . number_format($invoice->net_payment, 2) . "*",
+            "Current Balance: " . ($totalRemainingDebt > 0 ? "- Rs. " . number_format($totalRemainingDebt, 2) : "Rs. 0.00"),
             "------------------------",
-            "🔗 View / Print Invoice: " . route('farmer-invoices.print', $invoice->id),
+            "View / Print Bill: " . $publicBillUrl,
         ];
         $waTextEncoded = rawurlencode(implode("\n", $waLines));
         $waShareUrl = !empty($waPhoneDigits)
@@ -171,21 +179,29 @@
 
     <!-- Top Action Bar (hidden when printing) -->
     <div class="max-w-[210mm] mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 no-print">
-        <a href="{{ route('farmer-invoices.show', $invoice->id) }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-black bg-white border border-slate-300 px-3 py-1.5 rounded-lg shadow-xs transition">
-            ← Back to Invoice View
-        </a>
+        @if(empty($isPublicView))
+            <a href="{{ route('farmer-invoices.show', $invoice->id) }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-black bg-white border border-slate-300 px-3 py-1.5 rounded-lg shadow-xs transition">
+                ← Back to Invoice View
+            </a>
+        @else
+            <div class="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg">
+                Verified Farmer Bill View
+            </div>
+        @endif
         <div class="flex items-center gap-2">
-            <button type="button"
-                    onclick="openWhatsAppInvoice()"
-                    title="Send invoice on WhatsApp to Dairy Profile ({{ $dairyProfilePhone ?: 'Not Set' }})"
-                    class="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#25D366] hover:bg-[#1ebe57] px-3.5 py-1.5 rounded-lg shadow-xs transition cursor-pointer">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0">
-                    <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2ZM17.6 15.96C17.36 16.63 16.21 17.24 15.65 17.32C15.16 17.4 14.54 17.43 13.86 17.21C13.45 17.08 12.92 16.9 12.24 16.61C9.41 15.39 7.56 12.54 7.42 12.35C7.28 12.16 6.27 10.82 6.27 9.43C6.27 8.04 7 7.36 7.26 7.08C7.52 6.8 7.82 6.73 8 6.73C8.19 6.73 8.38 6.73 8.54 6.74C8.71 6.75 8.95 6.68 9.18 7.23C9.42 7.8 9.99 9.19 10.06 9.33C10.13 9.47 10.18 9.64 10.09 9.83C10 10.02 9.95 10.14 9.81 10.3C9.67 10.46 9.51 10.66 9.39 10.78C9.25 10.92 9.11 11.07 9.27 11.34C9.43 11.61 9.98 12.51 10.8 13.24C11.86 14.18 12.75 14.47 13.02 14.61C13.29 14.75 13.45 14.73 13.61 14.55C13.77 14.37 14.3 13.75 14.49 13.47C14.68 13.19 14.87 13.24 15.13 13.34C15.39 13.44 16.79 14.12 17.08 14.27C17.37 14.41 17.56 14.48 17.63 14.6C17.7 14.72 17.7 15.29 17.6 15.96Z"/>
-                </svg>
-                <span>WhatsApp ({{ $dairyProfilePhone ?: 'Dairy Phone' }})</span>
-            </button>
+            @if(empty($isPublicView))
+                <button type="button"
+                        onclick="openWhatsAppInvoice()"
+                        title="Send invoice on WhatsApp to Farmer ({{ $farmerPhoneRaw ?: 'Not Set' }})"
+                        class="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#25D366] hover:bg-[#1ebe57] px-3.5 py-1.5 rounded-lg shadow-xs transition cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4 shrink-0">
+                        <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2ZM17.6 15.96C17.36 16.63 16.21 17.24 15.65 17.32C15.16 17.4 14.54 17.43 13.86 17.21C13.45 17.08 12.92 16.9 12.24 16.61C9.41 15.39 7.56 12.54 7.42 12.35C7.28 12.16 6.27 10.82 6.27 9.43C6.27 8.04 7 7.36 7.26 7.08C7.52 6.8 7.82 6.73 8 6.73C8.19 6.73 8.38 6.73 8.54 6.74C8.71 6.75 8.95 6.68 9.18 7.23C9.42 7.8 9.99 9.19 10.06 9.33C10.13 9.47 10.18 9.64 10.09 9.83C10 10.02 9.95 10.14 9.81 10.3C9.67 10.46 9.51 10.66 9.39 10.78C9.25 10.92 9.11 11.07 9.27 11.34C9.43 11.61 9.98 12.51 10.8 13.24C11.86 14.18 12.75 14.47 13.02 14.61C13.29 14.75 13.45 14.73 13.61 14.55C13.77 14.37 14.3 13.75 14.49 13.47C14.68 13.19 14.87 13.24 15.13 13.34C15.39 13.44 16.79 14.12 17.08 14.27C17.37 14.41 17.56 14.48 17.63 14.6C17.7 14.72 17.7 15.29 17.6 15.96Z"/>
+                    </svg>
+                    <span>WhatsApp ({{ $farmerPhoneRaw ?: 'Farmer Phone' }})</span>
+                </button>
+            @endif
             <button onclick="window.print()" class="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-black hover:bg-slate-800 px-4 py-1.5 rounded-lg shadow-xs transition cursor-pointer">
-                🖨️ Print Receipt
+                Print Receipt
             </button>
         </div>
     </div>
@@ -194,7 +210,7 @@
         function openWhatsAppInvoice() {
             var directUrl = @json($waShareUrl);
             if (!directUrl) {
-                var num = prompt('Dairy profile mobile number not found. Enter 10-digit WhatsApp number:');
+                var num = prompt('Farmer mobile number not found. Enter 10-digit WhatsApp number:');
                 if (!num) return;
                 num = num.replace(/[^0-9]/g, '').replace(/^0+/, '');
                 if (num.length === 10) num = '91' + num;
@@ -207,57 +223,46 @@
     <!-- Main Printable Receipt Page (Matching reference media_1795106381953_1f928e0e.png) -->
     <div class="invoice-page max-w-[210mm] mx-auto bg-white p-5 rounded-xl border border-slate-300 shadow-sm text-black text-xs leading-normal">
 
-        <!-- 1. Dairy Header -->
-        <div class="flex items-start justify-between pb-2 mb-2">
+        <!-- 1. Dairy Header (Responsive & Print-Clean) -->
+        <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 pb-2 mb-2">
             <!-- Left Logo -->
-            <div class="w-28 shrink-0">
-                <img src="{{ asset('logo.PNG') }}" alt="Logo" class="h-16 w-auto object-contain"
+            <div class="w-16 sm:w-24 shrink-0">
+                <img src="{{ $billLogoUrl }}" alt="Logo" class="h-14 sm:h-16 w-auto max-w-full object-contain"
                      onerror="this.style.display='none'">
             </div>
 
             <!-- Center Dairy Details -->
-            <div class="text-center flex-1 px-2">
-                <h1 class="text-base font-extrabold uppercase tracking-wide text-black">{{ $dairyName }}</h1>
-                <p class="text-xs text-black mt-0.5 font-medium">{{ $dairyAddress }}</p>
+            <div class="text-center flex-1 min-w-[150px] px-1">
+                <h1 class="text-sm sm:text-base font-extrabold uppercase tracking-wide text-black leading-snug">{{ $dairyName }}</h1>
+                <p class="text-[11px] sm:text-xs text-black mt-0.5 font-medium leading-snug">{{ $dairyAddress }}</p>
             </div>
 
             <!-- Right Bill No & Contact -->
-            <div class="w-48 shrink-0 text-right text-[11px] font-semibold">
+            <div class="w-full sm:w-auto sm:min-w-[160px] shrink-0 text-center sm:text-right text-[11px] font-semibold border-t sm:border-t-0 border-slate-200 pt-1 sm:pt-0">
                 <div>Bill No. <span class="font-bold">{{ $invoice->invoice_number }}</span></div>
-                <div class="mt-0.5">{{ $contactPerson }}: <span class="font-mono">{{ $dairyPhone }}</span></div>
+                <div class="mt-0.5 break-words">{{ $contactPerson }}: <span class="font-mono">{{ $dairyPhone }}</span></div>
             </div>
         </div>
 
         <!-- 2. Farmer Name & Period Bar -->
-        <div class="flex items-center justify-between font-bold text-[13px] border-t border-black pt-2 pb-1.5 mb-1">
+        <div class="flex flex-wrap items-center justify-between gap-1 font-bold text-xs sm:text-[13px] border-t border-black pt-2 pb-1.5 mb-1">
             <div>
                 {{ $farmer->farmer_code }} - {{ strtoupper($farmer->name) }}
             </div>
             <div>
-                Date: {{ $invoice->period_start->format('d/m/y') }} To {{ $invoice->period_end->format('d/m/y') }}
+                Date: {{ $invoice->period_start->format('d/m/Y') }} To {{ $invoice->period_end->format('d/m/Y') }}
             </div>
         </div>
 
-        <!-- 3. Milk Collection Details Table (Shift Grouped) -->
+        <!-- 3. Milk Collection Details Table (Format-1: Shift Grouped | Format-2: Combined Same Section) -->
         <div class="mb-3">
-            @foreach($shiftGroups as $shiftName => $sCollections)
-                @php
-                    $sQty = (float) $sCollections->sum('quantity_liters');
-                    $sAmount = (float) $sCollections->sum(function($c) {
-                        return (float) $c->gross_amount > 0 ? (float) $c->gross_amount : ((float) $c->quantity_liters * (float) ($c->applied_rate ?: $c->calculated_rate ?: 0));
-                    });
-                    $sAvgFat = (float) $sCollections->avg('fat');
-                    $sAvgClr = (float) ($sCollections->avg('clr') ?: $sCollections->avg('snf'));
-                    $sAvgRate = $sQty > 0 ? ($sAmount / $sQty) : 0.0;
-                @endphp
-
-                <div class="text-center font-bold text-xs py-1">{{ $shiftName }}</div>
-
+            @if($invoiceBillFormat === 'Format-2')
                 <table class="bill-table text-[11px] mb-1">
                     <thead>
                         <tr class="font-bold text-center">
-                            <th class="w-16">Date</th>
-                            <th class="w-16">M</th>
+                            <th class="w-20">Date</th>
+                            <th class="w-20">Shift</th>
+                            <th class="w-20">Milk Type</th>
                             <th class="text-right w-24">Liter</th>
                             <th class="text-right w-16">FAT</th>
                             <th class="text-right w-16">CLR</th>
@@ -266,14 +271,16 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($sCollections as $c)
+                        @foreach($collections as $c)
                             @php
                                 $cMilk = (float) $c->gross_amount > 0 ? (float) $c->gross_amount : ((float) $c->quantity_liters * (float) ($c->applied_rate ?: $c->calculated_rate ?: 0));
-                                $mCode = strtoupper(substr($c->milk_type, 0, 1)) . (strtolower($c->shift) === 'evening' ? '1' : '0');
+                                $milkTypeLabel = ucfirst(strtolower(trim((string) ($c->milk_type ?: 'Cow'))));
+                                $shiftLabel = ucfirst(strtolower(trim((string) ($c->shift ?: 'Morning'))));
                             @endphp
                             <tr>
-                                <td class="text-center font-mono">{{ \Carbon\Carbon::parse($c->collection_date)->format('d') }}</td>
-                                <td class="text-center font-bold">{{ $mCode }}</td>
+                                <td class="text-center font-mono">{{ \Carbon\Carbon::parse($c->collection_date)->format('d/m/Y') }}</td>
+                                <td class="text-center font-semibold">{{ $shiftLabel }}</td>
+                                <td class="text-center font-bold">{{ $milkTypeLabel }}</td>
                                 <td class="text-right font-mono">{{ number_format($c->quantity_liters, 2) }}</td>
                                 <td class="text-right font-mono">{{ number_format($c->fat ?? 0, 1) }}</td>
                                 <td class="text-right font-mono">{{ number_format(($c->clr ?: $c->snf) ?? 0, 1) }}</td>
@@ -281,33 +288,86 @@
                                 <td class="text-right font-mono font-bold">{{ number_format($cMilk, 2) }}</td>
                             </tr>
                         @endforeach
-                        <!-- Shift Subtotal Row -->
                         <tr class="font-bold">
-                            <td colspan="2" class="text-center">Total</td>
-                            <td class="text-right font-mono">{{ number_format($sQty, 2) }}</td>
-                            <td class="text-right font-mono">{{ number_format($sAvgFat, 1) }}</td>
-                            <td class="text-right font-mono">{{ number_format($sAvgClr, 1) }}</td>
-                            <td class="text-right font-mono">{{ number_format($sAvgRate, 2) }}</td>
-                            <td class="text-right font-mono">{{ number_format($sAmount, 2) }}</td>
+                            <td colspan="3" class="text-center uppercase">Total Milk</td>
+                            <td class="text-right font-mono">{{ number_format($grandQuantity, 2) }}</td>
+                            <td class="text-right font-mono">{{ number_format($grandAvgFat, 1) }}</td>
+                            <td class="text-right font-mono">{{ number_format($grandAvgClr, 1) }}</td>
+                            <td class="text-right font-mono">{{ number_format($grandAvgRate, 2) }}</td>
+                            <td class="text-right font-mono">{{ number_format($grandAmount, 2) }}</td>
                         </tr>
                     </tbody>
                 </table>
-            @endforeach
+            @else
+                @foreach($shiftGroups as $shiftName => $sCollections)
+                    @php
+                        $sQty = (float) $sCollections->sum('quantity_liters');
+                        $sAmount = (float) $sCollections->sum(function($c) {
+                            return (float) $c->gross_amount > 0 ? (float) $c->gross_amount : ((float) $c->quantity_liters * (float) ($c->applied_rate ?: $c->calculated_rate ?: 0));
+                        });
+                        $sAvgFat = (float) $sCollections->avg('fat');
+                        $sAvgClr = (float) ($sCollections->avg('clr') ?: $sCollections->avg('snf'));
+                        $sAvgRate = $sQty > 0 ? ($sAmount / $sQty) : 0.0;
+                    @endphp
 
-            <!-- Grand Total Row (if more than 1 shift group or single summary) -->
-            @if($shiftGroups->count() > 1)
-                <table class="bill-table text-[11px] font-bold">
-                    <tbody>
-                        <tr>
-                            <td colspan="2" class="text-center font-bold w-32 uppercase">Total</td>
-                            <td class="text-right font-mono w-24">{{ number_format($grandQuantity, 2) }}</td>
-                            <td class="text-right font-mono w-16">{{ number_format($grandAvgFat, 1) }}</td>
-                            <td class="text-right font-mono w-16">{{ number_format($grandAvgClr, 1) }}</td>
-                            <td class="text-right font-mono w-20">{{ number_format($grandAvgRate, 2) }}</td>
-                            <td class="text-right font-mono w-28">{{ number_format($grandAmount, 2) }}</td>
-                        </tr>
-                    </tbody>
-                </table>
+                    <div class="text-center font-bold text-xs py-1">{{ $shiftName }}</div>
+
+                    <table class="bill-table text-[11px] mb-1">
+                        <thead>
+                            <tr class="font-bold text-center">
+                                <th class="w-12">Date</th>
+                                <th class="w-20">Milk Type</th>
+                                <th class="text-right w-24">Liter</th>
+                                <th class="text-right w-16">FAT</th>
+                                <th class="text-right w-16">CLR</th>
+                                <th class="text-right w-20">Rate</th>
+                                <th class="text-right w-28">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($sCollections as $c)
+                                @php
+                                    $cMilk = (float) $c->gross_amount > 0 ? (float) $c->gross_amount : ((float) $c->quantity_liters * (float) ($c->applied_rate ?: $c->calculated_rate ?: 0));
+                                    $milkTypeLabel = ucfirst(strtolower(trim((string) ($c->milk_type ?: 'Cow'))));
+                                @endphp
+                                <tr>
+                                    <td class="text-center font-mono">{{ \Carbon\Carbon::parse($c->collection_date)->format('d') }}</td>
+                                    <td class="text-center font-bold">{{ $milkTypeLabel }}</td>
+                                    <td class="text-right font-mono">{{ number_format($c->quantity_liters, 2) }}</td>
+                                    <td class="text-right font-mono">{{ number_format($c->fat ?? 0, 1) }}</td>
+                                    <td class="text-right font-mono">{{ number_format(($c->clr ?: $c->snf) ?? 0, 1) }}</td>
+                                    <td class="text-right font-mono">{{ number_format($c->applied_rate ?: $c->calculated_rate ?: 0, 2) }}</td>
+                                    <td class="text-right font-mono font-bold">{{ number_format($cMilk, 2) }}</td>
+                                </tr>
+                            @endforeach
+                            <!-- Shift Subtotal Row -->
+                            <tr class="font-bold">
+                                <td colspan="2" class="text-center">Total</td>
+                                <td class="text-right font-mono">{{ number_format($sQty, 2) }}</td>
+                                <td class="text-right font-mono">{{ number_format($sAvgFat, 1) }}</td>
+                                <td class="text-right font-mono">{{ number_format($sAvgClr, 1) }}</td>
+                                <td class="text-right font-mono">{{ number_format($sAvgRate, 2) }}</td>
+                                <td class="text-right font-mono">{{ number_format($sAmount, 2) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                @endforeach
+
+                <!-- Grand Total Row (if more than 1 shift group or single summary) -->
+                @if($shiftGroups->count() > 1)
+                    <table class="bill-table text-[11px] font-bold">
+                        <tbody>
+                            <tr>
+                                <td colspan="2" class="text-center font-bold w-32 uppercase">Total</td>
+                                <td class="text-right font-mono w-24">{{ number_format($grandQuantity, 2) }}</td>
+                                <td class="text-right font-mono w-16">{{ number_format($grandAvgFat, 1) }}</td>
+                                <td class="text-right font-mono w-16">{{ number_format($grandAvgClr, 1) }}</td>
+                                <td class="text-right font-mono w-20">{{ number_format($grandAvgRate, 2) }}</td>
+                                <td class="text-right font-mono w-28">{{ number_format($grandAmount, 2) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                @endif
             @endif
         </div>
 

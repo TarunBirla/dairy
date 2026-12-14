@@ -83,7 +83,7 @@
                     @forelse($bills as $b)
                         <tr class="hover:bg-slate-50/80 transition">
                             <td class="py-2.5 px-3 font-mono font-bold text-slate-900">{{ $b->sale_number }}</td>
-                            <td class="py-2.5 px-3 font-mono">{{ $b->sale_date ? $b->sale_date->format('d/m/y') : '-' }}</td>
+                            <td class="py-2.5 px-3 font-mono">{{ $b->sale_date ? $b->sale_date->format('d/m/Y') : '-' }}</td>
                             <td class="py-2.5 px-3 font-bold text-slate-900">{{ $b->buyer->name ?? 'Walk-in Retail' }}</td>
                             <td class="py-2.5 px-3 capitalize text-slate-600">{{ $b->shift }} ({{ $b->milk_type }})</td>
                             <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-800">{{ number_format($b->quantity_liters, 2) }}</td>

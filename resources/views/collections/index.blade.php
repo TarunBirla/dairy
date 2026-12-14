@@ -394,8 +394,8 @@
                                         </div>
                                         <div class="flex items-center gap-1.5 shrink-0">
                                             <span class="text-[10px] px-2 py-0.5 rounded font-bold border whitespace-nowrap" 
-                                                  :class="farmer.animal_type === 'buffalo' ? 'bg-indigo-50 text-indigo-800 border-indigo-200' : 'bg-amber-50 text-amber-800 border-amber-200'"
-                                                  x-text="farmer.animal_type === 'buffalo' ? '🐃 Buffalo' : '🐄 Cow (CM)'"></span>
+                                                  :class="(farmer.animal_type || '').toLowerCase() === 'buffalo' ? 'bg-indigo-50 text-indigo-800 border-indigo-200' : (['mixed', 'both'].includes((farmer.animal_type || '').toLowerCase()) ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200')"
+                                                  x-text="(farmer.animal_type || '').toLowerCase() === 'buffalo' ? '🐃 Buffalo' : (['mixed', 'both'].includes((farmer.animal_type || '').toLowerCase()) ? '🥛 Mixed' : '🐄 Cow (CM)')"></span>
                                             <span class="text-[9.5px] px-1.5 py-0.5 rounded font-bold border"
                                                   :class="(farmer.pricing_type === 'fixed_rate' || ((farmer.cow_milk_rate > 0 || farmer.buffalo_milk_rate > 0) && !farmer.rate_chart_id)) ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'"
                                                   x-text="(farmer.pricing_type === 'fixed_rate' || ((farmer.cow_milk_rate > 0 || farmer.buffalo_milk_rate > 0) && !farmer.rate_chart_id)) ? '💵 Fixed' : '📊 Chart'"></span>
@@ -1638,7 +1638,15 @@ function milkCollectionManager() {
             const rate = parseFloat(this.form.applied_rate) || 0;
             const bonus = parseFloat(this.form.bonus) || 0;
             const deduction = parseFloat(this.form.deduction) || 0;
-            const total = (qty * rate) + bonus - deduction;
+            let total = Math.max(0, (qty * rate) + bonus - deduction);
+            const rounding = (this.config && this.config.amount_rounding) ? this.config.amount_rounding : 'None';
+            if (rounding === 'Round') {
+                total = Math.round(total);
+            } else if (rounding === 'Round Up') {
+                total = Math.ceil(total);
+            } else if (rounding === 'Round Down') {
+                total = Math.floor(total);
+            }
             return total.toFixed(2);
         },
 

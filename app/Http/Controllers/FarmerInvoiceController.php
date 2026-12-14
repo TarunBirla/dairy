@@ -266,13 +266,19 @@ class FarmerInvoiceController extends Controller
 
         $advanceDeduction = round($advanceFromLoans + $advanceFromDeductions, 2);
 
-        // Per-Invoice deductions configured in Center Information (e.g. Management Charges C 100/Invoice)
+        // Per-Invoice deductions configured in Center Information (e.g. Stationary 10/Invoice, Management Charges C 100/Invoice)
         $invoiceDeductionsTotal = 0.00;
         $invoiceDeductionItems = [];
         try {
             $invDeds = \App\Services\CenterAdditionDeductionService::getInvoiceDeductions($farmer, $totalQuantity, $milkAmount);
-            $invoiceDeductionItems = $invDeds['items'];
-            $invoiceDeductionsTotal = (float) $invDeds['total'];
+            foreach ($invDeds['items'] as $idi) {
+                if (str_contains(strtolower((string) ($idi['name'] ?? '')), 'stationary')) {
+                    $stationaryDeduction = round($stationaryDeduction + (float) ($idi['amount'] ?? 0), 2);
+                    continue;
+                }
+                $invoiceDeductionItems[] = $idi;
+                $invoiceDeductionsTotal += (float) ($idi['amount'] ?? 0);
+            }
         } catch (\Throwable $e) {}
 
         $otherDeduction = round($invoiceDeductionsTotal, 2);
@@ -388,6 +394,7 @@ class FarmerInvoiceController extends Controller
         // Include any outstanding Deduction Wallet categories / balance
         $walletOutstanding = 0.00;
         try {
+            \App\Services\FarmerWalletService::cleanupDuplicateFeedTransactions($farmerId);
             $wallet = \App\Services\FarmerWalletService::getOrCreateWallet($farmerId);
             $catBals = $wallet->getCategoryBalances();
 
@@ -608,6 +615,58 @@ class FarmerInvoiceController extends Controller
     }
 
     /**
+     * Force-recalculate a pending invoice's milk totals after inline collection edits/adds.
+     */
+    public function syncCollections(FarmerInvoice $invoice)
+    {
+        if ($invoice->status !== 'pending') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only pending invoices can be updated.',
+            ], 422);
+        }
+
+        $start = $invoice->period_start instanceof Carbon
+            ? $invoice->period_start->format('Y-m-d')
+            : Carbon::parse($invoice->period_start)->format('Y-m-d');
+        $end = $invoice->period_end instanceof Carbon
+            ? $invoice->period_end->format('Y-m-d')
+            : Carbon::parse($invoice->period_end)->format('Y-m-d');
+
+        $metrics = $this->calculateInvoiceMetrics((int) $invoice->farmer_id, $start, $end, $invoice->id);
+
+        if (!$invoice->is_edited) {
+            $invoice->update($metrics);
+        } else {
+            $milkAmount = round((float) ($metrics['milk_amount'] ?? 0), 2);
+            $totalCredit = round((float) ($invoice->total_credit ?? 0), 2);
+            $totalAmount = round($milkAmount + $totalCredit, 2);
+            $totalDeduction = round((float) ($invoice->total_deduction ?? 0), 2);
+            $netPayment = round($totalAmount - $totalDeduction, 2);
+
+            $invoice->update([
+                'total_quantity' => round((float) ($metrics['total_quantity'] ?? 0), 2),
+                'milk_amount' => $milkAmount,
+                'total_amount' => $totalAmount,
+                'net_payment' => $netPayment,
+            ]);
+        }
+
+        $invoice->refresh();
+
+        return response()->json([
+            'success' => true,
+            'invoice' => [
+                'id' => $invoice->id,
+                'total_quantity' => round((float) $invoice->total_quantity, 2),
+                'milk_amount' => round((float) $invoice->milk_amount, 2),
+                'total_amount' => round((float) $invoice->total_amount, 2),
+                'net_payment' => round((float) $invoice->net_payment, 2),
+            ],
+        ]);
+    }
+
+    /**
      * Display Farmer Invoice Listing with Pending Invoices & Generated Invoices Tabs
      */
     public function index(Request $request)
@@ -804,6 +863,87 @@ class FarmerInvoiceController extends Controller
         });
         $totalPayment = (float) $summaryQuery->sum('net_payment');
 
+        // Dynamic Deduction Category columns (e.g. CASH, Medicine, Doctor Fee, etc.)
+        $dynamicDeductionColumns = [];
+        $dynamicCategoryTotals = [];
+        $builtInCatCodes = ['stationary', 'cattle_feed', 'feed', 'food', 'product', 'store_purchase', 'ghee_butter', 'advance', 'advance_recovery', 'loan', 'management', 'management_charges'];
+        try {
+            if (Schema::hasTable('deduction_categories')) {
+                $activeCats = \App\Models\DeductionCategory::where('status', 'active')->orderBy('name')->get();
+                foreach ($activeCats as $cat) {
+                    $cCode = strtolower(trim((string) $cat->code));
+                    if ($cCode === '' || in_array($cCode, $builtInCatCodes, true)) {
+                        continue;
+                    }
+                    $dynamicDeductionColumns[] = [
+                        'code' => $cCode,
+                        'name' => $cat->name,
+                    ];
+                    $dynamicCategoryTotals[$cCode] = 0.0;
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        $extractCatAmount = function ($inv, string $cCode, string $cName): float {
+            $bList = $inv->deductions_breakdown;
+            if (is_array($bList) && !empty($bList)) {
+                $cNameLow = strtolower(trim($cName));
+                $sum = 0.0;
+                foreach ($bList as $bItem) {
+                    $bKey = strtolower((string) ($bItem['key'] ?? ''));
+                    $bName = strtolower(trim((string) ($bItem['name'] ?? '')));
+                    $bCat = strtolower(trim((string) ($bItem['category'] ?? '')));
+                    if (
+                        $bKey === $cCode
+                        || $bKey === 'wallet_' . $cCode
+                        || $bKey === 'ded_' . $cCode
+                        || $bName === $cNameLow
+                        || $bCat === $cNameLow
+                    ) {
+                        $sum += (float) ($bItem['deducted_amount'] ?? 0);
+                    }
+                }
+                return round($sum, 2);
+            }
+
+            if ($inv->status === 'pending' && Schema::hasTable('farmer_deductions')) {
+                $given = (float) \App\Models\FarmerDeduction::where('farmer_id', $inv->farmer_id)
+                    ->where('deduction_type', $cCode)
+                    ->where('transaction_type', 'given')
+                    ->sum('amount');
+                $rec = (float) \App\Models\FarmerDeduction::where('farmer_id', $inv->farmer_id)
+                    ->where('deduction_type', $cCode)
+                    ->where('transaction_type', 'received')
+                    ->sum('amount');
+                return max(0.0, round($given - $rec, 2));
+            }
+
+            return 0.0;
+        };
+
+        if (!empty($dynamicDeductionColumns)) {
+            $allFilteredInvs = (clone $summaryQuery)->get(['id', 'farmer_id', 'status', 'deductions_breakdown']);
+            foreach ($allFilteredInvs as $fInv) {
+                foreach ($dynamicDeductionColumns as $dCol) {
+                    $dynamicCategoryTotals[$dCol['code']] += $extractCatAmount($fInv, $dCol['code'], $dCol['name']);
+                }
+            }
+
+            // Only show category columns where at least one farmer has a deduction > 0
+            $dynamicDeductionColumns = array_values(array_filter(
+                $dynamicDeductionColumns,
+                fn ($dCol) => ($dynamicCategoryTotals[$dCol['code']] ?? 0.0) > 0.0
+            ));
+
+            foreach ($invoices as $inv) {
+                $catMap = [];
+                foreach ($dynamicDeductionColumns as $dCol) {
+                    $catMap[$dCol['code']] = $extractCatAmount($inv, $dCol['code'], $dCol['name']);
+                }
+                $inv->dynamic_category_deductions = $catMap;
+            }
+        }
+
         // All active farmers for generate filter
         $farmers = Farmer::where('status', 'active')->orderBy('name')->get();
 
@@ -828,7 +968,9 @@ class FarmerInvoiceController extends Controller
             'totalMilkAmount',
             'totalAmount',
             'totalBalance',
-            'totalPayment'
+            'totalPayment',
+            'dynamicDeductionColumns',
+            'dynamicCategoryTotals'
         ));
     }
 
@@ -1045,6 +1187,12 @@ class FarmerInvoiceController extends Controller
                 $rate = (float) ($c->applied_rate ?: $c->calculated_rate ?: 0);
                 $gross = round((float) $c->quantity_liters * $rate, 2);
             }
+            $rawNotes = trim((string) ($c->notes ?? ''));
+            $isEdited = $rawNotes !== '' && (str_contains($rawNotes, '[Admin Edited') || str_contains($rawNotes, '[Admin Added'));
+            $editNote = '';
+            if ($isEdited && preg_match('/\[(Admin (?:Edited|Added)[^\]]*)\]/', $rawNotes, $m)) {
+                $editNote = trim($m[1]);
+            }
             return [
                 'id' => $c->id,
                 'collection_date' => $dt->format('Y-m-d'),
@@ -1059,6 +1207,9 @@ class FarmerInvoiceController extends Controller
                 'applied_rate' => (float) ($c->applied_rate ?: $c->calculated_rate ?: 0),
                 'milk_amount' => $gross,
                 'net_amount' => (float) $c->net_amount,
+                'notes' => $rawNotes,
+                'is_edited' => $isEdited,
+                'edit_note' => $editNote,
             ];
         });
 
@@ -1516,6 +1667,89 @@ class FarmerInvoiceController extends Controller
         $deductions = $invoice->deductions_list;
 
         return view('farmers.invoices.print', compact('invoice', 'farmer', 'collections', 'deductions'));
+    }
+
+    /**
+     * Public Farmer Bill page (shows phone verification gate first, then printable bill).
+     */
+    public function publicBill($invoiceId, string $token)
+    {
+        $invoice = FarmerInvoice::withoutGlobalScopes()->find($invoiceId);
+        if (!$invoice || !hash_equals($invoice->getPublicShareToken(), $token)) {
+            abort(403, 'You are not able to access this bill.');
+        }
+
+        $farmer = Farmer::withoutGlobalScopes()->find($invoice->farmer_id);
+        if (!$farmer) {
+            abort(403, 'You are not able to access this bill.');
+        }
+
+        if (!session()->get('public_bill_verified_' . $invoice->id, false)) {
+            return view('farmers.invoices.public_verify', compact('invoice', 'farmer', 'token'));
+        }
+
+        $collections = MilkCollection::withoutGlobalScopes()
+            ->where(function ($q) use ($invoice) {
+                if (Schema::hasColumn('milk_collections', 'farmer_invoice_id')) {
+                    $q->where('farmer_invoice_id', $invoice->id);
+                } else {
+                    $q->where('farmer_id', $invoice->farmer_id)
+                      ->whereBetween('collection_date', [$invoice->period_start, $invoice->period_end]);
+                }
+            })
+            ->orderBy('collection_date', 'asc')
+            ->orderByRaw("CASE WHEN LOWER(shift) = 'morning' THEN 0 WHEN LOWER(shift) = 'evening' THEN 1 ELSE 2 END ASC")
+            ->orderBy('id', 'asc')
+            ->get();
+
+        if ($collections->isEmpty()) {
+            $collections = MilkCollection::withoutGlobalScopes()
+                ->where('farmer_id', $invoice->farmer_id)
+                ->whereBetween('collection_date', [$invoice->period_start, $invoice->period_end])
+                ->orderBy('collection_date', 'asc')
+                ->orderByRaw("CASE WHEN LOWER(shift) = 'morning' THEN 0 WHEN LOWER(shift) = 'evening' THEN 1 ELSE 2 END ASC")
+                ->orderBy('id', 'asc')
+                ->get();
+        }
+
+        $deductions = collect();
+        $isPublicView = true;
+
+        return view('farmers.invoices.print', compact('invoice', 'farmer', 'collections', 'deductions', 'isPublicView'));
+    }
+
+    /**
+     * Verify farmer's registered mobile number before unlocking public bill.
+     */
+    public function verifyPublicBill(Request $request, $invoiceId, string $token)
+    {
+        $invoice = FarmerInvoice::withoutGlobalScopes()->find($invoiceId);
+        if (!$invoice || !hash_equals($invoice->getPublicShareToken(), $token)) {
+            abort(403, 'You are not able to access this bill.');
+        }
+
+        $farmer = Farmer::withoutGlobalScopes()->find($invoice->farmer_id);
+        if (!$farmer) {
+            abort(403, 'You are not able to access this bill.');
+        }
+
+        $request->validate([
+            'phone' => 'required|string|max:30',
+        ]);
+
+        $inputDigits = preg_replace('/\D+/', '', (string) $request->input('phone'));
+        $farmerDigits = preg_replace('/\D+/', '', (string) ($farmer->phone ?? ''));
+
+        $inputNorm = strlen($inputDigits) > 10 ? substr($inputDigits, -10) : $inputDigits;
+        $farmerNorm = strlen($farmerDigits) > 10 ? substr($farmerDigits, -10) : $farmerDigits;
+
+        if ($farmerNorm === '' || $inputNorm === '' || $inputNorm !== $farmerNorm) {
+            return back()->withInput()->with('error', 'You are not able to access this bill. Entered mobile number does not match our records.');
+        }
+
+        session(['public_bill_verified_' . $invoice->id => true]);
+
+        return redirect()->route('public.farmer-bill', ['invoiceId' => $invoice->id, 'token' => $token]);
     }
 
     /**

@@ -138,7 +138,7 @@
                     @forelse($sales as $idx => $s)
                         <tr class="hover:bg-slate-50/80 transition">
                             <td class="py-2.5 px-3 text-center text-slate-400 font-mono">{{ $sales->firstItem() + $idx }}</td>
-                            <td class="py-2.5 px-3 font-mono font-medium text-slate-800">{{ $s->sale_date ? $s->sale_date->format('d/m/y') : '-' }}</td>
+                            <td class="py-2.5 px-3 font-mono font-medium text-slate-800">{{ $s->sale_date ? $s->sale_date->format('d/m/Y') : '-' }}</td>
                             <td class="py-2.5 px-3 capitalize">
                                 <span class="px-2 py-0.5 rounded text-[10px] font-bold {{ $s->shift === 'morning' ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-indigo-50 text-indigo-800 border border-indigo-200' }}">
                                     {{ $s->shift }}

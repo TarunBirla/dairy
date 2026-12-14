@@ -59,8 +59,8 @@
             </div>
             <div class="text-right">
                 <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Billing Cycle</div>
-                <div class="text-sm font-black text-slate-900">{{ \Carbon\Carbon::parse($startDate)->format('d/m/y') }} - {{ \Carbon\Carbon::parse($endDate)->format('d/m/y') }}</div>
-                <div class="text-[11px] text-slate-500 mt-1">Generated: {{ now()->format('d/m/y h:i A') }}</div>
+                <div class="text-sm font-black text-slate-900">{{ \Carbon\Carbon::parse($startDate)->format('d/m/Y') }} - {{ \Carbon\Carbon::parse($endDate)->format('d/m/Y') }}</div>
+                <div class="text-[11px] text-slate-500 mt-1">Generated: {{ now()->format('d/m/Y h:i A') }}</div>
             </div>
         </div>
 

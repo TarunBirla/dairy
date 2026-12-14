@@ -51,8 +51,8 @@
             </div>
             <div class="text-right">
                 <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Statement Date</div>
-                <div class="text-sm font-bold text-slate-900">{{ now()->format('d/m/y') }}</div>
-                <div class="text-[11px] text-slate-600 mt-1">Period: <span class="font-bold">{{ \Carbon\Carbon::parse($startDate)->format('d/m/y') }}</span> to <span class="font-bold">{{ \Carbon\Carbon::parse($endDate)->format('d/m/y') }}</span></div>
+                <div class="text-sm font-bold text-slate-900">{{ now()->format('d/m/Y') }}</div>
+                <div class="text-[11px] text-slate-600 mt-1">Period: <span class="font-bold">{{ \Carbon\Carbon::parse($startDate)->format('d/m/Y') }}</span> to <span class="font-bold">{{ \Carbon\Carbon::parse($endDate)->format('d/m/Y') }}</span></div>
             </div>
         </div>
 
@@ -90,7 +90,7 @@
                 <tbody class="divide-y divide-slate-100 text-slate-700">
                     @forelse($sales as $s)
                         <tr>
-                            <td class="py-1.5 px-2.5 border-r border-slate-100 font-mono">{{ $s->sale_date->format('d/m/y') }}</td>
+                            <td class="py-1.5 px-2.5 border-r border-slate-100 font-mono">{{ $s->sale_date->format('d/m/Y') }}</td>
                             <td class="py-1.5 px-2.5 border-r border-slate-100 font-mono text-[11px] font-bold">{{ $s->sale_number }}</td>
                             <td class="py-1.5 px-2.5 border-r border-slate-100 capitalize">{{ $s->shift }}</td>
                             <td class="py-1.5 px-2.5 border-r border-slate-100 capitalize">{{ $s->milk_type }}</td>
@@ -134,7 +134,7 @@
                     <tbody class="divide-y divide-slate-100 text-slate-700">
                         @foreach($payments as $p)
                             <tr>
-                                <td class="py-1.5 px-2.5 border-r border-slate-100 font-mono">{{ $p->payment_date->format('d/m/y') }}</td>
+                                <td class="py-1.5 px-2.5 border-r border-slate-100 font-mono">{{ $p->payment_date->format('d/m/Y') }}</td>
                                 <td class="py-1.5 px-2.5 border-r border-slate-100 font-mono font-bold">{{ $p->receipt_number }}</td>
                                 <td class="py-1.5 px-2.5 border-r border-slate-100">{{ $p->payment_mode }}</td>
                                 <td class="py-1.5 px-2.5 border-r border-slate-100 text-slate-500">{{ $p->comment ?? '-' }}</td>

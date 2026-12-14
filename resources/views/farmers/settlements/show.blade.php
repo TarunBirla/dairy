@@ -33,7 +33,7 @@
             </div>
             <div class="text-right">
                 <span class="font-mono font-bold text-sm text-emerald-700">{{ $settlement->settlement_number }}</span>
-                <p class="text-[11px] text-slate-400 mt-0.5">Date: {{ $settlement->settled_at->format('d/m/y') }}</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">Date: {{ $settlement->settled_at->format('d/m/Y') }}</p>
             </div>
         </div>
 
@@ -46,7 +46,7 @@
             </div>
             <div class="text-right">
                 <span class="text-[10px] uppercase font-bold text-slate-400 block">Settlement Period:</span>
-                <p class="font-bold text-slate-800 mt-0.5">{{ $settlement->period_start->format('d/m/y') }} to {{ $settlement->period_end->format('d/m/y') }}</p>
+                <p class="font-bold text-slate-800 mt-0.5">{{ $settlement->period_start->format('d/m/Y') }} to {{ $settlement->period_end->format('d/m/Y') }}</p>
                 <p class="text-[11px] text-emerald-600 font-semibold">Status: PAID ({{ $settlement->payment_mode }})</p>
             </div>
         </div>

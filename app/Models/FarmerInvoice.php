@@ -167,7 +167,8 @@ class FarmerInvoice extends Model
         if (\Illuminate\Support\Facades\Schema::hasColumn('milk_collections', 'farmer_invoice_id')) {
             $linked = MilkCollection::where('farmer_invoice_id', $this->id)
                 ->orderBy('collection_date', 'asc')
-                ->orderBy('shift', 'asc')
+                ->orderByRaw("CASE WHEN LOWER(shift) = 'morning' THEN 0 WHEN LOWER(shift) = 'evening' THEN 1 ELSE 2 END ASC")
+                ->orderBy('id', 'asc')
                 ->get();
 
             if ($linked->count() > 0) {
@@ -192,7 +193,8 @@ class FarmerInvoice extends Model
         }
 
         $all = $query->orderBy('collection_date', 'asc')
-            ->orderBy('shift', 'asc')
+            ->orderByRaw("CASE WHEN LOWER(shift) = 'morning' THEN 0 WHEN LOWER(shift) = 'evening' THEN 1 ELSE 2 END ASC")
+            ->orderBy('id', 'asc')
             ->get();
 
         return $all->filter(function ($c) use ($settledRanges) {
@@ -631,5 +633,21 @@ class FarmerInvoice extends Model
         }
 
         return $invNum;
+    }
+
+    /**
+     * Generate a deterministic HMAC token for public farmer bill access.
+     */
+    public function getPublicShareToken(): string
+    {
+        return substr(hash_hmac('sha256', $this->id . '|' . $this->farmer_id . '|' . $this->invoice_number, (string) config('app.key')), 0, 20);
+    }
+
+    /**
+     * Public shareable URL for WhatsApp bill links (protected by farmer phone verification).
+     */
+    public function getPublicShareUrl(): string
+    {
+        return route('public.farmer-bill', ['invoiceId' => $this->id, 'token' => $this->getPublicShareToken()]);
     }
 }

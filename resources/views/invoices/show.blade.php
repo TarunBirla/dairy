@@ -39,8 +39,8 @@
                     TAX INVOICE
                 </div>
                 <p class="font-mono font-bold text-sm text-slate-900 mt-2">{{ $invoice->invoice_number }}</p>
-                <p class="text-[11px] text-slate-500">Date: {{ $invoice->invoice_date->format('d/m/y') }}</p>
-                <p class="text-[11px] text-amber-700 font-semibold">Due: {{ $invoice->due_date->format('d/m/y') }}</p>
+                <p class="text-[11px] text-slate-500">Date: {{ $invoice->invoice_date->format('d/m/Y') }}</p>
+                <p class="text-[11px] text-amber-700 font-semibold">Due: {{ $invoice->due_date->format('d/m/Y') }}</p>
             </div>
         </div>
 
@@ -54,7 +54,7 @@
             </div>
             <div class="text-right">
                 <span class="text-[10px] uppercase font-bold text-slate-400 block">Billing Period:</span>
-                <p class="font-bold text-slate-800 mt-0.5">{{ $invoice->period_start->format('d/m/y') }} to {{ $invoice->period_end->format('d/m/y') }}</p>
+                <p class="font-bold text-slate-800 mt-0.5">{{ $invoice->period_start->format('d/m/Y') }} to {{ $invoice->period_end->format('d/m/Y') }}</p>
                 <p class="text-[11px] text-slate-500 mt-1">Payment Status: <b class="uppercase font-bold {{ $invoice->status === 'paid' ? 'text-emerald-700' : 'text-amber-700' }}">{{ $invoice->status }}</b></p>
             </div>
         </div>

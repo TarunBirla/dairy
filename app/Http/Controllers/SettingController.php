@@ -279,6 +279,68 @@ class SettingController extends Controller
         }
     }
 
+    /**
+     * Upload or reset per-dairy Center Logo used on Bills, Invoices & Receipts.
+     */
+    public function uploadCenterLogo(Request $request)
+    {
+        try {
+            $dairyId = $this->activeDairyId();
+
+            if ($request->boolean('remove_logo')) {
+                $oldPath = SystemSetting::get('center_logo_path', '', $dairyId);
+                if (!empty($oldPath) && file_exists(public_path($oldPath))) {
+                    @unlink(public_path($oldPath));
+                }
+                SystemSetting::set('center_logo_path', '', 'collection_setting', $dairyId);
+                SystemSetting::set('center_logo_status', 'Default', 'collection_setting', $dairyId);
+
+                return response()->json([
+                    'success' => true,
+                    'logo_url' => asset('logo.PNG'),
+                    'status' => 'Default',
+                    'message' => 'Logo reset to default SmartDairyWala logo.',
+                ]);
+            }
+
+            $request->validate([
+                'logo' => 'required|image|mimes:png,jpg,jpeg,webp,gif|max:2048',
+            ]);
+
+            $file = $request->file('logo');
+            $dir = public_path('uploads/logos');
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0755, true);
+            }
+
+            $oldPath = SystemSetting::get('center_logo_path', '', $dairyId);
+            if (!empty($oldPath) && file_exists(public_path($oldPath))) {
+                @unlink(public_path($oldPath));
+            }
+
+            $filename = 'dairy_' . $dairyId . '_' . time() . '.' . $file->getClientOriginalExtension();
+            $file->move($dir, $filename);
+            $relativePath = 'uploads/logos/' . $filename;
+
+            SystemSetting::set('center_logo_path', $relativePath, 'collection_setting', $dairyId);
+            SystemSetting::set('center_logo_status', 'Uploaded', 'collection_setting', $dairyId);
+
+            AuditLog::log('Updated Center Logo', 'SystemSetting');
+
+            return response()->json([
+                'success' => true,
+                'logo_url' => asset($relativePath),
+                'status' => 'Uploaded',
+                'message' => 'Center logo uploaded successfully!',
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to upload logo: ' . $e->getMessage(),
+            ], 422);
+        }
+    }
+
     public function addCenterUser(Request $request)
     {
         $validated = $request->validate([
