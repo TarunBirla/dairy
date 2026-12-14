@@ -1053,16 +1053,32 @@ class InventoryApiController extends Controller
         $query = Dealer::query();
         if ($request->filled('search')) {
             $s = trim($request->search);
-            $query->where(fn($q) => $q->where('name', 'like', "%{$s}%")->orWhere('code', 'like', "%{$s}%")->orWhere('phone', 'like', "%{$s}%"));
+            $query->where(fn($q) => $q->where('name', 'like', "%{$s}%")
+                ->orWhere('code', 'like', "%{$s}%")
+                ->orWhere('phone', 'like', "%{$s}%")
+                ->orWhere('address', 'like', "%{$s}%")
+                ->orWhere('bank_name', 'like', "%{$s}%"));
         }
-        $dealers = $query->orderBy('name')->get()->map(function ($d) {
+        if ($request->filled('status') && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+        $dealers = $query->latest('id')->get()->map(function ($d) {
             $d->total_purchased = $d->total_purchased;
             $d->total_paid = $d->total_paid;
             $d->dues_amount = $d->dues_amount;
             return $d;
         });
+        $nextCode = sprintf('%03d', (Dealer::max('id') ?? 0) + 1);
 
-        return response()->json(['success' => true, 'data' => $dealers]);
+        return response()->json([
+            'success' => true,
+            'data' => $dealers,
+            'meta' => [
+                'next_code' => $nextCode,
+                'total' => Dealer::count(),
+                'active' => Dealer::where('status', 'active')->count(),
+            ],
+        ]);
     }
 
     public function dealersStore(Request $request)
@@ -1120,7 +1136,15 @@ class InventoryApiController extends Controller
 
     public function dealerPaymentsIndex(Request $request)
     {
-        $dealers = Dealer::with(['purchases', 'payments'])->orderBy('name')->get()->map(function ($dealer) {
+        $search = trim((string) $request->get('search', ''));
+        $date = trim((string) $request->get('date', ''));
+
+        $dealersQuery = Dealer::with(['purchases', 'payments'])->orderBy('name');
+        if ($search !== '') {
+            $dealersQuery->where(fn($q) => $q->where('name', 'like', "%{$search}%")->orWhere('code', 'like', "%{$search}%"));
+        }
+
+        $dealers = $dealersQuery->get()->map(function ($dealer) {
             $totalAmount = (float) $dealer->purchases()->sum('total_amount');
             $payAmount = (float) $dealer->purchases()->sum('paid_amount') + (float) $dealer->payments()->sum('pay_amount');
             return [
@@ -1128,6 +1152,13 @@ class InventoryApiController extends Controller
                 'dealer_code' => $dealer->code,
                 'dealer_name' => $dealer->name,
                 'phone' => $dealer->phone,
+                'address' => $dealer->address,
+                'details' => $dealer->details,
+                'bank_name' => $dealer->bank_name,
+                'branch' => $dealer->branch,
+                'account_number' => $dealer->account_number,
+                'ifsc_code' => $dealer->ifsc_code,
+                'status' => $dealer->status,
                 'total_amount' => round($totalAmount, 2),
                 'pay_amount' => round($payAmount, 2),
                 'dues_amount' => round(max(0, $totalAmount - $payAmount), 2),
@@ -1136,6 +1167,8 @@ class InventoryApiController extends Controller
 
         $recent = DealerPayment::with(['dealer', 'recorder'])
             ->when($request->filled('dealer_id'), fn($q) => $q->where('dealer_id', $request->dealer_id))
+            ->when($date !== '', fn($q) => $q->whereDate('payment_date', $date))
+            ->when($search !== '', fn($q) => $q->where(fn($sq) => $sq->where('dealer_name', 'like', "%{$search}%")->orWhere('dealer_code', 'like', "%{$search}%")))
             ->latest('payment_date')->take(50)->get();
 
         return response()->json([
@@ -1143,6 +1176,11 @@ class InventoryApiController extends Controller
             'data' => [
                 'dealer_summary' => $dealers,
                 'recent_payments' => $recent,
+                'summary' => [
+                    'total_purchases' => round((float) $dealers->sum('total_amount'), 2),
+                    'total_paid_amount' => round((float) $dealers->sum('pay_amount'), 2),
+                    'total_outstanding_dues' => round((float) $dealers->sum('dues_amount'), 2),
+                ],
             ],
         ]);
     }
@@ -1173,5 +1211,54 @@ class InventoryApiController extends Controller
         ]);
 
         return response()->json(['success' => true, 'message' => "Payment of ₹{$payment->pay_amount} recorded.", 'data' => $payment], 201);
+    }
+
+    public function dealerTransactions($dealerId)
+    {
+        $dealer = Dealer::findOrFail($dealerId);
+        $purchases = $dealer->purchases()
+            ->latest('purchase_date')
+            ->take(50)
+            ->get()
+            ->map(function ($p) {
+                return [
+                    'id' => $p->id,
+                    'purchase_date' => $p->purchase_date ? \Carbon\Carbon::parse($p->purchase_date)->format('Y-m-d') : '—',
+                    'purchase_number' => $p->purchase_number ?? ('PUR-' . $p->id),
+                    'product_name' => $p->product_name ?? '—',
+                    'quantity' => $p->quantity ?? 0,
+                    'unit' => $p->unit ?? '',
+                    'total_amount' => round((float) ($p->total_amount ?? 0), 2),
+                ];
+            });
+
+        $payments = $dealer->payments()
+            ->latest('payment_date')
+            ->take(50)
+            ->get()
+            ->map(function ($pay) {
+                return [
+                    'id' => $pay->id,
+                    'payment_date' => $pay->payment_date ? \Carbon\Carbon::parse($pay->payment_date)->format('Y-m-d') : '—',
+                    'payment_mode' => $pay->payment_mode ?? '—',
+                    'comment' => $pay->comment ?? '',
+                    'pay_amount' => round((float) ($pay->pay_amount ?? 0), 2),
+                ];
+            });
+
+        $totalPurchased = round((float) $dealer->purchases()->sum('total_amount'), 2);
+        $totalPaid = round((float) $dealer->purchases()->sum('paid_amount') + (float) $dealer->payments()->sum('pay_amount'), 2);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'dealer' => $dealer,
+                'total_purchased' => $totalPurchased,
+                'total_paid' => $totalPaid,
+                'dues_amount' => round(max(0, $totalPurchased - $totalPaid), 2),
+                'purchases' => $purchases,
+                'payments' => $payments,
+            ],
+        ]);
     }
 }

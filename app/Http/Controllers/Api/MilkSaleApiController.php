@@ -440,6 +440,7 @@ class MilkSaleApiController extends Controller
     public function buyersKhata(Request $request)
     {
         $buyerId = $request->get('buyer_id');
+        $search = trim((string) $request->get('search', ''));
         $startDate = $request->get('start_date');
         $endDate = $request->get('end_date');
 
@@ -454,11 +455,24 @@ class MilkSaleApiController extends Controller
             $salesQuery->whereBetween('sale_date', [$startDate, $endDate]);
             $paymentsQuery->whereBetween('payment_date', [$startDate, $endDate]);
         }
+        if ($search !== '') {
+            $salesQuery->whereHas('buyer', function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('buyer_code', 'like', "%{$search}%")
+                  ->orWhere('phone', 'like', "%{$search}%");
+            });
+            $paymentsQuery->whereHas('buyer', function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('buyer_code', 'like', "%{$search}%")
+                  ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
 
         $sales = $salesQuery->get()->map(fn($s) => [
             'id' => 'sale-' . $s->id,
             'date' => $s->sale_date,
             'buyer_name' => $s->buyer->name ?? '-',
+            'buyer_code' => $s->buyer->buyer_code ?? '',
             'buyer_id' => $s->buyer_id,
             'type' => 'Milk Sale',
             'reference' => $s->sale_number,
@@ -474,6 +488,7 @@ class MilkSaleApiController extends Controller
                 'id' => 'pay-' . $p->id,
                 'date' => $p->payment_date,
                 'buyer_name' => $p->buyer->name ?? '-',
+                'buyer_code' => $p->buyer->buyer_code ?? '',
                 'buyer_id' => $p->buyer_id,
                 'type' => $isReceived ? 'Received Amount' : 'Paid Amount',
                 'reference' => $p->receipt_number,
@@ -531,6 +546,46 @@ class MilkSaleApiController extends Controller
         return response()->json(['success' => true, 'message' => "Payment #{$receiptNum} recorded.", 'data' => $payment], 201);
     }
 
+    public function buyersBill(Request $request, $id)
+    {
+        $buyer = Buyer::find($id);
+        if (!$buyer) {
+            return response()->json(['success' => false, 'message' => 'Buyer not found.'], 404);
+        }
+        $buyer->recalculateBalance();
+
+        $startDate = $request->get('start_date') ?: now()->startOfMonth()->format('Y-m-d');
+        $endDate = $request->get('end_date') ?: now()->format('Y-m-d');
+
+        $sales = MilkSale::where('buyer_id', $buyer->id)
+            ->whereBetween('sale_date', [$startDate, $endDate])
+            ->latest('sale_date')
+            ->get();
+
+        $payments = BuyerPayment::where('buyer_id', $buyer->id)
+            ->whereBetween('payment_date', [$startDate, $endDate])
+            ->latest('payment_date')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'buyer' => $buyer,
+                'sales' => $sales,
+                'payments' => $payments,
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'summary' => [
+                    'total_milk_liters' => round((float) $sales->sum('quantity_liters'), 2),
+                    'total_milk_amount' => round((float) $sales->sum('total_amount'), 2),
+                    'total_paid_on_sales' => round((float) $sales->sum('paid_amount'), 2),
+                    'total_payments_received' => round((float) $payments->where('type', 'received')->sum('amount'), 2),
+                    'net_receivable' => round((float) $buyer->current_balance, 2),
+                ],
+            ],
+        ]);
+    }
+
     /*
     |--------------------------------------------------------------------------
     | BUYER INVOICES
@@ -546,19 +601,43 @@ class MilkSaleApiController extends Controller
         if ($request->filled('buyer_id')) {
             $query->where('buyer_id', $request->buyer_id);
         }
+        if ($request->filled('buyer_search')) {
+            $bs = trim((string) $request->buyer_search);
+            $query->whereHas('buyer', function ($q) use ($bs) {
+                $q->where('name', 'like', "%{$bs}%")
+                  ->orWhere('buyer_code', 'like', "%{$bs}%")
+                  ->orWhere('phone', 'like', "%{$bs}%");
+            });
+        }
+        if ($request->filled('invoice_search')) {
+            $is = trim((string) $request->invoice_search);
+            $query->where('invoice_number', 'like', "%{$is}%");
+        }
         if ($request->filled('start_date') && $request->filled('end_date')) {
             $query->whereDate('period_start', '>=', $request->start_date)
                   ->whereDate('period_end', '<=', $request->end_date);
         }
+
+        $allMatching = (clone $query)->get();
         $invoices = $query->latest('id')->paginate((int) $request->get('per_page', 30));
 
         return response()->json([
             'success' => true,
             'data' => $invoices,
+            'buyers' => Buyer::where('status', 'active')->orderBy('name')->get(['id', 'buyer_code', 'name']),
             'counts' => [
                 'pending' => BuyerInvoice::where('status', 'pending')->count(),
                 'generated' => BuyerInvoice::where('status', 'generated')->count(),
                 'settled' => BuyerInvoice::where('status', 'settled')->count(),
+            ],
+            'summary' => [
+                'total_quantity' => round((float) $allMatching->sum('total_quantity'), 2),
+                'total_milk_amount' => round((float) $allMatching->sum('milk_amount'), 2),
+                'total_other_charges' => round((float) $allMatching->sum('other_charges'), 2),
+                'total_cash_received' => round((float) $allMatching->sum('cash_received'), 2),
+                'total_discount' => round((float) $allMatching->sum('discount_amount'), 2),
+                'total_previous_balance' => round((float) $allMatching->sum('previous_balance'), 2),
+                'total_net_receivable' => round((float) $allMatching->sum('net_receivable'), 2),
             ],
         ]);
     }
@@ -690,5 +769,55 @@ class MilkSaleApiController extends Controller
         }
         $invoice->delete();
         return response()->json(['success' => true, 'message' => "Pending draft invoice deleted."]);
+    }
+
+    public function salesReport(Request $request)
+    {
+        $startDate = $request->get('start_date') ?: now()->subDays(7)->format('Y-m-d');
+        $endDate = $request->get('end_date') ?: now()->format('Y-m-d');
+        $centerId = $request->get('center_id');
+        $shift = $request->get('shift', 'all');
+        $milkType = $request->get('milk_type', 'all');
+
+        $query = MilkSale::with('buyer')
+            ->whereBetween('sale_date', [$startDate, $endDate]);
+
+        if (!empty($centerId) && Schema::hasColumn('milk_sales', 'collection_center_id')) {
+            $query->where('collection_center_id', $centerId);
+        }
+        if (!empty($shift) && $shift !== 'all') {
+            $query->where('shift', $shift);
+        }
+        if (!empty($milkType) && $milkType !== 'all') {
+            $query->where('milk_type', $milkType);
+        }
+
+        $all = (clone $query)->orderByDesc('sale_date')->orderByDesc('id')->get();
+        $morning = $all->where('shift', 'morning');
+        $evening = $all->where('shift', 'evening');
+        $centers = class_exists(\App\Models\CollectionCenter::class)
+            ? \App\Models\CollectionCenter::orderBy('name')->get(['id', 'name'])
+            : [];
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'centers' => $centers,
+                'sales' => $all,
+                'summary' => [
+                    'total_liters' => round((float) $all->sum('quantity_liters'), 2),
+                    'morning_liters' => round((float) $morning->sum('quantity_liters'), 2),
+                    'morning_count' => $morning->count(),
+                    'evening_liters' => round((float) $evening->sum('quantity_liters'), 2),
+                    'evening_count' => $evening->count(),
+                    'avg_fat' => round((float) ($all->avg('fat_percentage') ?? 0), 2),
+                    'avg_snf' => round((float) ($all->avg('snf_percentage') ?? 0), 2),
+                    'total_amount' => round((float) $all->sum('total_amount'), 2),
+                    'total_balance' => round((float) $all->sum('balance_amount'), 2),
+                ],
+            ],
+        ]);
     }
 }

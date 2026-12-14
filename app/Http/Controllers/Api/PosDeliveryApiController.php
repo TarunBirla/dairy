@@ -17,6 +17,7 @@ use App\Models\PosOrderItem;
 use App\Models\PosCounter;
 use App\Models\CounterCashbook;
 use App\Models\Product;
+use App\Models\Category;
 use App\Models\ProductSale;
 use App\Models\MilkCollection;
 use App\Models\MilkSale;
@@ -151,33 +152,175 @@ class PosDeliveryApiController extends Controller
 
     public function posTerminal()
     {
-        $products = Product::where('allow_counter_sales', true)->where('status', 'active')->orderBy('name')->get();
+        $products = Product::with('category')
+            ->where('status', 'active')
+            ->where('in_stock', true)
+            ->orderBy('name')
+            ->get();
+        $categories = Category::orderBy('name')->get();
         $customers = Customer::where('status', 'active')->orderBy('name')->get();
         $counters = PosCounter::all();
 
         return response()->json([
             'success' => true,
-            'data' => ['products' => $products, 'customers' => $customers, 'counters' => $counters],
+            'data' => [
+                'products' => $products,
+                'categories' => $categories,
+                'customers' => $customers,
+                'counters' => $counters,
+            ],
+        ]);
+    }
+
+    public function posHub(Request $request)
+    {
+        $salesFilter = $request->input('sales_filter', 'last_7_days');
+        $chartLabels = [];
+        $chartValues = [];
+
+        if ($salesFilter === 'this_month') {
+            $startDate = Carbon::now()->startOfMonth();
+            $endDate = Carbon::now()->endOfMonth();
+            $periodOrders = PosOrder::whereBetween('created_at', [$startDate, $endDate])->get();
+            $overallSalesTotal = $periodOrders->sum('grand_total');
+            $daysInMonth = Carbon::now()->daysInMonth;
+            for ($d = 1; $d <= $daysInMonth; $d++) {
+                $dt = Carbon::now()->day($d);
+                $chartLabels[] = $dt->format('d/m');
+                $chartValues[] = (float) $periodOrders->filter(fn ($o) => $o->created_at->isSameDay($dt))->sum('grand_total');
+            }
+        } elseif ($salesFilter === 'last_6_months') {
+            $startDate = Carbon::now()->subMonths(5)->startOfMonth();
+            $periodOrders = PosOrder::where('created_at', '>=', $startDate)->get();
+            $overallSalesTotal = $periodOrders->sum('grand_total');
+            for ($m = 5; $m >= 0; $m--) {
+                $dt = Carbon::now()->subMonths($m);
+                $chartLabels[] = $dt->format('M Y');
+                $chartValues[] = (float) $periodOrders->filter(fn ($o) => $o->created_at->format('Y-m') === $dt->format('Y-m'))->sum('grand_total');
+            }
+        } elseif ($salesFilter === 'year_2026') {
+            $year = 2026;
+            $periodOrders = PosOrder::whereYear('created_at', $year)->get();
+            $overallSalesTotal = $periodOrders->sum('grand_total');
+            for ($m = 1; $m <= 12; $m++) {
+                $dt = Carbon::create($year, $m, 1);
+                $chartLabels[] = $dt->format('M');
+                $chartValues[] = (float) $periodOrders->filter(fn ($o) => (int) $o->created_at->year === $year && (int) $o->created_at->month === $m)->sum('grand_total');
+            }
+        } else {
+            $salesFilter = 'last_7_days';
+            $startDate = Carbon::today()->subDays(6)->startOfDay();
+            $periodOrders = PosOrder::where('created_at', '>=', $startDate)->get();
+            $overallSalesTotal = $periodOrders->sum('grand_total');
+            for ($i = 6; $i >= 0; $i--) {
+                $dt = Carbon::today()->subDays($i);
+                $chartLabels[] = $dt->format('d/m');
+                $chartValues[] = (float) $periodOrders->filter(fn ($o) => $o->created_at->isSameDay($dt))->sum('grand_total');
+            }
+        }
+
+        $mixFilter = $request->input('mix_filter', 'today');
+        $orderItems = PosOrderItem::with('product')
+            ->whereHas('order', function ($q) use ($mixFilter) {
+                if ($mixFilter === 'yesterday') {
+                    $q->whereDate('created_at', Carbon::yesterday());
+                } elseif ($mixFilter === 'this_week') {
+                    $q->whereBetween('created_at', [Carbon::now()->startOfWeek(), Carbon::now()->endOfWeek()]);
+                } elseif ($mixFilter === 'last_week') {
+                    $q->whereBetween('created_at', [Carbon::now()->subWeek()->startOfWeek(), Carbon::now()->subWeek()->endOfWeek()]);
+                } elseif ($mixFilter === 'this_month') {
+                    $q->whereMonth('created_at', Carbon::now()->month)->whereYear('created_at', Carbon::now()->year);
+                } elseif ($mixFilter === 'last_3_months') {
+                    $q->where('created_at', '>=', Carbon::now()->subMonths(3)->startOfDay());
+                } elseif ($mixFilter === 'last_6_months') {
+                    $q->where('created_at', '>=', Carbon::now()->subMonths(6)->startOfDay());
+                } elseif ($mixFilter === 'year_2026') {
+                    $q->whereYear('created_at', 2026);
+                } else {
+                    $q->whereDate('created_at', Carbon::today());
+                }
+            })->get();
+
+        $mixTotalAmount = (float) $orderItems->sum('total_price');
+        $productGroups = $orderItems->groupBy(fn ($item) => $item->product ? $item->product->name : 'Other Item')
+            ->map(fn ($items, $name) => [
+                'name' => $name,
+                'amount' => round((float) $items->sum('total_price'), 2),
+                'quantity' => (float) $items->sum('quantity'),
+            ])
+            ->sortByDesc('amount')
+            ->values();
+
+        $colors = ['#38bdf8', '#1e40af', '#67e8f9', '#a5f3fc', '#14b8a6', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
+        $mixLegend = [];
+        foreach ($productGroups as $idx => $pg) {
+            $mixLegend[] = [
+                'name' => $pg['name'],
+                'amount' => $pg['amount'],
+                'quantity' => $pg['quantity'],
+                'color' => $colors[$idx % count($colors)],
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'sales_filter' => $salesFilter,
+                'overall_sales_total' => round((float) $overallSalesTotal, 2),
+                'chart_labels' => $chartLabels,
+                'chart_values' => $chartValues,
+                'mix_filter' => $mixFilter,
+                'mix_total_amount' => round($mixTotalAmount, 2),
+                'mix_legend' => $mixLegend,
+            ],
         ]);
     }
 
     public function posOrdersIndex(Request $request)
     {
-        $query = PosOrder::with(['customer', 'items.product', 'operator']);
-        if ($request->filled('date')) $query->whereDate('created_at', $request->date);
-        if ($request->filled('payment_mode') && $request->payment_mode !== 'all') $query->where('payment_mode', $request->payment_mode);
+        $query = PosOrder::with(['customer', 'items.product', 'operator', 'counter']);
+        if ($request->filled('date')) {
+            $query->whereDate('created_at', $request->date);
+        }
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+        if ($startDate && $endDate) {
+            $query->whereBetween('created_at', [
+                Carbon::parse($startDate)->startOfDay(),
+                Carbon::parse($endDate)->endOfDay(),
+            ]);
+        } elseif ($startDate) {
+            $query->whereDate('created_at', '>=', $startDate);
+        } elseif ($endDate) {
+            $query->whereDate('created_at', '<=', $endDate);
+        }
+        if ($request->filled('payment_mode') && $request->payment_mode !== 'all') {
+            $query->where('payment_mode', $request->payment_mode);
+        }
         if ($request->filled('search')) {
             $s = trim($request->search);
-            $query->where(fn($q) => $q->where('order_number', 'like', "%{$s}%")->orWhere('customer_name', 'like', "%{$s}%")->orWhere('customer_phone', 'like', "%{$s}%"));
+            $query->where(fn ($q) => $q->where('order_number', 'like', "%{$s}%")->orWhere('customer_name', 'like', "%{$s}%")->orWhere('customer_phone', 'like', "%{$s}%"));
         }
 
         $todaySales = (float) PosOrder::whereDate('created_at', Carbon::today())->sum('grand_total');
-        $orders = $query->latest()->paginate((int) $request->get('per_page', 30));
+        $filteredTotal = (float) (clone $query)->sum('grand_total');
+        $filteredCount = (int) (clone $query)->count();
+        $byMode = (clone $query)
+            ->selectRaw('payment_mode, count(*) as count, sum(grand_total) as total')
+            ->groupBy('payment_mode')
+            ->get();
+
+        $orders = $query->latest()->paginate((int) $request->get('per_page', 25));
 
         return response()->json([
             'success' => true,
             'data' => $orders,
-            'summary' => ['today_sales' => round($todaySales, 2)],
+            'summary' => [
+                'today_sales' => round($todaySales, 2),
+                'total_amount' => round($filteredTotal, 2),
+                'total_sales' => $filteredCount,
+                'by_mode' => $byMode,
+            ],
         ]);
     }
 
@@ -192,9 +335,10 @@ class PosDeliveryApiController extends Controller
             'counter_id' => 'nullable|exists:pos_counters,id',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity' => 'required|numeric|min:0.1',
+            'items.*.quantity' => 'required|numeric|min:0.01',
             'items.*.unit_price' => 'required|numeric|min:0',
             'discount_amount' => 'nullable|numeric|min:0',
+            'sale_date' => 'nullable|date',
             'notes' => 'nullable|string',
         ]);
 
@@ -273,13 +417,29 @@ class PosDeliveryApiController extends Controller
         $order = PosOrder::with('items')->findOrFail($id);
         foreach ($order->items as $item) {
             if ($prod = Product::find($item->product_id)) {
-                $prod->update(['current_stock' => (float) $prod->current_stock + (float) $item->quantity, 'in_stock' => true]);
+                $newStock = (float) $prod->current_stock + (float) $item->quantity;
+                $prod->update(['current_stock' => $newStock, 'in_stock' => true]);
+                InventoryTransaction::create([
+                    'product_id' => $prod->id,
+                    'transaction_type' => 'adjustment_add',
+                    'quantity' => $item->quantity,
+                    'balance_after' => $newStock,
+                    'reference_type' => 'pos_order_cancelled',
+                    'reference_id' => $order->id,
+                    'recorded_by' => Auth::id(),
+                    'notes' => "Stock restored upon deleting POS bill #{$order->order_number} (API)",
+                ]);
+            }
+        }
+        if ($order->payment_mode === 'credit' && $order->customer_id) {
+            if ($customer = Customer::find($order->customer_id)) {
+                $customer->decrement('current_balance', $order->grand_total);
             }
         }
         $num = $order->order_number;
         $order->items()->delete();
         $order->delete();
-        return response()->json(['success' => true, 'message' => "POS Order #{$num} deleted."]);
+        return response()->json(['success' => true, 'message' => "Counter sale #{$num} deleted and product stock restored."]);
     }
 
     public function posCashbook()
@@ -318,6 +478,7 @@ class PosDeliveryApiController extends Controller
             'cash_sales' => 'nullable|numeric|min:0',
             'cash_expenses' => 'nullable|numeric|min:0',
             'actual_counted_cash' => 'nullable|numeric|min:0',
+            'denominations' => 'nullable|array',
             'notes' => 'nullable|string',
         ]);
         $today = Carbon::today();
@@ -331,6 +492,7 @@ class PosDeliveryApiController extends Controller
             'closing_cash' => $closing,
             'actual_counted_cash' => $counted,
             'variance' => $counted - $closing,
+            'denominations' => $validated['denominations'] ?? null,
             'status' => 'closed',
             'notes' => $validated['notes'] ?? null,
             'operator_id' => Auth::id(),
@@ -350,19 +512,42 @@ class PosDeliveryApiController extends Controller
         $query = Customer::with(['route', 'groups']);
         if ($request->filled('search')) {
             $s = trim($request->search);
-            $query->where(fn($q) => $q->where('name', 'like', "%{$s}%")->orWhere('customer_code', 'like', "%{$s}%")->orWhere('phone', 'like', "%{$s}%"));
+            $query->where(fn ($q) => $q->where('name', 'like', "%{$s}%")->orWhere('customer_code', 'like', "%{$s}%")->orWhere('phone', 'like', "%{$s}%")->orWhere('locality', 'like', "%{$s}%"));
         }
-        if ($request->filled('status') && $request->status !== 'all') $query->where('status', $request->status);
-        if ($request->filled('route_id')) $query->where('route_id', $request->route_id);
+        if ($request->filled('category')) {
+            $query->where('category', $request->category);
+        }
+        if ($request->filled('status') && $request->status !== 'all') {
+            $query->where('status', $request->status);
+        }
+        if ($request->filled('route_id')) {
+            $query->where('route_id', $request->route_id);
+        }
 
-        $customers = $query->orderBy('name')->paginate((int) $request->get('per_page', 30));
+        $totalCustomers = Customer::count();
+        $activeSubUsers = Subscription::where('status', 'active')->distinct('customer_id')->count('customer_id');
+        if ($activeSubUsers === 0) {
+            $activeSubUsers = Customer::where('status', 'active')->count();
+        }
+        $outstandingDues = (float) Customer::sum('current_balance');
+        $lastId = (int) (Customer::max('id') ?? 200);
+        $nextCode = 'CUST-' . ($lastId + 201);
+
+        $customers = $query->orderBy('name')->paginate((int) $request->get('per_page', 25));
         return response()->json([
             'success' => true,
             'data' => $customers,
+            'summary' => [
+                'total_customers' => $totalCustomers,
+                'active_subscription_users' => $activeSubUsers,
+                'outstanding_dues' => round($outstandingDues, 2),
+            ],
             'meta' => [
-                'routes' => DeliveryRoute::where('status', 'active')->orderBy('name')->get(),
+                'next_code' => $nextCode,
+                'routes' => DeliveryRoute::with('deliveryBoy')->where('status', 'active')->orderBy('name')->get(),
                 'groups' => CustomerGroup::orderBy('name')->get(),
-                'products' => Product::where('status', 'active')->orderBy('name')->get(),
+                'products' => $allProducts = Product::where('status', 'active')->orderBy('name')->get(),
+                'bottle_products' => $allProducts->filter(fn ($p) => method_exists($p, 'isBottleProduct') ? $p->isBottleProduct() : stripos((string) $p->unit, 'bottle') !== false)->values(),
             ],
         ]);
     }
@@ -374,6 +559,7 @@ class PosDeliveryApiController extends Controller
             'name' => 'required|string|max:255',
             'phone' => 'required|string|max:20',
             'email' => 'nullable|email',
+            'password' => 'nullable|string|min:4|max:100',
             'address' => 'required|string',
             'locality' => 'nullable|string',
             'route_id' => 'nullable|exists:delivery_routes,id',
@@ -382,6 +568,9 @@ class PosDeliveryApiController extends Controller
             'account_type' => 'nullable|string',
             'credit_limit' => 'nullable|numeric|min:0',
             'opening_balance' => 'nullable|numeric',
+            'min_balance' => 'nullable|numeric',
+            'stop_delivery_on_min_balance' => 'nullable|boolean',
+            'delivery_instructions' => 'nullable|string',
             'status' => 'nullable|in:active,paused,inactive,blocked',
         ]);
 
@@ -389,9 +578,14 @@ class PosDeliveryApiController extends Controller
         $validated['billing_period'] = $validated['billing_period'] ?? 'monthly';
         $validated['account_type'] = $validated['account_type'] ?? 'postpaid';
         $validated['credit_limit'] = $validated['credit_limit'] ?? 0;
+        $validated['min_balance'] = $request->input('min_balance', 0) ?? 0;
+        $validated['stop_delivery_on_min_balance'] = $request->boolean('stop_delivery_on_min_balance');
         $validated['current_balance'] = $request->input('opening_balance', 0) ?? 0;
 
         $customer = Customer::create($validated);
+        if ($request->filled('password') && method_exists($customer, 'syncLoginPassword')) {
+            $customer->syncLoginPassword($request->input('password'));
+        }
         CustomerAddress::create([
             'customer_id' => $customer->id,
             'address_type' => 'home',
@@ -400,6 +594,67 @@ class PosDeliveryApiController extends Controller
             'is_default' => true,
         ]);
         BottleTracking::create(['customer_id' => $customer->id, 'issued_count' => 0, 'returned_count' => 0, 'balance_bottles' => 0]);
+
+        if ($request->has('group_ids') && is_array($request->group_ids)) {
+            $customer->groups()->sync($request->input('group_ids', []));
+        }
+
+        if ($request->filled('special_product_id')) {
+            if ($spProduct = Product::find($request->special_product_id)) {
+                $rateType = $request->input('special_rate_type', 'variable');
+                $delta = (float) $request->input('special_delta_amount', 0);
+                $fixedPrice = (float) $request->input('special_price', $spProduct->price);
+                $specialPrice = ($rateType === 'variable') ? max(0, $spProduct->price + $delta) : $fixedPrice;
+                \App\Models\CustomerSpecialRate::create([
+                    'customer_id' => $customer->id,
+                    'product_id' => $spProduct->id,
+                    'rate_type' => $rateType,
+                    'delta_amount' => $delta,
+                    'special_price' => $specialPrice,
+                    'is_active' => true,
+                ]);
+            }
+        }
+
+        if ($request->has('bottles') && is_array($request->bottles)) {
+            foreach ($request->input('bottles', []) as $prodId => $count) {
+                if ((int) $count > 0) {
+                    \App\Models\CustomerBottleOpening::create([
+                        'customer_id' => $customer->id,
+                        'product_id' => $prodId,
+                        'opening_count' => (int) $count,
+                        'is_locked' => true,
+                    ]);
+                }
+            }
+        }
+
+        if ($request->has('schedules') && is_array($request->schedules)) {
+            foreach ($request->schedules as $sched) {
+                if (!empty($sched['product_id']) && !empty($sched['quantity']) && (float) $sched['quantity'] > 0) {
+                    if ($prod = Product::find($sched['product_id'])) {
+                        $stopOnDate = !empty($sched['stop_on_date']);
+                        $endDate = ($stopOnDate && !empty($sched['end_date'])) ? $sched['end_date'] : null;
+                        $frequency = $sched['frequency'] ?? 'daily';
+                        $customDays = in_array($frequency, ['weekdays', 'custom_days']) ? ($sched['custom_days'] ?? ['mon', 'tue', 'wed', 'thu', 'fri']) : null;
+                        Subscription::create([
+                            'subscription_code' => 'SUB-' . strtoupper(uniqid()),
+                            'customer_id' => $customer->id,
+                            'product_id' => $prod->id,
+                            'route_id' => $customer->route_id,
+                            'quantity' => $sched['quantity'],
+                            'frequency' => $frequency,
+                            'custom_days' => $customDays,
+                            'shift' => $sched['shift'] ?? 'morning',
+                            'unit_price' => $prod->subscription_price ?? $prod->price,
+                            'start_date' => $sched['start_date'] ?? now()->toDateString(),
+                            'end_date' => $endDate,
+                            'status' => 'active',
+                        ]);
+                    }
+                }
+            }
+        }
 
         return response()->json(['success' => true, 'message' => "Customer {$customer->name} created.", 'data' => $customer->load('route')], 201);
     }
@@ -460,14 +715,23 @@ class PosDeliveryApiController extends Controller
 
     public function invoicesIndex(Request $request)
     {
-        $query = Invoice::with('customer');
+        $query = Invoice::with(['customer', 'items.product']);
         if ($request->filled('customer_id')) $query->where('customer_id', $request->customer_id);
         if ($request->filled('status') && $request->status !== 'all') $query->where('status', $request->status);
         $invoices = $query->latest()->paginate((int) $request->get('per_page', 30));
 
+        $totalInvoiced = (float) Invoice::sum('total_amount');
+        $paymentsCollected = (float) Invoice::sum('paid_amount');
+        $pendingOutstanding = (float) Invoice::sum('balance_due');
+
         return response()->json([
             'success' => true,
             'data' => $invoices,
+            'summary' => [
+                'total_invoiced' => round($totalInvoiced, 2),
+                'payments_collected' => round($paymentsCollected, 2),
+                'pending_outstanding' => round($pendingOutstanding, 2),
+            ],
             'meta' => ['customers' => Customer::where('status', 'active')->orderBy('name')->get()],
         ]);
     }
@@ -624,6 +888,10 @@ class PosDeliveryApiController extends Controller
         $query = DailyDelivery::with(['customer.vacations', 'customer.groups', 'product', 'route'])
             ->whereDate('delivery_date', $date)->where('shift', $shift);
         if ($request->filled('route_id')) $query->where('route_id', $request->route_id);
+        if ($request->filled('group_id')) {
+            $gId = $request->group_id;
+            $query->whereHas('customer.groups', fn($gq) => $gq->where('customer_groups.id', $gId));
+        }
         if ($request->filled('delivery_boy_id')) $query->where('delivery_boy_id', $request->delivery_boy_id);
 
         $user = Auth::user();
@@ -649,6 +917,7 @@ class PosDeliveryApiController extends Controller
                     'current_balance' => (float) ($c->current_balance ?? 0),
                     'route_id' => $c->route_id,
                     'route_name' => $c->route->name ?? '',
+                    'group_ids' => $c->groups ? $c->groups->pluck('id')->values()->all() : [],
                     'is_on_vacation' => $isVac,
                     'items' => [],
                     'status' => 'pending',
@@ -692,7 +961,9 @@ class PosDeliveryApiController extends Controller
                     'cash_collected' => round((float) $deliveries->sum('cash_collected'), 2),
                     'total_quantity' => round((float) $deliveries->sum('quantity'), 2),
                 ],
-                'routes' => DeliveryRoute::where('status', 'active')->get(),
+                'routes' => DeliveryRoute::where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']),
+                'groups' => CustomerGroup::orderBy('name')->get(['id', 'name']),
+                'delivery_boys' => User::where('role', User::ROLE_DELIVERY_BOY)->orderBy('name')->get(['id', 'name', 'phone']),
                 'products' => Product::where('status', 'active')->select('id', 'name', 'unit', 'price', 'subscription_price')->get(),
             ],
         ]);
@@ -975,10 +1246,100 @@ class PosDeliveryApiController extends Controller
 
     public function vacationsIndex(Request $request)
     {
-        $vacations = CustomerVacation::with('customer')->latest()->paginate((int) $request->get('per_page', 30));
+        $today = Carbon::today();
+        $quickRange = $request->get('quick_range', 'today');
+
+        if ($request->filled('from_date') && $request->filled('to_date')) {
+            $fromDate = Carbon::parse($request->from_date);
+            $toDate = Carbon::parse($request->to_date);
+        } else {
+            switch ($quickRange) {
+                case 'tomorrow':
+                    $fromDate = $today->copy()->addDay();
+                    $toDate = $today->copy()->addDay();
+                    break;
+                case 'this_week':
+                    $fromDate = $today->copy()->startOfWeek();
+                    $toDate = $today->copy()->endOfWeek();
+                    break;
+                case 'this_month':
+                    $fromDate = $today->copy()->startOfMonth();
+                    $toDate = $today->copy()->endOfMonth();
+                    break;
+                case 'next_30_days':
+                    $fromDate = $today->copy();
+                    $toDate = $today->copy()->addDays(30);
+                    break;
+                case 'today':
+                default:
+                    $fromDate = $today->copy();
+                    $toDate = $today->copy();
+                    break;
+            }
+        }
+
+        $query = CustomerVacation::with('customer')->where('status', 'active');
+        if ($request->filled('customer_id')) {
+            $query->where('customer_id', $request->customer_id);
+        }
+        $f = $fromDate->toDateString();
+        $t = $toDate->toDateString();
+        $query->where(function ($q) use ($f, $t) {
+            $q->whereBetween('from_date', [$f, $t])
+                ->orWhereBetween('to_date', [$f, $t])
+                ->orWhere(fn ($sub) => $sub->where('from_date', '<=', $f)->where('to_date', '>=', $t));
+        });
+
+        $activeRange = (clone $query)->get();
+        $totalDays = 0;
+        $uniqueCustomerIds = [];
+        foreach ($activeRange as $v) {
+            $totalDays += (int) ($v->days_count ?? (Carbon::parse($v->from_date)->diffInDays(Carbon::parse($v->to_date)) + 1));
+            $uniqueCustomerIds[$v->customer_id] = true;
+        }
+
+        $onVacationToday = CustomerVacation::where('status', 'active')
+            ->whereDate('from_date', '<=', $today->toDateString())
+            ->whereDate('to_date', '>=', $today->toDateString())
+            ->distinct('customer_id')
+            ->count('customer_id');
+
+        $upcomingCount = CustomerVacation::where('status', 'active')
+            ->whereDate('from_date', '>', $today->toDateString())
+            ->count();
+
+        $calMonth = $request->filled('cal_month') ? Carbon::parse($request->cal_month . '-01') : $today->copy();
+        $mStart = $calMonth->copy()->startOfMonth()->toDateString();
+        $mEnd = $calMonth->copy()->endOfMonth()->toDateString();
+        $monthVacations = CustomerVacation::where('status', 'active')
+            ->where(fn ($q) => $q->whereBetween('from_date', [$mStart, $mEnd])
+                ->orWhereBetween('to_date', [$mStart, $mEnd])
+                ->orWhere(fn ($sub) => $sub->where('from_date', '<=', $mStart)->where('to_date', '>=', $mEnd)))
+            ->get();
+
+        $calendarDates = [];
+        foreach ($monthVacations as $mv) {
+            $curr = Carbon::parse($mv->from_date);
+            $end = Carbon::parse($mv->to_date);
+            while ($curr->lte($end)) {
+                $calendarDates[$curr->toDateString()] = true;
+                $curr->addDay();
+            }
+        }
+
+        $vacations = $query->orderBy('from_date', 'desc')->paginate((int) $request->get('per_page', 30));
         return response()->json([
             'success' => true,
             'data' => $vacations,
+            'summary' => [
+                'total_days' => $totalDays,
+                'unique_customers' => count($uniqueCustomerIds),
+                'on_vacation_today' => $onVacationToday,
+                'upcoming' => $upcomingCount,
+                'from_date' => $f,
+                'to_date' => $t,
+                'calendar_dates' => array_keys($calendarDates),
+            ],
             'meta' => ['customers' => Customer::where('status', 'active')->orderBy('name')->get()],
         ]);
     }
@@ -993,18 +1354,61 @@ class PosDeliveryApiController extends Controller
             'reason' => 'nullable|string|max:255',
         ]);
         $vacation = CustomerVacation::create(array_merge($validated, [
-            'reason' => $validated['reason'] ?? 'Customer Leave',
+            'reason' => $validated['reason'] ?: 'Not available / Leave',
             'added_by' => Auth::user()?->role === 'customer' ? 'Customer' : 'Admin',
             'status' => 'active',
         ]));
+
+        $deliveriesQuery = DailyDelivery::where('customer_id', $validated['customer_id'])
+            ->whereBetween('delivery_date', [$validated['from_date'], $validated['to_date']])
+            ->where('status', 'pending');
+        if ($validated['shift'] !== 'full_day') {
+            $deliveriesQuery->where('shift', $validated['shift']);
+        }
+        $deliveriesQuery->update([
+            'status' => 'skipped',
+            'failure_reason' => 'On Vacation: ' . ($validated['reason'] ?: 'Customer on leave'),
+        ]);
 
         return response()->json(['success' => true, 'message' => 'Vacation scheduled.', 'data' => $vacation->load('customer')], 201);
     }
 
     public function vacationsDestroy($id)
     {
-        CustomerVacation::findOrFail($id)->delete();
+        $vacation = CustomerVacation::findOrFail($id);
+        DailyDelivery::where('customer_id', $vacation->customer_id)
+            ->whereBetween('delivery_date', [Carbon::parse($vacation->from_date)->toDateString(), Carbon::parse($vacation->to_date)->toDateString()])
+            ->where('status', 'skipped')
+            ->where('delivery_date', '>=', now()->toDateString())
+            ->where('failure_reason', 'like', '%On Vacation%')
+            ->update(['status' => 'pending', 'failure_reason' => null]);
+        $vacation->delete();
         return response()->json(['success' => true, 'message' => 'Vacation cancelled.']);
+    }
+
+    public function vacationsCancelRange(Request $request)
+    {
+        $validated = $request->validate([
+            'from_date' => 'required|date',
+            'to_date' => 'required|date|after_or_equal:from_date',
+            'customer_id' => 'nullable|exists:customers,id',
+        ]);
+        $query = CustomerVacation::where('status', 'active')
+            ->whereBetween('from_date', [$validated['from_date'], $validated['to_date']]);
+        if (!empty($validated['customer_id'])) {
+            $query->where('customer_id', $validated['customer_id']);
+        }
+        $vacations = $query->get();
+        foreach ($vacations as $v) {
+            DailyDelivery::where('customer_id', $v->customer_id)
+                ->whereBetween('delivery_date', [Carbon::parse($v->from_date)->toDateString(), Carbon::parse($v->to_date)->toDateString()])
+                ->where('status', 'skipped')
+                ->where('delivery_date', '>=', now()->toDateString())
+                ->where('failure_reason', 'like', '%On Vacation%')
+                ->update(['status' => 'pending', 'failure_reason' => null]);
+            $v->delete();
+        }
+        return response()->json(['success' => true, 'message' => "Cancelled {$vacations->count()} vacation records."]);
     }
 
     public function bookingsIndex()
@@ -1013,6 +1417,10 @@ class PosDeliveryApiController extends Controller
         return response()->json([
             'success' => true,
             'data' => $bookings,
+            'summary' => [
+                'total_bookings' => ProductBooking::count(),
+                'confirmed_count' => ProductBooking::where('status', 'confirmed')->count(),
+            ],
             'meta' => [
                 'products' => Product::where('status', 'active')->get(),
                 'customers' => Customer::where('status', 'active')->get(),
@@ -1048,14 +1456,41 @@ class PosDeliveryApiController extends Controller
     public function loadUnloadIndex(Request $request)
     {
         $query = ProductLoad::with('items');
-        if ($request->filled('load_type')) $query->where('load_type', $request->load_type);
-        $loads = $query->latest()->paginate(30);
+        if ($request->filled('load_type')) {
+            $query->where('load_type', $request->load_type);
+        }
+        if ($request->filled('search')) {
+            $search = trim($request->search);
+            $query->where(function ($q) use ($search) {
+                $q->where('delivery_person_name', 'like', "%{$search}%")
+                  ->orWhere('delivery_person_phone', 'like', "%{$search}%")
+                  ->orWhereHas('items', function ($iq) use ($search) {
+                      $iq->where('product_name', 'like', "%{$search}%");
+                  });
+            });
+        }
+        if ($request->filled('from_date')) {
+            $query->whereDate('date', '>=', $request->from_date);
+        }
+        if ($request->filled('to_date')) {
+            $query->whereDate('date', '<=', $request->to_date);
+        }
+        if ($request->filled('shift') && strtolower($request->shift) !== 'all') {
+            $query->where('shift', $request->shift);
+        }
+        $loads = $query->latest('id')->paginate(30);
+        $staff = User::whereIn('role', ['delivery_boy', 'staff', 'sales_operator', 'admin', 'dairy_admin', 'super_admin'])
+            ->orderBy('name')
+            ->get(['id', 'name', 'phone']);
+        if ($staff->isEmpty()) {
+            $staff = User::orderBy('name')->take(20)->get(['id', 'name', 'phone']);
+        }
         return response()->json([
             'success' => true,
             'data' => $loads,
             'meta' => [
-                'products' => Product::where('status', 'active')->get(['id', 'name', 'unit']),
-                'staff' => User::whereIn('role', ['delivery_boy', 'staff', 'admin', 'dairy_admin'])->get(['id', 'name', 'phone']),
+                'products' => Product::where('status', 'active')->orWhereNull('status')->orderBy('name')->get(['id', 'name', 'unit']),
+                'staff' => $staff,
             ],
         ]);
     }
@@ -1105,11 +1540,91 @@ class PosDeliveryApiController extends Controller
         return response()->json(['success' => true, 'message' => 'Load record deleted.']);
     }
 
-    public function dispatchIndex()
+    public function dispatchIndex(Request $request)
     {
+        $query = MilkDispatch::query();
+
+        if ($request->filled('from_date') && $request->filled('to_date')) {
+            $from = $request->from_date;
+            $to = $request->to_date;
+            $query->where(function ($q) use ($from, $to) {
+                $q->whereBetween('challan_date', [$from, $to])
+                  ->orWhereBetween('from_date', [$from, $to])
+                  ->orWhereBetween('to_date', [$from, $to])
+                  ->orWhereBetween('dispatch_date', [$from, $to]);
+            });
+        } elseif ($request->filled('from_date')) {
+            $from = $request->from_date;
+            $query->where(function ($q) use ($from) {
+                $q->whereDate('challan_date', '>=', $from)
+                  ->orWhereDate('from_date', '>=', $from)
+                  ->orWhereDate('dispatch_date', '>=', $from);
+            });
+        } elseif ($request->filled('to_date')) {
+            $to = $request->to_date;
+            $query->where(function ($q) use ($to) {
+                $q->whereDate('challan_date', '<=', $to)
+                  ->orWhereDate('to_date', '<=', $to)
+                  ->orWhereDate('dispatch_date', '<=', $to);
+            });
+        }
+
+        if ($request->filled('shift') && strtolower($request->shift) !== 'all') {
+            $shift = strtolower(trim($request->shift));
+            $query->where(function ($q) use ($shift) {
+                $q->whereRaw('LOWER(from_shift) = ?', [$shift])
+                  ->orWhereRaw('LOWER(to_shift) = ?', [$shift])
+                  ->orWhereRaw('LOWER(shift) = ?', [$shift]);
+            });
+        }
+
+        if ($request->filled('drop_location')) {
+            $search = trim($request->drop_location);
+            $query->where(function ($q) use ($search) {
+                $q->where('drop_location', 'like', "%{$search}%")
+                  ->orWhere('route_name', 'like', "%{$search}%")
+                  ->orWhere('challan_number', 'like', "%{$search}%")
+                  ->orWhere('dispatch_number', 'like', "%{$search}%")
+                  ->orWhere('vehicle_number', 'like', "%{$search}%")
+                  ->orWhere('milk_type', 'like', "%{$search}%");
+            });
+        }
+
+        $totalDispatch = (clone $query)->count();
+        $totalQty = (clone $query)->sum('quantity_ltr');
+        if ($totalQty == 0) {
+            $totalQty = (clone $query)->sum('total_milk_quantity');
+        }
+        $totalAmount = (clone $query)->sum('amount');
+        $totalVehicles = (clone $query)
+            ->whereNotNull('vehicle_number')
+            ->where('vehicle_number', '!=', '')
+            ->distinct('vehicle_number')
+            ->count('vehicle_number');
+        if ($totalVehicles == 0 && $totalDispatch > 0) {
+            $totalVehicles = 1;
+        }
+
+        $routes = \App\Models\DeliveryRoute::where('status', 'active')->orderBy('name')->get(['id', 'name', 'code']);
+        if ($routes->isEmpty()) {
+            $routes = \App\Models\DeliveryRoute::orderBy('name')->get(['id', 'name', 'code']);
+        }
+        $vehicles = \App\Models\Vehicle::orderBy('vehicle_number')->get(['id', 'vehicle_number', 'driver_name']);
+
         return response()->json([
             'success' => true,
-            'data' => MilkDispatch::latest('dispatch_date')->latest('id')->paginate(30),
+            'data' => $query->latest('id')->paginate(30),
+            'summary' => [
+                'total_dispatch' => $totalDispatch,
+                'total_quantity' => (float) $totalQty,
+                'total_amount' => (float) $totalAmount,
+                'total_vehicles' => $totalVehicles,
+            ],
+            'meta' => [
+                'routes' => $routes,
+                'vehicles' => $vehicles,
+                'next_challan_no' => 'CH' . (MilkDispatch::count() + 101),
+            ],
         ]);
     }
 
@@ -1125,27 +1640,90 @@ class PosDeliveryApiController extends Controller
             'dispatch_type' => 'required|string|max:30',
             'drop_location' => 'nullable|string|max:191',
             'milk_type' => 'required|string|max:30',
+            'purchase_qty' => 'nullable|numeric|min:0',
+            'milk_quality' => 'nullable|string|max:30',
             'quantity_ltr' => 'required|numeric|min:0',
+            'prev_balance' => 'nullable|numeric',
+            'balance' => 'nullable|numeric',
+            'loss' => 'nullable|numeric',
             'fat' => 'nullable|numeric',
             'snf' => 'nullable|numeric',
             'clr' => 'nullable|numeric',
+            'can_number' => 'nullable|string|max:50',
+            'temperature' => 'nullable|numeric',
+            'acidity' => 'nullable|numeric',
             'amount' => 'nullable|numeric',
             'route_name' => 'nullable|string|max:191',
             'vehicle_number' => 'nullable|string|max:50',
+            'vehicle_in_time' => 'nullable|string|max:20',
+            'vehicle_out_time' => 'nullable|string|max:20',
             'seal_number' => 'nullable|string|max:50',
+            'chamber_number' => 'nullable|string|max:50',
+            'headload_kms' => 'nullable|numeric',
+            'difference' => 'nullable|numeric',
         ]);
 
         $dispatchNumber = 'DSP-' . date('Ymd') . '-' . sprintf('%03d', MilkDispatch::whereDate('created_at', Carbon::today())->count() + 1);
-        $dispatch = MilkDispatch::create(array_merge($validated, [
+        $base = array_merge($validated, [
             'dispatch_number' => $dispatchNumber,
             'dispatch_date' => $request->from_date,
             'shift' => strtolower($request->from_shift) === 'evening' ? 'evening' : 'morning',
             'total_milk_quantity' => $request->quantity_ltr,
-            'status' => 'delivered',
             'created_by' => Auth::id(),
-        ]));
+        ]);
+
+        try {
+            $dispatch = MilkDispatch::create(array_merge($base, ['status' => 'completed']));
+        } catch (\Throwable $e) {
+            $dispatch = MilkDispatch::create(array_merge($base, ['status' => 'delivered']));
+        }
 
         return response()->json(['success' => true, 'message' => "Milk Dispatch #{$dispatchNumber} created.", 'data' => $dispatch], 201);
+    }
+
+    public function dispatchUpdate(Request $request, $id)
+    {
+        $dispatch = MilkDispatch::findOrFail($id);
+        $validated = $request->validate([
+            'from_date' => 'required|date',
+            'from_shift' => 'required|string',
+            'to_date' => 'required|date',
+            'to_shift' => 'required|string',
+            'challan_date' => 'required|date',
+            'challan_number' => 'nullable|string|max:50',
+            'dispatch_type' => 'required|string|max:30',
+            'drop_location' => 'nullable|string|max:191',
+            'milk_type' => 'required|string|max:30',
+            'purchase_qty' => 'nullable|numeric|min:0',
+            'milk_quality' => 'nullable|string|max:30',
+            'quantity_ltr' => 'required|numeric|min:0',
+            'prev_balance' => 'nullable|numeric',
+            'balance' => 'nullable|numeric',
+            'loss' => 'nullable|numeric',
+            'fat' => 'nullable|numeric',
+            'snf' => 'nullable|numeric',
+            'clr' => 'nullable|numeric',
+            'can_number' => 'nullable|string|max:50',
+            'temperature' => 'nullable|numeric',
+            'acidity' => 'nullable|numeric',
+            'amount' => 'nullable|numeric',
+            'route_name' => 'nullable|string|max:191',
+            'vehicle_number' => 'nullable|string|max:50',
+            'vehicle_in_time' => 'nullable|string|max:20',
+            'vehicle_out_time' => 'nullable|string|max:20',
+            'seal_number' => 'nullable|string|max:50',
+            'chamber_number' => 'nullable|string|max:50',
+            'headload_kms' => 'nullable|numeric',
+            'difference' => 'nullable|numeric',
+        ]);
+
+        $dispatch->update(array_merge($validated, [
+            'dispatch_date' => $request->from_date,
+            'shift' => strtolower($request->from_shift) === 'evening' ? 'evening' : 'morning',
+            'total_milk_quantity' => $request->quantity_ltr,
+        ]));
+
+        return response()->json(['success' => true, 'message' => 'Dispatch updated.', 'data' => $dispatch]);
     }
 
     public function dispatchDestroy($id)

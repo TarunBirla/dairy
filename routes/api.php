@@ -158,6 +158,7 @@ $registerProcurementRoutes = function () {
         // Module B: Milk Sales & Buyers
         Route::get('/milk-sales', [MilkSaleApiController::class, 'index']);
         Route::post('/milk-sales', [MilkSaleApiController::class, 'store']);
+        Route::get('/milk-sales/report', [MilkSaleApiController::class, 'salesReport']);
         Route::post('/milk-sales/calculate-rate', [MilkSaleApiController::class, 'calculateRate']);
         Route::get('/milk-sales/rate-charts', [MilkSaleApiController::class, 'rateCharts']);
         Route::post('/milk-sales/rate-charts/set-default', [MilkSaleApiController::class, 'setDefaultRateChart']);
@@ -169,6 +170,7 @@ $registerProcurementRoutes = function () {
         Route::post('/buyers', [MilkSaleApiController::class, 'buyersStore']);
         Route::get('/buyers/khata', [MilkSaleApiController::class, 'buyersKhata']);
         Route::post('/buyers/payments', [MilkSaleApiController::class, 'buyersStorePayment']);
+        Route::get('/buyers/{id}/bill', [MilkSaleApiController::class, 'buyersBill']);
         Route::put('/buyers/{id}', [MilkSaleApiController::class, 'buyersUpdate']);
         Route::post('/buyers/{id}/toggle-status', [MilkSaleApiController::class, 'buyersToggleStatus']);
         Route::delete('/buyers/{id}', [MilkSaleApiController::class, 'buyersDestroy']);
@@ -195,6 +197,7 @@ $registerProcurementRoutes = function () {
             Route::get('/vehicle-advances', [FleetApiController::class, 'advancesIndex']);
             Route::post('/vehicle-advances', [FleetApiController::class, 'advancesStore']);
             Route::post('/vehicle-advances/repay', [FleetApiController::class, 'advancesRepay']);
+            Route::post('/vehicle-advances/import', [FleetApiController::class, 'advancesImport']);
             Route::put('/vehicle-advances/{id}', [FleetApiController::class, 'advancesUpdate']);
             Route::delete('/vehicle-advances/{id}', [FleetApiController::class, 'advancesDestroy']);
         });
@@ -237,6 +240,7 @@ $registerProcurementRoutes = function () {
         Route::delete('/dealers/{id}', [InventoryApiController::class, 'dealersDestroy']);
         Route::get('/dealer-payments', [InventoryApiController::class, 'dealerPaymentsIndex']);
         Route::post('/dealer-payments', [InventoryApiController::class, 'dealerPaymentsStore']);
+        Route::get('/dealer-payments/transactions/{dealerId}', [InventoryApiController::class, 'dealerTransactions']);
 
         // Module E & F: Expenses, P&L, POS, Customers & Billing
         Route::get('/expenses', [PosDeliveryApiController::class, 'expensesIndex']);
@@ -244,6 +248,7 @@ $registerProcurementRoutes = function () {
         Route::post('/expenses/categories', [PosDeliveryApiController::class, 'expenseCategoryStore']);
         Route::get('/profit-loss', [PosDeliveryApiController::class, 'profitLoss']);
 
+        Route::get('/pos/hub', [PosDeliveryApiController::class, 'posHub']);
         Route::get('/pos/terminal', [PosDeliveryApiController::class, 'posTerminal']);
         Route::get('/pos/orders', [PosDeliveryApiController::class, 'posOrdersIndex']);
         Route::post('/pos/orders', [PosDeliveryApiController::class, 'posOrdersStore']);
@@ -282,6 +287,7 @@ $registerProcurementRoutes = function () {
 
         Route::get('/vacations', [PosDeliveryApiController::class, 'vacationsIndex']);
         Route::post('/vacations', [PosDeliveryApiController::class, 'vacationsStore']);
+        Route::post('/vacations/cancel-range', [PosDeliveryApiController::class, 'vacationsCancelRange']);
         Route::delete('/vacations/{id}', [PosDeliveryApiController::class, 'vacationsDestroy']);
 
         Route::get('/bookings', [PosDeliveryApiController::class, 'bookingsIndex']);
@@ -293,6 +299,7 @@ $registerProcurementRoutes = function () {
 
         Route::get('/dispatch', [PosDeliveryApiController::class, 'dispatchIndex']);
         Route::post('/dispatch', [PosDeliveryApiController::class, 'dispatchStore']);
+        Route::put('/dispatch/{id}', [PosDeliveryApiController::class, 'dispatchUpdate']);
         Route::delete('/dispatch/{id}', [PosDeliveryApiController::class, 'dispatchDestroy']);
 
         // Module H, I & J: Staff, Reports, Settings, Users, Audit, Support, SMS

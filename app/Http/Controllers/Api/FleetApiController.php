@@ -32,7 +32,8 @@ class FleetApiController extends Controller
             $query->where(fn($q) => $q->where('name', 'like', "%{$s}%")
                 ->orWhere('driver_code', 'like', "%{$s}%")
                 ->orWhere('phone', 'like', "%{$s}%")
-                ->orWhere('license_number', 'like', "%{$s}%"));
+                ->orWhere('license_number', 'like', "%{$s}%")
+                ->orWhere('aadhaar_card_no', 'like', "%{$s}%"));
         }
         if ($request->filled('status') && $request->status !== 'all') {
             $query->where('status', $request->status);
@@ -361,5 +362,57 @@ class FleetApiController extends Controller
         $advance->repayments()->delete();
         $advance->delete();
         return response()->json(['success' => true, 'message' => "Advance #{$vNo} deleted."]);
+    }
+
+    public function advancesImport(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:csv,txt|max:5120',
+        ]);
+
+        $path = $request->file('file')->getRealPath();
+        $rows = array_map('str_getcsv', file($path));
+        $imported = 0;
+
+        foreach ($rows as $idx => $row) {
+            if ($idx === 0 && isset($row[0]) && stripos($row[0], 'vehicle') !== false) {
+                continue;
+            }
+            if (count($row) < 3) {
+                continue;
+            }
+            $vehicleNum = trim((string) ($row[0] ?? ''));
+            $date = trim((string) ($row[1] ?? now()->format('Y-m-d')));
+            $amount = (float) ($row[2] ?? 0);
+            $interest = (float) ($row[3] ?? 0);
+            $remarks = trim((string) ($row[4] ?? 'Imported via CSV'));
+
+            $vehicle = Vehicle::where('vehicle_number', $vehicleNum)->first();
+            if (!$vehicle || $amount <= 0) {
+                continue;
+            }
+
+            $voucherNo = 'VADV-' . str_pad(((VehicleAdvance::max('id') ?? 0) + 101), 4, '0', STR_PAD_LEFT);
+            VehicleAdvance::create([
+                'voucher_no' => $voucherNo,
+                'vehicle_id' => $vehicle->id,
+                'driver_id' => $vehicle->driver_id,
+                'advance_date' => $date ?: now()->format('Y-m-d'),
+                'amount' => $amount,
+                'interest_rate' => $interest,
+                'paid_amount' => 0.00,
+                'balance_amount' => $amount,
+                'remarks' => $remarks,
+                'status' => 'active',
+                'created_by' => Auth::id(),
+            ]);
+            $imported++;
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "{$imported} vehicle advance(s) imported successfully.",
+            'data' => ['imported' => $imported],
+        ], 201);
     }
 }
