@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthApiController;
 use App\Http\Controllers\Api\CoreApiController;
+use App\Http\Controllers\Api\DairyBranchApiController;
 use App\Http\Controllers\Api\ProcurementApiController;
 use App\Http\Controllers\Api\MobileDairyApiController;
 use App\Http\Controllers\Api\WalletApiController;
@@ -41,9 +42,17 @@ $registerProcurementRoutes = function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/dashboard', [CoreApiController::class, 'dashboard']);
         Route::get('/notifications', [CoreApiController::class, 'notifications']);
+        Route::post('/notifications/mark-all-read', [CoreApiController::class, 'markAllNotificationsRead']);
         Route::post('/notifications/{id}/read', [CoreApiController::class, 'markNotificationRead']);
+        Route::post('/notifications/{id}/unread', [CoreApiController::class, 'markNotificationUnread']);
+        Route::post('/notifications/{id}/archive', [CoreApiController::class, 'archiveNotification']);
+        Route::post('/notifications/{id}/unarchive', [CoreApiController::class, 'unarchiveNotification']);
         Route::get('/my-subscription', [CoreApiController::class, 'mySubscription']);
         Route::post('/my-subscription/subscribe', [CoreApiController::class, 'subscribe']);
+
+        Route::get('/branches', [DairyBranchApiController::class, 'index']);
+        Route::post('/branches/request', [DairyBranchApiController::class, 'storeRequest']);
+        Route::post('/branches/{branch}/impersonate', [DairyBranchApiController::class, 'impersonate']);
     });
 
     // Protected Procurement & Farmers Module APIs (Bearer Token Required)
@@ -304,6 +313,9 @@ $registerProcurementRoutes = function () {
 
         // Module H, I & J: Staff, Reports, Settings, Users, Audit, Support, SMS
         Route::get('/staff', [AdminReportsApiController::class, 'staffIndex']);
+        Route::post('/staff', [AdminReportsApiController::class, 'staffStore']);
+        Route::put('/staff/{id}', [AdminReportsApiController::class, 'staffUpdate']);
+        Route::delete('/staff/{id}', [AdminReportsApiController::class, 'staffDestroy']);
         Route::get('/staff/attendance', [AdminReportsApiController::class, 'staffAttendanceIndex']);
         Route::post('/staff/attendance', [AdminReportsApiController::class, 'staffAttendanceSave']);
         Route::get('/staff/advances', [AdminReportsApiController::class, 'staffAdvancesIndex']);

@@ -47,24 +47,266 @@ class AdminReportsApiController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function staffIndex()
+    protected function activeDairyId(): int
     {
-        $staff = User::whereNotIn('role', ['customer', 'farmer'])->with('branch')->latest()->get();
+        return (int) (Dairy::current()?->id ?? Auth::user()?->dairy_id ?? 1);
+    }
+
+    protected function staffRoles(): array
+    {
+        return [
+            User::ROLE_BRANCH_MANAGER => 'Branch Manager',
+            User::ROLE_COLLECTION_MANAGER => 'Collection Manager',
+            User::ROLE_COLLECTION_OPERATOR => 'Collection Operator',
+            User::ROLE_ACCOUNTANT => 'Accountant',
+            User::ROLE_DELIVERY_MANAGER => 'Delivery Manager',
+            User::ROLE_DELIVERY_BOY => 'Delivery Boy',
+            User::ROLE_SALES_OPERATOR => 'POS / Counter Sales',
+            User::ROLE_INVENTORY_MANAGER => 'Inventory Manager',
+            User::ROLE_SUPPORT_STAFF => 'Support Staff',
+        ];
+    }
+
+    protected function subscribedPermissionCatalog(?Dairy $dairy): array
+    {
+        $allModules = config('permissions.modules', []);
+        if (!$dairy) {
+            return $allModules;
+        }
+        $filtered = [];
+        foreach ($allModules as $modCode => $modMeta) {
+            if ($dairy->hasSubscribedModule($modCode)) {
+                $filtered[$modCode] = $modMeta;
+            }
+        }
+        return $filtered;
+    }
+
+    protected function sanitizePermissions(?array $rawPerms, ?Dairy $dairy): array
+    {
+        $rawPerms = is_array($rawPerms) ? $rawPerms : [];
+        $catalog = $this->subscribedPermissionCatalog($dairy);
+        $clean = [];
+
+        foreach ($catalog as $modMeta) {
+            foreach (array_keys($modMeta['submodules'] ?? []) as $subCode) {
+                $entry = $rawPerms[$subCode] ?? [];
+                if (!is_array($entry)) {
+                    continue;
+                }
+                $create = !empty($entry['create']);
+                $edit = !empty($entry['edit']);
+                $delete = !empty($entry['delete']);
+                $view = !empty($entry['view']) || $create || $edit || $delete;
+
+                if ($view || $create || $edit || $delete) {
+                    $clean[$subCode] = [
+                        'view' => $view,
+                        'create' => $create,
+                        'edit' => $edit,
+                        'delete' => $delete,
+                    ];
+                }
+            }
+        }
+
+        return $clean;
+    }
+
+    public function staffIndex(Request $request)
+    {
+        $dairyId = $this->activeDairyId();
+        $dairy = Dairy::find($dairyId) ?? Dairy::current();
+
+        $baseQuery = User::where('dairy_id', $dairyId)
+            ->whereNotIn('role', [
+                User::ROLE_SUPER_ADMIN,
+                User::ROLE_DAIRY_ADMIN,
+                User::ROLE_CUSTOMER,
+                User::ROLE_FARMER,
+            ])
+            ->when(Auth::check(), fn($q) => $q->where('id', '!=', Auth::id()));
+
+        $query = (clone $baseQuery)->with('branch')->latest('id');
+        if ($request->filled('search')) {
+            $s = trim($request->search);
+            $query->where(function ($q) use ($s) {
+                $q->where('name', 'like', "%{$s}%")
+                  ->orWhere('email', 'like', "%{$s}%")
+                  ->orWhere('phone', 'like', "%{$s}%");
+            });
+        }
+        if ($request->filled('role')) {
+            $query->where('role', $request->role);
+        }
+
+        $staff = $query->get();
+        $staffIds = (clone $baseQuery)->pluck('id');
+
         return response()->json([
             'success' => true,
             'data' => $staff,
             'summary' => [
-                'total_staff' => $staff->count(),
-                'today_present' => Schema::hasTable('staff_attendances') ? StaffAttendance::whereDate('date', Carbon::today())->where('status', 'present')->count() : 0,
-                'pending_advances' => Schema::hasTable('staff_advances') ? round((float) StaffAdvance::where('status', 'pending')->sum('amount'), 2) : 0,
+                'total_staff' => $staffIds->count(),
+                'today_present' => Schema::hasTable('staff_attendances')
+                    ? StaffAttendance::whereIn('user_id', $staffIds)->whereDate('date', Carbon::today())->where('status', 'present')->count()
+                    : 0,
+                'pending_advances' => Schema::hasTable('staff_advances')
+                    ? round((float) StaffAdvance::whereIn('user_id', $staffIds)->where('status', 'pending')->sum('amount'), 2)
+                    : 0,
+            ],
+            'meta' => [
+                'dairy' => [
+                    'id' => $dairy?->id,
+                    'name' => $dairy?->name ?? 'Smart Dairy Wala',
+                    'code' => $dairy?->code ?? 'GOPAL-01',
+                ],
+                'roles' => $this->staffRoles(),
+                'branches' => Branch::where('status', 'active')->orderBy('name')->get(['id', 'name']),
+                'permission_catalog' => $this->subscribedPermissionCatalog($dairy),
             ],
         ]);
     }
 
+    public function staffStore(Request $request)
+    {
+        $dairyId = $this->activeDairyId();
+        $dairy = Dairy::find($dairyId) ?? Dairy::current();
+
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email'))),
+            'phone' => $request->filled('phone') ? trim((string) $request->input('phone')) : null,
+        ]);
+
+        $allowedRoles = array_keys($this->staffRoles());
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => ['required', 'email', 'max:255', \Illuminate\Validation\Rule::unique('users', 'email')->whereNull('deleted_at')],
+            'phone' => ['nullable', 'string', 'max:20', \Illuminate\Validation\Rule::unique('users', 'phone')->whereNull('deleted_at')],
+            'role' => ['required', \Illuminate\Validation\Rule::in($allowedRoles)],
+            'branch_id' => 'nullable|exists:branches,id',
+            'password' => 'required|string|min:6',
+            'status' => 'nullable|in:active,inactive,blocked',
+            'permissions' => 'nullable|array',
+        ]);
+
+        $trashedEmail = User::onlyTrashed()->whereRaw('LOWER(email) = ?', [$validated['email']])->first();
+        if ($trashedEmail) {
+            $trashedEmail->email = 'del_' . $trashedEmail->id . '_' . time() . '_' . $trashedEmail->email;
+            $trashedEmail->save();
+        }
+        if (!empty($validated['phone'])) {
+            $trashedPhone = User::onlyTrashed()->where('phone', $validated['phone'])->first();
+            if ($trashedPhone) {
+                $trashedPhone->phone = null;
+                $trashedPhone->save();
+            }
+        }
+
+        $permissions = $this->sanitizePermissions($request->input('permissions', []), $dairy);
+
+        $staff = User::create([
+            'dairy_id' => $dairyId,
+            'branch_id' => $validated['branch_id'] ?? null,
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'] ?? null,
+            'role' => $validated['role'],
+            'status' => $validated['status'] ?? 'active',
+            'password' => Hash::make($validated['password']),
+            'permissions' => $permissions,
+        ]);
+
+        AuditLog::log('Created Dairy Staff', 'User', $staff->id, [
+            'dairy_id' => $dairyId,
+            'role' => $staff->role,
+            'submodules_count' => count($permissions),
+        ]);
+
+        return response()->json(['success' => true, 'message' => "Staff '{$staff->name}' created.", 'data' => $staff->load('branch')], 201);
+    }
+
+    public function staffUpdate(Request $request, $id)
+    {
+        $dairyId = $this->activeDairyId();
+        $dairy = Dairy::find($dairyId) ?? Dairy::current();
+        $user = User::findOrFail($id);
+
+        if ((int) $user->dairy_id !== $dairyId || $user->isSuperAdmin() || $user->role === User::ROLE_DAIRY_ADMIN || $user->id === Auth::id()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized to edit this user.'], 403);
+        }
+
+        $request->merge([
+            'email' => strtolower(trim((string) $request->input('email'))),
+            'phone' => $request->filled('phone') ? trim((string) $request->input('phone')) : null,
+        ]);
+
+        $allowedRoles = array_keys($this->staffRoles());
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => ['required', 'email', 'max:255', \Illuminate\Validation\Rule::unique('users', 'email')->ignore($user->id)->whereNull('deleted_at')],
+            'phone' => ['nullable', 'string', 'max:20', \Illuminate\Validation\Rule::unique('users', 'phone')->ignore($user->id)->whereNull('deleted_at')],
+            'role' => ['required', \Illuminate\Validation\Rule::in($allowedRoles)],
+            'branch_id' => 'nullable|exists:branches,id',
+            'password' => 'nullable|string|min:6',
+            'status' => 'required|in:active,inactive,blocked',
+            'permissions' => 'nullable|array',
+        ]);
+
+        $user->name = $validated['name'];
+        $user->email = $validated['email'];
+        $user->phone = $validated['phone'] ?? null;
+        $user->role = $validated['role'];
+        $user->branch_id = $validated['branch_id'] ?? null;
+        $user->status = $validated['status'];
+        if (!empty($validated['password'])) {
+            $user->password = Hash::make($validated['password']);
+        }
+        $user->permissions = $this->sanitizePermissions($request->input('permissions', []), $dairy);
+        $user->save();
+
+        AuditLog::log('Updated Dairy Staff & Permissions', 'User', $user->id, [
+            'dairy_id' => $dairyId,
+            'role' => $user->role,
+        ]);
+
+        return response()->json(['success' => true, 'message' => "Staff '{$user->name}' updated.", 'data' => $user->load('branch')]);
+    }
+
+    public function staffDestroy($id)
+    {
+        $dairyId = $this->activeDairyId();
+        $user = User::findOrFail($id);
+
+        if ((int) $user->dairy_id !== $dairyId || $user->isSuperAdmin() || $user->role === User::ROLE_DAIRY_ADMIN || $user->id === Auth::id()) {
+            return response()->json(['success' => false, 'message' => 'Unauthorized to delete this user.'], 403);
+        }
+
+        $user->status = 'blocked';
+        $user->email = 'del_' . $user->id . '_' . time() . '_' . $user->email;
+        $user->phone = null;
+        $user->save();
+        $user->delete();
+
+        AuditLog::log('Deleted Dairy Staff', 'User', $user->id, ['dairy_id' => $dairyId]);
+
+        return response()->json(['success' => true, 'message' => 'Staff member deleted.']);
+    }
+
     public function staffAttendanceIndex(Request $request)
     {
+        $dairyId = $this->activeDairyId();
         $date = $request->get('date', Carbon::today()->format('Y-m-d'));
-        $staff = User::whereNotIn('role', ['customer', 'farmer'])->get(['id', 'name', 'role', 'phone']);
+        $staff = User::where('dairy_id', $dairyId)
+            ->whereNotIn('role', [
+                User::ROLE_SUPER_ADMIN,
+                User::ROLE_DAIRY_ADMIN,
+                User::ROLE_CUSTOMER,
+                User::ROLE_FARMER,
+            ])
+            ->when(Auth::check(), fn($q) => $q->where('id', '!=', Auth::id()))
+            ->orderBy('name')
+            ->get(['id', 'name', 'role', 'phone']);
         $attendances = StaffAttendance::whereDate('date', $date)->get()->keyBy('user_id');
 
         $rows = $staff->map(fn($u) => [
@@ -73,40 +315,75 @@ class AdminReportsApiController extends Controller
             'role' => $u->role,
             'phone' => $u->phone,
             'status' => $attendances->get($u->id)->status ?? 'present',
-        ]);
+        ])->values();
 
         return response()->json(['success' => true, 'data' => ['date' => $date, 'attendance' => $rows]]);
     }
 
     public function staffAttendanceSave(Request $request)
     {
+        $dairyId = $this->activeDairyId();
         $date = $request->input('date', Carbon::today()->format('Y-m-d'));
         $statuses = $request->input('status', []);
+        $allowedIds = User::where('dairy_id', $dairyId)
+            ->whereNotIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_DAIRY_ADMIN, User::ROLE_CUSTOMER, User::ROLE_FARMER])
+            ->pluck('id')
+            ->toArray();
+
         foreach ($statuses as $userId => $status) {
-            StaffAttendance::updateOrCreate(['user_id' => $userId, 'date' => $date], ['status' => $status]);
+            if (!in_array((int) $userId, $allowedIds, true)) {
+                continue;
+            }
+            StaffAttendance::updateOrCreate(
+                ['user_id' => $userId, 'date' => $date],
+                ['dairy_id' => $dairyId, 'status' => $status]
+            );
         }
+        AuditLog::log('Updated Staff Attendance', 'StaffAttendance', 0, ['date' => $date, 'dairy_id' => $dairyId]);
         return response()->json(['success' => true, 'message' => "Attendance saved for {$date}."]);
     }
 
     public function staffAdvancesIndex()
     {
+        $dairyId = $this->activeDairyId();
+        $staff = User::where('dairy_id', $dairyId)
+            ->whereNotIn('role', [
+                User::ROLE_SUPER_ADMIN,
+                User::ROLE_DAIRY_ADMIN,
+                User::ROLE_CUSTOMER,
+                User::ROLE_FARMER,
+            ])
+            ->when(Auth::check(), fn($q) => $q->where('id', '!=', Auth::id()))
+            ->orderBy('name')
+            ->get(['id', 'name', 'role']);
+        $staffIds = $staff->pluck('id');
+        $totalApproved = (float) StaffAdvance::whereIn('user_id', $staffIds)->where('status', 'approved')->sum('amount');
+
         return response()->json([
             'success' => true,
-            'data' => StaffAdvance::with('user')->latest()->paginate(30),
-            'meta' => ['staff' => User::whereNotIn('role', ['customer', 'farmer'])->get(['id', 'name', 'role'])],
+            'data' => StaffAdvance::with('user')->whereIn('user_id', $staffIds)->latest()->paginate(30),
+            'summary' => [
+                'total_approved' => $totalApproved,
+            ],
+            'meta' => ['staff' => $staff],
         ]);
     }
 
     public function staffAdvancesStore(Request $request)
     {
+        $dairyId = $this->activeDairyId();
         $validated = $request->validate([
-            'user_id' => 'required|exists:users,id',
+            'user_id' => [
+                'required',
+                \Illuminate\Validation\Rule::exists('users', 'id')->where(fn($q) => $q->where('dairy_id', $dairyId)->whereNotIn('role', [User::ROLE_SUPER_ADMIN, User::ROLE_DAIRY_ADMIN])),
+            ],
             'amount' => 'required|numeric|min:10',
             'advance_date' => 'required|date',
             'payment_mode' => 'required|string',
             'reason' => 'nullable|string',
         ]);
-        $adv = StaffAdvance::create(array_merge($validated, ['status' => 'approved']));
+        $adv = StaffAdvance::create(array_merge($validated, ['dairy_id' => $dairyId, 'status' => 'approved']));
+        AuditLog::log('Created Staff Advance', 'StaffAdvance', $adv->id, ['amount' => $validated['amount'], 'dairy_id' => $dairyId]);
         return response()->json(['success' => true, 'message' => 'Staff advance recorded.', 'data' => $adv->load('user')], 201);
     }
 
@@ -158,46 +435,79 @@ class AdminReportsApiController extends Controller
             'success' => true,
             'data' => [
                 [
-                    'category' => 'Milk Collection Reports',
+                    'category' => 'COLLECTION REPORTS',
                     'reports' => [
-                        ['slug' => 'collections-date-wise', 'title' => 'Date Wise Collection', 'description' => 'Daily morning/evening shift milk collection register'],
-                        ['slug' => 'collections-farmer-wise', 'title' => 'Farmer Wise Collection', 'description' => 'Farmer-by-farmer quality, fat, SNF and amount log'],
-                        ['slug' => 'collections-farmer-summary', 'title' => 'Farmer Summary', 'description' => 'Aggregated liters & payout totals per farmer'],
-                        ['slug' => 'collections-center-summary', 'title' => 'Center Summary', 'description' => 'Center-wise procurement totals and averages'],
+                        ['slug' => 'collections-date-wise', 'title' => 'Date Wise', 'description' => 'Daily morning/evening shift milk collection register'],
+                        ['slug' => 'collections-farmer-wise', 'title' => 'Farmer Wise', 'description' => 'Farmer-by-farmer quality, fat, SNF and amount log'],
+                        ['slug' => 'collections-farmer-summary', 'title' => 'Farmer Wise Summary', 'description' => 'Aggregated liters & payout totals per farmer'],
+                        ['slug' => 'collections-center-summary', 'title' => 'Center Wise Summary', 'description' => 'Center-wise procurement totals and averages'],
+                        ['slug' => 'collections-window', 'title' => 'Collection Window Report', 'description' => 'Shift-wise collection window breakdown'],
                     ],
                 ],
                 [
-                    'category' => 'Milk Sale Reports',
+                    'category' => 'BILL REPORTS',
                     'reports' => [
-                        ['slug' => 'milk-sales-date-wise', 'title' => 'Date Wise Milk Sales', 'description' => 'All wholesale buyer milk dispatches & receipts'],
-                        ['slug' => 'milk-sales-customer-wise', 'title' => 'Buyer Wise Milk Sales', 'description' => 'Summary grouped by buyer/society'],
-                        ['slug' => 'milk-sales-khata', 'title' => 'Buyer Khata Ledger', 'description' => 'Sales vs payments and receivable balances'],
+                        ['slug' => 'bills-date-wise', 'title' => 'Date Wise', 'description' => 'Generated and settled farmer billing cycles'],
+                        ['slug' => 'bills-farmer-wise', 'title' => 'Farmer Wise', 'description' => 'Cycle payouts, additions, and deductions'],
+                        ['slug' => 'bills-farmer-bills', 'title' => 'Farmer Wise Bills', 'description' => 'Detailed farmer settlement statements'],
+                        ['slug' => 'bills-payment-register', 'title' => 'Payment Register', 'description' => 'Paid farmer bills & payment modes'],
+                        ['slug' => 'bills-bank-file', 'title' => 'Bank Payment File', 'description' => 'NEFT/IFSC bank payout export list'],
                     ],
                 ],
                 [
-                    'category' => 'Farmer Billing & Payments',
+                    'category' => 'CATTLE FEED SALE REPORTS',
                     'reports' => [
-                        ['slug' => 'bills-date-wise', 'title' => 'Date Wise Farmer Bills', 'description' => 'Generated and settled farmer billing cycles'],
-                        ['slug' => 'bills-farmer-wise', 'title' => 'Farmer Bills Summary', 'description' => 'Cycle payouts, additions, and deductions'],
-                        ['slug' => 'advances-farmer-wise', 'title' => 'Farmer Advance & Loan Report', 'description' => 'Issued advances, recoveries & outstanding balance'],
+                        ['slug' => 'feed-sales-date-wise', 'title' => 'Date Wise', 'description' => 'Farmer cattle feed & product sales'],
+                        ['slug' => 'feed-sales-farmer-wise', 'title' => 'Farmer Wise', 'description' => 'Feed sales grouped by farmer'],
+                        ['slug' => 'feed-sales-summary', 'title' => 'Sale Summary', 'description' => 'Product-wise cattle feed sale totals'],
+                        ['slug' => 'feed-sales-register', 'title' => 'Food Sale Register', 'description' => 'Complete cattle feed sale register'],
                     ],
                 ],
                 [
-                    'category' => 'Cattle Feed & Inventory',
+                    'category' => 'CATTLE FEED PURCHASE REPORTS',
                     'reports' => [
-                        ['slug' => 'feed-sales-date-wise', 'title' => 'Feed Sales Register', 'description' => 'Farmer cattle feed & product sales'],
                         ['slug' => 'feed-stock-summary', 'title' => 'Stock Summary', 'description' => 'Current product inventory and stock valuation'],
-                        ['slug' => 'feed-stock-purchase', 'title' => 'Purchase Register', 'description' => 'Dealer product inward purchases'],
-                        ['slug' => 'feed-dealer-summary', 'title' => 'Dealer Payable Summary', 'description' => 'Purchased, paid, and remaining dealer dues'],
+                        ['slug' => 'feed-stock-purchase', 'title' => 'Food Stock Purchase Report', 'description' => 'Dealer product inward purchases'],
+                        ['slug' => 'feed-dealer-summary', 'title' => 'Dealer Payment Summary', 'description' => 'Purchased, paid, and remaining dealer dues'],
+                        ['slug' => 'feed-profit-loss', 'title' => 'Food Wise Profit Loss', 'description' => 'Product purchase vs sale margin'],
                     ],
                 ],
                 [
-                    'category' => 'Master & Financial Reports',
+                    'category' => 'MILK SALE REPORTS',
+                    'badge' => 'Commercial Buyers & Sales',
                     'reports' => [
-                        ['slug' => 'master-farmer-list', 'title' => 'Master Farmer List', 'description' => 'Complete farmer directory with bank details'],
-                        ['slug' => 'master-buyer-list', 'title' => 'Master Buyer List', 'description' => 'All registered milk buyers and rate modes'],
-                        ['slug' => 'other-milk-profit-loss', 'title' => 'Milk Purchase vs Sale P&L', 'description' => 'Procurement cost vs sale revenue margin'],
-                        ['slug' => 'other-dairy-expense', 'title' => 'Dairy Expense Report', 'description' => 'All operating expenses in date range'],
+                        ['slug' => 'milk-sales-date-wise', 'title' => 'Date Wise', 'description' => 'All wholesale buyer milk dispatches & receipts'],
+                        ['slug' => 'milk-sales-customer-wise', 'title' => 'Customer Wise', 'description' => 'Summary grouped by buyer/society'],
+                        ['slug' => 'milk-sales-bills', 'title' => 'Sale Bill Customer Wise', 'description' => 'Buyer billing summary'],
+                        ['slug' => 'milk-sales-khata', 'title' => 'Customer Khata', 'description' => 'Sales vs payments and receivable balances'],
+                    ],
+                ],
+                [
+                    'category' => 'ADVANCE REPORTS',
+                    'reports' => [
+                        ['slug' => 'advances-farmer-wise', 'title' => 'Farmer Wise', 'description' => 'Issued advances, recoveries & outstanding balance'],
+                        ['slug' => 'advances-farmer-advance-wise', 'title' => 'Farmer Advance Wise', 'description' => 'Farmer advance register'],
+                        ['slug' => 'advances-loan-report', 'title' => 'Loan Report', 'description' => 'Farmer loan & installment tracking'],
+                        ['slug' => 'advances-center-summary', 'title' => 'Center Loan Summary', 'description' => 'Center-wise advance totals'],
+                        ['slug' => 'advances-farmer-summary', 'title' => 'Farmer Loan Summary', 'description' => 'Farmer-wise advance balance summary'],
+                    ],
+                ],
+                [
+                    'category' => 'MASTER REPORTS',
+                    'reports' => [
+                        ['slug' => 'master-farmer-list', 'title' => 'Farmer List', 'description' => 'Complete farmer directory with bank details'],
+                        ['slug' => 'master-buyer-list', 'title' => 'Milk Sale Farmer List', 'description' => 'All registered milk buyers and rate modes'],
+                        ['slug' => 'master-dealer-list', 'title' => 'Food Dealer List', 'description' => 'All registered cattle feed dealers'],
+                    ],
+                ],
+                [
+                    'category' => 'OTHER REPORTS',
+                    'reports' => [
+                        ['slug' => 'other-passbook', 'title' => 'Passbook', 'description' => 'Farmer collection & payout passbook'],
+                        ['slug' => 'other-milk-sale-purchase', 'title' => 'Milk Sale Purchase Report', 'description' => 'Procurement vs sale volume & revenue'],
+                        ['slug' => 'other-milk-profit-loss', 'title' => 'Milk Profit Loss', 'description' => 'Procurement cost vs sale revenue margin'],
+                        ['slug' => 'other-dairy-expense', 'title' => 'Dairy Expense', 'description' => 'All operating expenses in date range'],
+                        ['slug' => 'other-incentive-calculator', 'title' => 'Incentive Calculator', 'description' => 'Farmer bonus & incentive summary'],
                     ],
                 ],
             ],
@@ -215,6 +525,9 @@ class AdminReportsApiController extends Controller
         switch ($slug) {
             case 'collections-date-wise':
             case 'collections-farmer-wise':
+            case 'collections-window':
+            case 'other-passbook':
+            case 'other-incentive-calculator':
                 $q = MilkCollection::with('farmer')->whereBetween('collection_date', [$startDate, $endDate]);
                 if ($shift && $shift !== 'all') $q->where('shift', $shift);
                 if ($milkType && $milkType !== 'all') $q->where('milk_type', $milkType);
@@ -285,6 +598,7 @@ class AdminReportsApiController extends Controller
 
             case 'milk-sales-date-wise':
             case 'milk-sales-customer-wise':
+            case 'milk-sales-bills':
             case 'milk-sales-khata':
                 $sales = MilkSale::with('buyer')->whereBetween('sale_date', [$startDate, $endDate])->latest('sale_date')->limit(200)->get();
                 return response()->json([
@@ -313,6 +627,9 @@ class AdminReportsApiController extends Controller
 
             case 'bills-date-wise':
             case 'bills-farmer-wise':
+            case 'bills-farmer-bills':
+            case 'bills-payment-register':
+            case 'bills-bank-file':
                 $invs = FarmerInvoice::with('farmer')->whereDate('period_start', '>=', $startDate)->whereDate('period_end', '<=', $endDate)->latest()->get();
                 return response()->json([
                     'success' => true,
@@ -337,6 +654,10 @@ class AdminReportsApiController extends Controller
                 ]);
 
             case 'advances-farmer-wise':
+            case 'advances-farmer-advance-wise':
+            case 'advances-loan-report':
+            case 'advances-center-summary':
+            case 'advances-farmer-summary':
                 $advs = FarmerAdvance::with('farmer')->latest()->limit(200)->get();
                 return response()->json([
                     'success' => true,
@@ -361,6 +682,9 @@ class AdminReportsApiController extends Controller
                 ]);
 
             case 'feed-sales-date-wise':
+            case 'feed-sales-farmer-wise':
+            case 'feed-sales-summary':
+            case 'feed-sales-register':
                 $ps = ProductSale::whereBetween('sale_date', [$startDate, $endDate])->latest('sale_date')->get();
                 return response()->json([
                     'success' => true,
@@ -406,6 +730,7 @@ class AdminReportsApiController extends Controller
                 ]);
 
             case 'feed-dealer-summary':
+            case 'master-dealer-list':
                 $dealers = Dealer::all();
                 return response()->json([
                     'success' => true,
@@ -442,6 +767,8 @@ class AdminReportsApiController extends Controller
                 ]);
 
             case 'other-milk-profit-loss':
+            case 'other-milk-sale-purchase':
+            case 'feed-profit-loss':
                 $colLiters = (float) MilkCollection::whereBetween('collection_date', [$startDate, $endDate])->sum('quantity_liters');
                 $colAmt = (float) MilkCollection::whereBetween('collection_date', [$startDate, $endDate])->sum('net_amount');
                 $saleLiters = (float) MilkSale::whereBetween('sale_date', [$startDate, $endDate])->sum('quantity_liters');
@@ -488,7 +815,12 @@ class AdminReportsApiController extends Controller
     public function settingsIndex()
     {
         $settings = SystemSetting::all()->pluck('value', 'key');
-        return response()->json(['success' => true, 'data' => $settings]);
+        $branches = Branch::orderBy('name')->get(['id', 'name', 'code', 'city', 'phone']);
+        return response()->json([
+            'success' => true,
+            'data' => $settings,
+            'meta' => ['branches' => $branches],
+        ]);
     }
 
     public function settingsUpdate(Request $request)

@@ -154,20 +154,139 @@ class CoreApiController extends Controller
     /**
      * GET /api/v1/notifications
      */
-    public function notifications()
+    public function notifications(Request $request)
     {
         if (!Schema::hasTable('notifications')) {
-            return response()->json(['success' => true, 'data' => [], 'unread_count' => 0]);
+            return response()->json([
+                'success' => true,
+                'total_count' => 0,
+                'unread_count' => 0,
+                'critical_unread_count' => 0,
+                'archived_count' => 0,
+                'sections' => Notification::sections(),
+                'section_counts' => ['all' => 0],
+                'pagination' => [
+                    'current_page' => 1,
+                    'last_page' => 1,
+                    'per_page' => 25,
+                    'total' => 0,
+                    'from' => 0,
+                    'to' => 0,
+                ],
+                'data' => [],
+            ]);
         }
 
-        $items = Notification::latest('id')->take(30)->get();
-        $unread = Notification::where('status', '!=', 'read')->count();
+        if (!Notification::hasInboxColumns()) {
+            Notification::ensureNotificationTable();
+        }
+
+        $sections = Notification::sections();
+        $activeSection = (string) $request->get('section', 'all');
+        $viewFilter = (string) $request->get('view', 'active'); // active, unread, critical, archived, all
+        $actionFilter = (string) $request->get('action_type', '');
+        $search = trim((string) $request->get('search', ''));
+
+        $baseQuery = Notification::forCurrentDairy();
+
+        $totalCount = (clone $baseQuery)->where('is_archived', false)->count();
+        $unreadCount = (clone $baseQuery)->where('is_archived', false)->where('is_read', false)->count();
+        $criticalUnreadCount = (clone $baseQuery)->where('is_archived', false)->where('is_read', false)->where('is_critical', true)->count();
+        $archivedCount = (clone $baseQuery)->where('is_archived', true)->count();
+
+        $sectionCountsRaw = (clone $baseQuery)
+            ->when($viewFilter === 'archived', fn ($q) => $q->where('is_archived', true), fn ($q) => $q->where('is_archived', false))
+            ->selectRaw('module, COUNT(*) as cnt')
+            ->groupBy('module')
+            ->pluck('cnt', 'module')
+            ->toArray();
+
+        $sectionCounts = ['all' => (int) array_sum($sectionCountsRaw)];
+        foreach (array_keys($sections) as $key) {
+            if ($key !== 'all') {
+                $sectionCounts[$key] = (int) ($sectionCountsRaw[$key] ?? 0);
+            }
+        }
+
+        $query = Notification::forCurrentDairy()->latest('id');
+
+        if ($viewFilter === 'archived') {
+            $query->where('is_archived', true);
+        } else {
+            $query->where('is_archived', false);
+            if ($viewFilter === 'unread') {
+                $query->where('is_read', false);
+            } elseif ($viewFilter === 'critical') {
+                $query->where(function ($q) {
+                    $q->where('is_critical', true)->orWhere('action_type', 'deleted');
+                });
+            }
+        }
+
+        if ($activeSection !== 'all' && array_key_exists($activeSection, $sections)) {
+            $query->where('module', $activeSection);
+        }
+
+        if ($actionFilter !== '') {
+            $query->where('action_type', $actionFilter);
+        }
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('message', 'like', "%{$search}%")
+                    ->orWhere('ref_code', 'like', "%{$search}%")
+                    ->orWhere('actor_name', 'like', "%{$search}%");
+            });
+        }
+
+        $perPage = min(500, max(10, (int) $request->get('per_page', 25)));
+        $paginator = $query->paginate($perPage);
+
+        $items = collect($paginator->items())->map(function (Notification $item) {
+            $arr = $item->toArray();
+            $arr['created_at_human'] = $item->created_at ? $item->created_at->diffForHumans() : 'Just now';
+            $arr['ref_code'] = $item->ref_code ?: ('NTF-' . str_pad((string) $item->id, 5, '0', STR_PAD_LEFT));
+            return $arr;
+        })->values();
 
         return response()->json([
             'success' => true,
-            'unread_count' => $unread,
+            'total_count' => $totalCount,
+            'unread_count' => $unreadCount,
+            'critical_unread_count' => $criticalUnreadCount,
+            'archived_count' => $archivedCount,
+            'sections' => $sections,
+            'section_counts' => $sectionCounts,
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem() ?? 0,
+                'to' => $paginator->lastItem() ?? 0,
+            ],
             'data' => $items,
         ]);
+    }
+
+    /**
+     * POST /api/v1/notifications/mark-all-read
+     */
+    public function markAllNotificationsRead()
+    {
+        if (Schema::hasTable('notifications')) {
+            Notification::forCurrentDairy()
+                ->where('is_archived', false)
+                ->where('is_read', false)
+                ->update([
+                    'is_read' => true,
+                    'status' => 'read',
+                    'read_at' => now(),
+                ]);
+        }
+
+        return response()->json(['success' => true, 'message' => 'All notifications marked as read.']);
     }
 
     /**
@@ -177,13 +296,67 @@ class CoreApiController extends Controller
     {
         if (Schema::hasTable('notifications')) {
             if ($id === 'all') {
-                Notification::where('status', '!=', 'read')->update(['status' => 'read']);
-            } else {
-                Notification::where('id', $id)->update(['status' => 'read']);
+                return $this->markAllNotificationsRead();
             }
+            $notification = Notification::forCurrentDairy()->findOrFail($id);
+            $notification->update([
+                'is_read' => true,
+                'status' => 'read',
+                'read_at' => now(),
+            ]);
         }
 
         return response()->json(['success' => true, 'message' => 'Notification marked as read.']);
+    }
+
+    /**
+     * POST /api/v1/notifications/{id}/unread
+     */
+    public function markNotificationUnread($id)
+    {
+        if (Schema::hasTable('notifications')) {
+            $notification = Notification::forCurrentDairy()->findOrFail($id);
+            $notification->update([
+                'is_read' => false,
+                'status' => 'unread',
+                'read_at' => null,
+            ]);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Notification marked as unread.']);
+    }
+
+    /**
+     * POST /api/v1/notifications/{id}/archive
+     */
+    public function archiveNotification($id)
+    {
+        if (Schema::hasTable('notifications')) {
+            $notification = Notification::forCurrentDairy()->findOrFail($id);
+            $notification->update([
+                'is_archived' => true,
+                'is_read' => true,
+                'status' => 'read',
+                'read_at' => $notification->read_at ?? now(),
+            ]);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Notification archived.']);
+    }
+
+    /**
+     * POST /api/v1/notifications/{id}/unarchive
+     */
+    public function unarchiveNotification($id)
+    {
+        if (Schema::hasTable('notifications')) {
+            $notification = Notification::forCurrentDairy()->findOrFail($id);
+            $notification->update([
+                'is_archived' => false,
+            ]);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Notification restored to inbox.']);
     }
 
     /**
