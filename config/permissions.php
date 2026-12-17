@@ -226,7 +226,7 @@ return [
             'submodules' => [
                 'staff_members' => [
                     'label' => 'Staff Members & Permissions',
-                    'routes' => ['staff.index', 'staff.store', 'staff.update', 'staff.destroy', 'users.*'],
+                    'routes' => ['staff.index', 'staff.store', 'staff.update', 'staff.destroy', 'staff.permissions.update', 'users.*'],
                 ],
                 'staff_attendance' => [
                     'label' => 'Staff Attendance',

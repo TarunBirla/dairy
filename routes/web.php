@@ -314,6 +314,62 @@ HTML;
     }
 })->name('migrate-branches');
 
+// Dedicated 1-Click Live Server DB Setup Route for Staff Profile, Bank & Permissions Columns
+Route::match(['get', 'post'], '/migrate-staff', function (\Illuminate\Http\Request $request) {
+    try {
+        $result = \App\Models\StaffAttendance::ensureStaffTables();
+        $logs = $result['logs'] ?? [];
+
+        if ($request->wantsJson() || $request->query('json')) {
+            return response()->json($result, ($result['status'] ?? 'error') === 'success' ? 200 : 500);
+        }
+
+        $logHtml = '';
+        foreach ($logs as $l) {
+            $logHtml .= '<div class="py-0.5">' . htmlspecialchars($l) . '</div>';
+        }
+        $statusBadge = ($result['status'] ?? '') === 'success'
+            ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-xs">SUCCESS</span>'
+            : '<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-xs">ERROR</span>';
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Database Migration | SmartDairyWala</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex items-center justify-center">
+    <div class="max-w-2xl w-full bg-white rounded-3xl shadow-xl border border-slate-200 p-7 space-y-5">
+        <div class="flex items-center justify-between gap-3">
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-900">Staff Profile &amp; Permissions DB Sync</h1>
+                <p class="text-xs text-slate-500">Users staff fields, bank details, and multi-dairy staff tables</p>
+            </div>
+            {$statusBadge}
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs font-mono text-slate-700 space-y-1 max-h-80 overflow-y-auto">
+            {$logHtml}
+        </div>
+        <div class="flex flex-wrap gap-3">
+            <a href="/staff" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Open Staff Management</a>
+            <a href="/dashboard" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">Dashboard</a>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+        return response($html);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+})->name('migrate-staff');
+
 // Dedicated 1-Click Route for Subscriptions & Modules Migration
 Route::match(['get', 'post'], '/migrate-subscriptions', function (\Illuminate\Http\Request $request) {
     try {
@@ -1985,6 +2041,7 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
         Route::get('/salaries', [StaffController::class, 'salaries'])->name('salaries');
         Route::post('/salaries/generate', [StaffController::class, 'generateSalary'])->name('salaries.generate');
         Route::put('/{user}', [StaffController::class, 'update'])->whereNumber('user')->name('update');
+        Route::post('/{user}/permissions', [StaffController::class, 'updatePermissions'])->whereNumber('user')->name('permissions.update');
         Route::delete('/{user}', [StaffController::class, 'destroy'])->whereNumber('user')->name('destroy');
     });
 

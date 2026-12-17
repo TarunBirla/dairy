@@ -119,7 +119,9 @@ class StaffController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
-                  ->orWhere('phone', 'like', "%{$search}%");
+                  ->orWhere('phone', 'like', "%{$search}%")
+                  ->orWhere('work', 'like', "%{$search}%")
+                  ->orWhere('address', 'like', "%{$search}%");
             });
         }
 
@@ -152,28 +154,89 @@ class StaffController extends Controller
     }
 
     /**
-     * Create a new staff user strictly inside the logged-in dairy with granular permissions.
+     * Save uploaded staff photo cleanly inside public/uploads/staff.
+     */
+    protected function handleAvatarUpload(Request $request, ?string $existingAvatar = null): ?string
+    {
+        if (!$request->hasFile('image')) {
+            return $existingAvatar;
+        }
+
+        $file = $request->file('image');
+        if (!$file || !$file->isValid()) {
+            return $existingAvatar;
+        }
+
+        $dir = public_path('uploads/staff');
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+        $filename = 'staff_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
+        $file->move($dir, $filename);
+
+        if ($existingAvatar && str_starts_with($existingAvatar, 'uploads/staff/')) {
+            $oldPath = public_path($existingAvatar);
+            if (is_file($oldPath)) {
+                @unlink($oldPath);
+            }
+        }
+
+        return 'uploads/staff/' . $filename;
+    }
+
+    /**
+     * Create a new staff member strictly inside the logged-in dairy.
      */
     public function store(Request $request)
     {
+        StaffAttendance::ensureStaffTables();
+
         $dairyId = $this->activeDairyId();
         $dairy = Dairy::findOrFail($dairyId);
 
+        $rawEmail = trim((string) $request->input('email', ''));
+        $rawPhone = trim((string) $request->input('phone', ''));
+        $generatedEmail = false;
+
+        if ($rawEmail === '') {
+            $slug = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $rawPhone ?: (string) $request->input('name', 'staff')));
+            $slug = substr($slug ?: 'staff', 0, 18);
+            $rawEmail = $slug . '_' . $dairyId . '_' . random_int(100, 999) . '@staff.local';
+            $generatedEmail = true;
+        }
+
         $request->merge([
-            'email' => strtolower(trim((string) $request->input('email'))),
-            'phone' => $request->filled('phone') ? trim((string) $request->input('phone')) : null,
+            'email' => strtolower($rawEmail),
+            'phone' => $rawPhone !== '' ? $rawPhone : null,
+            'role' => $request->input('role') ?: User::ROLE_SUPPORT_STAFF,
         ]);
 
         $allowedRoles = array_keys($this->staffRoles());
 
         $validated = $request->validate([
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->whereNull('deleted_at')],
             'phone' => ['nullable', 'string', 'max:20', Rule::unique('users', 'phone')->whereNull('deleted_at')],
+            'address' => 'nullable|string|max:500',
+            'work' => 'nullable|string|max:120',
+            'joining_date' => 'nullable|date',
+            'salary' => 'nullable|numeric|min:0',
+            'salary_type' => 'nullable|string|max:50',
+            'salary_cycle' => 'nullable|string|max:50',
+            'status' => 'nullable|in:active,inactive,blocked',
+            'opening_balance_type' => 'nullable|string|max:40',
+            'opening_balance' => 'nullable|numeric|min:0',
+            'assigned_shift' => 'nullable|string|max:40',
+            'bank_branch' => 'nullable|string|max:150',
+            'bank_name' => 'nullable|string|max:150',
+            'account_number' => 'nullable|string|max:80',
+            'ifsc_code' => 'nullable|string|max:40',
             'role' => ['required', Rule::in($allowedRoles)],
             'branch_id' => 'nullable|exists:branches,id',
-            'password' => 'required|string|min:6',
-            'status' => 'nullable|in:active,inactive,blocked',
+            'password' => 'nullable|string|min:6',
             'permissions' => 'nullable|array',
         ], [
             'email.unique' => 'यह ईमेल पहले से किसी यूजर के पास पंजीकृत है।',
@@ -194,35 +257,57 @@ class StaffController extends Controller
             }
         }
 
+        $avatarPath = $this->handleAvatarUpload($request);
+        $rawPassword = $request->filled('password') ? (string) $request->input('password') : 'password123';
         $permissions = $this->sanitizePermissions($request->input('permissions', []), $dairy);
 
         $staff = User::create([
             'dairy_id' => $dairyId,
             'branch_id' => $validated['branch_id'] ?? null,
+            'avatar' => $avatarPath,
             'name' => $validated['name'],
             'email' => $validated['email'],
             'phone' => $validated['phone'] ?? null,
+            'address' => $validated['address'] ?? null,
+            'work' => $validated['work'] ?? null,
+            'joining_date' => $validated['joining_date'] ?? Carbon::today()->toDateString(),
+            'salary' => $validated['salary'] ?? 0,
+            'salary_type' => $validated['salary_type'] ?? null,
+            'salary_cycle' => $validated['salary_cycle'] ?? null,
+            'opening_balance_type' => $validated['opening_balance_type'] ?? null,
+            'opening_balance' => $validated['opening_balance'] ?? 0,
+            'assigned_shift' => $validated['assigned_shift'] ?? null,
+            'bank_branch' => $validated['bank_branch'] ?? null,
+            'bank_name' => $validated['bank_name'] ?? null,
+            'account_number' => $validated['account_number'] ?? null,
+            'ifsc_code' => !empty($validated['ifsc_code']) ? strtoupper($validated['ifsc_code']) : null,
             'role' => $validated['role'],
             'status' => $validated['status'] ?? 'active',
-            'password' => Hash::make($validated['password']),
+            'password' => Hash::make($rawPassword),
             'permissions' => $permissions,
         ]);
 
         AuditLog::log('Created Dairy Staff', 'User', $staff->id, [
             'dairy_id' => $dairyId,
             'role' => $staff->role,
-            'submodules_count' => count($permissions),
+            'work' => $staff->work,
         ]);
 
-        return redirect()->route('staff.index')
-            ->with('success', "✅ स्टाफ '{$staff->name}' सफलतापूर्वक जोड़ा गया! (लॉगिन ईमेल: {$staff->email})");
+        $msg = "✅ स्टाफ '{$staff->name}' सफलतापूर्वक जुड़ गया! अब आप Permissions आइकन (🛡️) से इनके अधिकार व लॉगिन सेट कर सकते हैं।";
+        if (!$generatedEmail) {
+            $msg .= " (Login: {$staff->email})";
+        }
+
+        return redirect()->route('staff.index')->with('success', $msg);
     }
 
     /**
-     * Update a dairy staff member and their granular sub-module permissions.
+     * Update a dairy staff member profile & bank details.
      */
     public function update(Request $request, User $user)
     {
+        StaffAttendance::ensureStaffTables();
+
         $dairyId = $this->activeDairyId();
         $dairy = Dairy::findOrFail($dairyId);
 
@@ -230,48 +315,134 @@ class StaffController extends Controller
             abort(403, 'आप केवल अपनी डेयरी के स्टाफ को ही एडिट कर सकते हैं।');
         }
 
+        $rawEmail = trim((string) $request->input('email', ''));
+        if ($rawEmail === '') {
+            $rawEmail = $user->email;
+        }
+
         $request->merge([
-            'email' => strtolower(trim((string) $request->input('email'))),
+            'email' => strtolower($rawEmail),
             'phone' => $request->filled('phone') ? trim((string) $request->input('phone')) : null,
+            'role' => $request->input('role') ?: $user->role,
         ]);
 
         $allowedRoles = array_keys($this->staffRoles());
 
         $validated = $request->validate([
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)->whereNull('deleted_at')],
             'phone' => ['nullable', 'string', 'max:20', Rule::unique('users', 'phone')->ignore($user->id)->whereNull('deleted_at')],
+            'address' => 'nullable|string|max:500',
+            'work' => 'nullable|string|max:120',
+            'joining_date' => 'nullable|date',
+            'salary' => 'nullable|numeric|min:0',
+            'salary_type' => 'nullable|string|max:50',
+            'salary_cycle' => 'nullable|string|max:50',
+            'opening_balance_type' => 'nullable|string|max:40',
+            'opening_balance' => 'nullable|numeric|min:0',
+            'assigned_shift' => 'nullable|string|max:40',
+            'bank_branch' => 'nullable|string|max:150',
+            'bank_name' => 'nullable|string|max:150',
+            'account_number' => 'nullable|string|max:80',
+            'ifsc_code' => 'nullable|string|max:40',
             'role' => ['required', Rule::in($allowedRoles)],
             'branch_id' => 'nullable|exists:branches,id',
             'password' => 'nullable|string|min:6',
             'status' => 'required|in:active,inactive,blocked',
-            'permissions' => 'nullable|array',
         ]);
 
+        $user->avatar = $this->handleAvatarUpload($request, $user->avatar);
         $user->name = $validated['name'];
         $user->email = $validated['email'];
         $user->phone = $validated['phone'] ?? null;
+        $user->address = $validated['address'] ?? null;
+        $user->work = $validated['work'] ?? null;
+        $user->joining_date = $validated['joining_date'] ?? $user->joining_date;
+        $user->salary = $validated['salary'] ?? 0;
+        $user->salary_type = $validated['salary_type'] ?? null;
+        $user->salary_cycle = $validated['salary_cycle'] ?? null;
+        $user->opening_balance_type = $validated['opening_balance_type'] ?? null;
+        $user->opening_balance = $validated['opening_balance'] ?? 0;
+        $user->assigned_shift = $validated['assigned_shift'] ?? null;
+        $user->bank_branch = $validated['bank_branch'] ?? null;
+        $user->bank_name = $validated['bank_name'] ?? null;
+        $user->account_number = $validated['account_number'] ?? null;
+        $user->ifsc_code = !empty($validated['ifsc_code']) ? strtoupper($validated['ifsc_code']) : null;
         $user->role = $validated['role'];
-        $user->branch_id = $validated['branch_id'] ?? null;
+        $user->branch_id = $validated['branch_id'] ?? $user->branch_id;
         $user->status = $validated['status'];
 
         if (!empty($validated['password'])) {
             $user->password = Hash::make($validated['password']);
         }
 
-        if ($user->role !== User::ROLE_DAIRY_ADMIN) {
-            $user->permissions = $this->sanitizePermissions($request->input('permissions', []), $dairy);
-        }
-
         $user->save();
 
-        AuditLog::log('Updated Dairy Staff & Permissions', 'User', $user->id, [
+        AuditLog::log('Updated Dairy Staff', 'User', $user->id, [
             'dairy_id' => $dairyId,
             'role' => $user->role,
         ]);
 
         return redirect()->route('staff.index')
-            ->with('success', "✅ स्टाफ '{$user->name}' की जानकारी और परमिशन अपडेट हो गई!");
+            ->with('success', "✅ स्टाफ '{$user->name}' की जानकारी सफलतापूर्वक अपडेट हो गई!");
+    }
+
+    /**
+     * Dedicated endpoint to update Staff Role, Login Email/Password & Sub-Module Permissions.
+     */
+    public function updatePermissions(Request $request, User $user)
+    {
+        $dairyId = $this->activeDairyId();
+        $dairy = Dairy::findOrFail($dairyId);
+
+        if ((int) $user->dairy_id !== $dairyId || $user->isSuperAdmin() || $user->role === User::ROLE_DAIRY_ADMIN || $user->id === auth()->id()) {
+            abort(403, 'आप केवल अपनी डेयरी के स्टाफ की परमिशन अपडेट कर सकते हैं।');
+        }
+
+        $rawEmail = trim((string) $request->input('email', ''));
+        if ($rawEmail === '') {
+            $rawEmail = $user->email;
+        }
+
+        $request->merge([
+            'email' => strtolower($rawEmail),
+            'role' => $request->input('role') ?: $user->role,
+        ]);
+
+        $allowedRoles = array_keys($this->staffRoles());
+
+        $validated = $request->validate([
+            'role' => ['required', Rule::in($allowedRoles)],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)->whereNull('deleted_at')],
+            'password' => 'nullable|string|min:6',
+            'branch_id' => 'nullable|exists:branches,id',
+            'permissions' => 'nullable|array',
+        ], [
+            'email.unique' => 'यह लॉगिन ईमेल पहले से किसी अन्य खाते में उपयोग हो रहा है।',
+        ]);
+
+        $permissions = $this->sanitizePermissions($request->input('permissions', []), $dairy);
+
+        $user->role = $validated['role'];
+        $user->email = $validated['email'];
+        if ($request->has('branch_id')) {
+            $user->branch_id = $validated['branch_id'] ?: null;
+        }
+        if (!empty($validated['password'])) {
+            $user->password = Hash::make($validated['password']);
+        }
+        $user->permissions = $permissions;
+        $user->save();
+
+        AuditLog::log('Updated Staff Permissions', 'User', $user->id, [
+            'dairy_id' => $dairyId,
+            'role' => $user->role,
+            'submodules_count' => count($permissions),
+        ]);
+
+        return redirect()->route('staff.index')
+            ->with('success', "🛡️ स्टाफ '{$user->name}' के अधिकार (Permissions) और लॉगिन विवरण अपडेट हो गए!");
     }
 
     /**
@@ -396,7 +567,7 @@ class StaffController extends Controller
         $staff = $this->scopedStaffQuery($dairyId)->get();
 
         foreach ($staff as $st) {
-            $base = 15000;
+            $base = (float) ($st->salary > 0 ? $st->salary : 15000);
             $advances = StaffAdvance::where('user_id', $st->id)
                 ->where('status', 'approved')
                 ->whereBetween('advance_date', [Carbon::parse($month . '-01'), Carbon::parse($month . '-01')->endOfMonth()])
