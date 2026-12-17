@@ -30,6 +30,7 @@ class Dairy extends Model
         'status', // active, inactive, suspended
         'subscription_end_date',
         'settings',
+        'theme_mode',
     ];
 
     protected $casts = [

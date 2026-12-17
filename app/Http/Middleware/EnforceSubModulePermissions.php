@@ -27,7 +27,7 @@ class EnforceSubModulePermissions
         // Exempt platform, dashboard, profile, notification, subscription, and migration routes
         if (
             Str::startsWith($routeName, ['superadmin.', 'dairy.subscription.', 'notifications.', 'admin.website.'])
-            || in_array($routeName, ['dashboard', 'profile', 'profile.update', 'logout', 'login.demo'], true)
+            || in_array($routeName, ['dashboard', 'profile', 'profile.update', 'theme.toggle', 'logout', 'login.demo'], true)
         ) {
             return $next($request);
         }

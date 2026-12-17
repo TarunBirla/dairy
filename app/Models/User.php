@@ -49,6 +49,7 @@ class User extends Authenticatable
         'account_number',
         'ifsc_code',
         'permissions',
+        'theme_mode',
         'two_factor_otp',
         'otp_expires_at',
         'password',
@@ -336,5 +337,84 @@ class User extends Authenticatable
             'customer' => 'bg-gray-100 text-gray-800 border-gray-200',
             default => 'bg-slate-100 text-slate-800 border-slate-200',
         };
+    }
+
+    protected static ?bool $hasThemeColCache = null;
+
+    public static function hasThemeColumn(): bool
+    {
+        if (self::$hasThemeColCache !== null) {
+            return self::$hasThemeColCache;
+        }
+        try {
+            return self::$hasThemeColCache = \Illuminate\Support\Facades\Schema::hasTable('users')
+                && \Illuminate\Support\Facades\Schema::hasColumn('users', 'theme_mode');
+        } catch (\Throwable $e) {
+            return self::$hasThemeColCache = false;
+        }
+    }
+
+    /**
+     * Resolve effective theme mode ('light' by default) for the logged-in user/dairy.
+     */
+    public function resolvedThemeMode(): string
+    {
+        try {
+            $mode = $this->theme_mode ?? null;
+            if (in_array($mode, ['light', 'dark'], true)) {
+                return $mode;
+            }
+            if ($this->dairy_id && \Illuminate\Support\Facades\Schema::hasColumn('dairies', 'theme_mode')) {
+                $dairyMode = Dairy::where('id', $this->dairy_id)->value('theme_mode');
+                if (in_array($dairyMode, ['light', 'dark'], true)) {
+                    return $dairyMode;
+                }
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback before migration runs
+        }
+        return 'light';
+    }
+
+    /**
+     * Add theme_mode ('light' default) to users and dairies tables safely.
+     */
+    public static function ensureThemeSchema(): array
+    {
+        $logs = [];
+        try {
+            foreach (['users', 'dairies'] as $tableName) {
+                if (\Illuminate\Support\Facades\Schema::hasTable($tableName)) {
+                    if (!\Illuminate\Support\Facades\Schema::hasColumn($tableName, 'theme_mode')) {
+                        \Illuminate\Support\Facades\Schema::table($tableName, function (\Illuminate\Database\Schema\Blueprint $table) {
+                            $table->string('theme_mode', 10)->default('light');
+                        });
+                        $logs[] = "✅ Added `theme_mode` column (default: 'light') to `{$tableName}`.";
+                    } else {
+                        $logs[] = "ℹ️ Column `theme_mode` already exists on `{$tableName}`.";
+                    }
+
+                    $backfilled = \Illuminate\Support\Facades\DB::table($tableName)
+                        ->whereNull('theme_mode')
+                        ->orWhereNotIn('theme_mode', ['light', 'dark'])
+                        ->update(['theme_mode' => 'light']);
+                    if ($backfilled > 0) {
+                        $logs[] = "✅ Set default 'light' theme on {$backfilled} record(s) in `{$tableName}`.";
+                    }
+                }
+            }
+            self::$hasThemeColCache = true;
+            return [
+                'status' => 'success',
+                'message' => 'Theme mode columns (light/dark) synced successfully!',
+                'logs' => $logs,
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'status' => 'error',
+                'message' => $e->getMessage(),
+                'logs' => $logs,
+            ];
+        }
     }
 }

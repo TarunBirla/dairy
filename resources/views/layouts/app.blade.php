@@ -1,10 +1,13 @@
+@php
+    $activeThemeMode = auth()->check() ? auth()->user()->resolvedThemeMode() : 'light';
+@endphp
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="{{ $activeThemeMode === 'dark' ? 'dark' : '' }}" data-theme="{{ $activeThemeMode }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="theme-color" content="#002e79">
+    <meta name="theme-color" id="sdThemeColorMeta" content="{{ $activeThemeMode === 'dark' ? '#0f172a' : '#002e79' }}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -23,6 +26,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
+            darkMode: 'class',
             theme: {
                 extend: {
                     fontFamily: {
@@ -321,6 +325,230 @@
             opacity: 1;
             color: #002e79;
             font-weight: 700;
+        }
+
+        /* ============================================================== */
+        /* GLOBAL DARK MODE THEME (Applies across ALL role panels)        */
+        /* ============================================================== */
+        html.dark {
+            color-scheme: dark;
+        }
+        html.dark body,
+        html.dark #app-main-content,
+        html.dark .bg-\[\#F8FAFC\],
+        html.dark .bg-\[\#f0f4f9\] {
+            background-color: #0b1120 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark aside#app-sidebar,
+        html.dark header,
+        html.dark .bg-white,
+        html.dark .bg-white\/90 {
+            background-color: #111827 !important;
+            border-color: #1f2937 !important;
+        }
+        html.dark header {
+            background-color: rgba(17, 24, 39, 0.94) !important;
+        }
+        html.dark .sidebar-user-footer {
+            background-color: #0f172a !important;
+            border-color: #1f2937 !important;
+        }
+        html.dark .sidebar-scroll::-webkit-scrollbar-thumb {
+            background-color: #334155 !important;
+        }
+        html.dark .bg-slate-50,
+        html.dark .bg-slate-50\/50,
+        html.dark .bg-slate-50\/70,
+        html.dark .bg-slate-50\/80,
+        html.dark .bg-gray-50 {
+            background-color: #1e293b !important;
+        }
+        html.dark .bg-slate-100,
+        html.dark .bg-slate-200,
+        html.dark .bg-gray-100 {
+            background-color: #1f2937 !important;
+        }
+        html.dark .border-slate-100,
+        html.dark .border-slate-200,
+        html.dark .border-slate-200\/80,
+        html.dark .border-slate-200\/90,
+        html.dark .border-slate-300,
+        html.dark .border-gray-200 {
+            border-color: #334155 !important;
+        }
+        html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+        html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+            border-color: #1f2937 !important;
+        }
+        html.dark .text-slate-900,
+        html.dark .text-slate-800,
+        html.dark .text-gray-900,
+        html.dark .text-gray-800 {
+            color: #f1f5f9 !important;
+        }
+        html.dark .text-slate-700,
+        html.dark .text-gray-700 {
+            color: #cbd5e1 !important;
+        }
+        html.dark .text-slate-600,
+        html.dark .text-slate-500,
+        html.dark .text-slate-400,
+        html.dark .text-gray-600,
+        html.dark .text-gray-500 {
+            color: #94a3b8 !important;
+        }
+        html.dark .text-\[\#002e79\],
+        html.dark .text-blue-700,
+        html.dark .text-blue-800,
+        html.dark .text-blue-900 {
+            color: #93c5fd !important;
+        }
+        html.dark .bg-\[\#eef4ff\],
+        html.dark .bg-blue-50,
+        html.dark .bg-blue-50\/70,
+        html.dark .bg-sky-50,
+        html.dark .bg-emerald-50,
+        html.dark .bg-emerald-50\/70,
+        html.dark .bg-emerald-50\/80,
+        html.dark .bg-emerald-100 {
+            background-color: rgba(30, 58, 138, 0.35) !important;
+            border-color: rgba(59, 130, 246, 0.35) !important;
+        }
+        html.dark .text-emerald-700,
+        html.dark .text-emerald-800,
+        html.dark .text-sky-900 {
+            color: #93c5fd !important;
+        }
+        html.dark .bg-amber-50,
+        html.dark .bg-amber-50\/30,
+        html.dark .bg-amber-50\/40,
+        html.dark .bg-amber-100 {
+            background-color: rgba(120, 53, 15, 0.38) !important;
+            border-color: rgba(245, 158, 11, 0.35) !important;
+        }
+        html.dark .text-amber-800,
+        html.dark .text-amber-900 {
+            color: #fcd34d !important;
+        }
+        html.dark .bg-rose-50,
+        html.dark .bg-rose-100 {
+            background-color: rgba(136, 19, 55, 0.38) !important;
+            border-color: rgba(244, 63, 94, 0.35) !important;
+        }
+        html.dark .text-rose-700,
+        html.dark .text-rose-800 {
+            color: #fda4af !important;
+        }
+        html.dark .bg-purple-50,
+        html.dark .bg-purple-50\/70,
+        html.dark .bg-purple-100,
+        html.dark .bg-indigo-50,
+        html.dark .bg-indigo-100 {
+            background-color: rgba(88, 28, 135, 0.35) !important;
+            border-color: rgba(168, 85, 247, 0.35) !important;
+        }
+        html.dark .text-purple-700,
+        html.dark .text-purple-800,
+        html.dark .text-purple-900,
+        html.dark .text-indigo-700,
+        html.dark .text-indigo-800 {
+            color: #d8b4fe !important;
+        }
+        html.dark .bg-gradient-to-r .bg-white,
+        html.dark .bg-gradient-to-r .text-white {
+            color: #ffffff !important;
+        }
+        html.dark .bg-emerald-600,
+        html.dark .bg-blue-600,
+        html.dark .bg-blue-700,
+        html.dark .bg-purple-600,
+        html.dark .bg-rose-600,
+        html.dark .bg-\[\#002e79\],
+        html.dark .bg-slate-800,
+        html.dark .bg-slate-900 {
+            color: #ffffff !important;
+        }
+        html.dark tbody tr:hover,
+        html.dark .hover\:bg-slate-50:hover,
+        html.dark .hover\:bg-slate-50\/70:hover,
+        html.dark .hover\:bg-slate-50\/80:hover,
+        html.dark .hover\:bg-slate-100:hover {
+            background-color: #1e293b !important;
+        }
+        html.dark th.sd-sortable-th:hover,
+        html.dark th.sd-sortable-th[data-sort-dir="asc"],
+        html.dark th.sd-sortable-th[data-sort-dir="desc"] {
+            color: #93c5fd !important;
+            background-color: rgba(59, 130, 246, 0.14) !important;
+        }
+        html.dark th.sd-sortable-th[data-sort-dir="asc"] .sd-sort-icon,
+        html.dark th.sd-sortable-th[data-sort-dir="desc"] .sd-sort-icon {
+            color: #93c5fd !important;
+        }
+        html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]),
+        html.dark select,
+        html.dark textarea {
+            background-color: #0f172a !important;
+            color: #f8fafc !important;
+            border-color: #334155 !important;
+        }
+        html.dark input::placeholder,
+        html.dark textarea::placeholder {
+            color: #64748b !important;
+        }
+        /* Select2 & Flatpickr Dark Mode */
+        html.dark .select2-container .select2-selection--single,
+        html.dark .select2-dropdown,
+        html.dark .select2-search--dropdown .select2-search__field {
+            background-color: #0f172a !important;
+            border-color: #334155 !important;
+            color: #f1f5f9 !important;
+        }
+        html.dark .select2-container--default .select2-selection--single .select2-selection__rendered {
+            color: #f1f5f9 !important;
+        }
+        html.dark .select2-results__option {
+            color: #cbd5e1 !important;
+        }
+        html.dark .select2-container--default .select2-results__option[aria-selected=true] {
+            background-color: rgba(30, 58, 138, 0.55) !important;
+            color: #93c5fd !important;
+        }
+        html.dark .flatpickr-calendar {
+            background: #111827 !important;
+            border-color: #334155 !important;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5) !important;
+        }
+        html.dark .flatpickr-months .flatpickr-month,
+        html.dark .flatpickr-current-month .flatpickr-monthDropdown-months,
+        html.dark .flatpickr-weekdays,
+        html.dark span.flatpickr-weekday {
+            background: #111827 !important;
+            color: #e2e8f0 !important;
+            fill: #e2e8f0 !important;
+        }
+        html.dark .flatpickr-day {
+            color: #e2e8f0 !important;
+        }
+        html.dark .flatpickr-day:hover {
+            background: #1e293b !important;
+            border-color: #334155 !important;
+        }
+        html.dark .flatpickr-day.flatpickr-disabled,
+        html.dark .flatpickr-day.prevMonthDay,
+        html.dark .flatpickr-day.nextMonthDay {
+            color: #475569 !important;
+        }
+        @media print {
+            html.dark,
+            html.dark body,
+            html.dark #app-main-content,
+            html.dark .bg-white,
+            html.dark .bg-slate-50 {
+                background-color: #ffffff !important;
+                color: #000000 !important;
+            }
         }
     </style>
 
@@ -1264,6 +1492,23 @@
                     </div>
                 </div> -->
 
+                <!-- Light / Dark Theme Switcher Button (All Roles, Persisted in DB) -->
+                <button type="button"
+                        id="sdThemeSwitchBtn"
+                        onclick="window.switchAppColorTheme()"
+                        title="Switch Light / Dark Mode"
+                        aria-label="Switch Light or Dark Mode"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shadow-2xs {{ $activeThemeMode === 'dark' ? 'bg-slate-800 text-amber-300 border-slate-700 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200' }}">
+                    <span class="sd-theme-sun {{ $activeThemeMode === 'dark' ? 'inline-flex' : 'hidden' }} items-center gap-1">
+                        <i data-lucide="sun" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span class="hidden md:inline">Light</span>
+                    </span>
+                    <span class="sd-theme-moon {{ $activeThemeMode === 'dark' ? 'hidden' : 'inline-flex' }} items-center gap-1">
+                        <i data-lucide="moon" class="w-3.5 h-3.5 text-[#002e79]"></i>
+                        <span class="hidden md:inline">Dark</span>
+                    </span>
+                </button>
+
                 <!-- Notifications Bell Icon with Live Unread Count -->
                 @php
                     $navUnreadCount = $sidebarUnreadNotifs ?? \App\Models\Notification::unreadCountForCurrentContext();
@@ -2014,6 +2259,48 @@
         })();
     </script>
     @endif
+
+    <script>
+        window.switchAppColorTheme = function() {
+            const html = document.documentElement;
+            const currentlyDark = html.classList.contains('dark');
+            const nextMode = currentlyDark ? 'light' : 'dark';
+
+            html.classList.toggle('dark', nextMode === 'dark');
+            html.setAttribute('data-theme', nextMode);
+
+            const meta = document.getElementById('sdThemeColorMeta');
+            if (meta) {
+                meta.setAttribute('content', nextMode === 'dark' ? '#0f172a' : '#002e79');
+            }
+
+            const btn = document.getElementById('sdThemeSwitchBtn');
+            if (btn) {
+                const sunEl = btn.querySelector('.sd-theme-sun');
+                const moonEl = btn.querySelector('.sd-theme-moon');
+                if (nextMode === 'dark') {
+                    if (sunEl) { sunEl.classList.remove('hidden'); sunEl.classList.add('inline-flex'); }
+                    if (moonEl) { moonEl.classList.add('hidden'); moonEl.classList.remove('inline-flex'); }
+                } else {
+                    if (sunEl) { sunEl.classList.add('hidden'); sunEl.classList.remove('inline-flex'); }
+                    if (moonEl) { moonEl.classList.remove('hidden'); moonEl.classList.add('inline-flex'); }
+                }
+            }
+
+            try {
+                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                fetch('{{ route('theme.toggle') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': token
+                    },
+                    body: JSON.stringify({ theme_mode: nextMode })
+                }).catch(function() {});
+            } catch (e) {}
+        };
+    </script>
 
     @stack('scripts')
 </body>

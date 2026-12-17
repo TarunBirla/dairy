@@ -370,6 +370,61 @@ HTML;
     }
 })->name('migrate-staff');
 
+// Dedicated 1-Click Live Server DB Setup Route for Light/Dark Theme Persistence
+Route::match(['get', 'post'], '/migrate-theme', function (\Illuminate\Http\Request $request) {
+    try {
+        $result = \App\Models\User::ensureThemeSchema();
+        $logs = $result['logs'] ?? [];
+
+        if ($request->wantsJson() || $request->query('json')) {
+            return response()->json($result, ($result['status'] ?? 'error') === 'success' ? 200 : 500);
+        }
+
+        $logHtml = '';
+        foreach ($logs as $l) {
+            $logHtml .= '<div class="py-0.5">' . htmlspecialchars($l) . '</div>';
+        }
+        $statusBadge = ($result['status'] ?? '') === 'success'
+            ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-xs">SUCCESS</span>'
+            : '<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-xs">ERROR</span>';
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Theme Mode Database Sync | SmartDairyWala</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex items-center justify-center">
+    <div class="max-w-xl w-full bg-white rounded-3xl shadow-xl border border-slate-200 p-7 space-y-5">
+        <div class="flex items-center justify-between gap-3">
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-900">Light / Dark Mode DB Sync</h1>
+                <p class="text-xs text-slate-500">Adds theme_mode column on users &amp; dairies (default: light)</p>
+            </div>
+            {$statusBadge}
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs font-mono text-slate-700 space-y-1 max-h-72 overflow-y-auto">
+            {$logHtml}
+        </div>
+        <div class="flex flex-wrap gap-3">
+            <a href="/dashboard" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">Open Dashboard</a>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+        return response($html);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+})->name('migrate-theme');
+
 // Dedicated 1-Click Route for Subscriptions & Modules Migration
 Route::match(['get', 'post'], '/migrate-subscriptions', function (\Illuminate\Http\Request $request) {
     try {
@@ -1495,6 +1550,33 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('profile', [AuthController::class, 'profile'])->name('profile');
     Route::post('profile', [AuthController::class, 'updateProfile'])->name('profile.update');
+    Route::post('theme/toggle', function (\Illuminate\Http\Request $request) {
+        if (!\App\Models\User::hasThemeColumn()) {
+            \App\Models\User::ensureThemeSchema();
+        }
+        $user = auth()->user();
+        $mode = strtolower(trim((string) $request->input('theme_mode', '')));
+        if (!in_array($mode, ['light', 'dark'], true)) {
+            $mode = $user->resolvedThemeMode() === 'dark' ? 'light' : 'dark';
+        }
+        $user->theme_mode = $mode;
+        $user->save();
+
+        if ($user->isDairyAdmin() && \Illuminate\Support\Facades\Schema::hasColumn('dairies', 'theme_mode')) {
+            if (!$user->isSuperAdmin() || session()->has('active_dairy_id')) {
+                $activeDairy = \App\Models\Dairy::current();
+                if ($activeDairy) {
+                    $activeDairy->theme_mode = $mode;
+                    $activeDairy->save();
+                }
+            }
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'theme_mode' => $mode,
+        ]);
+    })->name('theme.toggle');
 
     // Farmers Master & Passbook
     Route::prefix('farmers')->name('farmers.')->group(function () {
