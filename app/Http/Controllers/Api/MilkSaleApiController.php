@@ -247,7 +247,13 @@ class MilkSaleApiController extends Controller
     public function calculateRate(Request $request)
     {
         $buyerId = $request->get('buyer_id');
-        $milkType = $request->get('milk_type', 'cow');
+        $buyer = $buyerId ? Buyer::find($buyerId) : null;
+        $milkType = $request->get('milk_type');
+        if (empty($milkType)) {
+            $milkType = ($buyer && in_array($buyer->milk_type, ['cow', 'buffalo'], true))
+                ? $buyer->milk_type
+                : 'cow';
+        }
         $fat = (float) $request->get('fat', 0);
         $clr = (float) $request->get('clr', 0);
         $snf = (float) $request->get('snf', 0);
@@ -258,8 +264,9 @@ class MilkSaleApiController extends Controller
 
         $rate = null;
         $source = 'default_formula';
+        $chartName = null;
 
-        if ($buyerId && ($buyer = Buyer::find($buyerId))) {
+        if ($buyer) {
             $isCow = ($milkType === 'cow');
             $rateMode = $isCow ? ($buyer->cow_rate_mode ?? 'fixed') : ($buyer->buffalo_rate_mode ?? 'fixed');
             $fixedRate = (float) ($isCow ? $buyer->cow_fixed_rate : $buyer->buffalo_fixed_rate);
@@ -269,14 +276,29 @@ class MilkSaleApiController extends Controller
             if ($rateMode === 'fixed' && $fixedRate > 0) {
                 $rate = $fixedRate;
                 $source = 'buyer_fixed';
-            } elseif ($rateMode === 'manual' && $adjValue > 0) {
-                $rate = $adjValue;
+            } elseif ($rateMode === 'manual') {
+                $rate = $adjValue > 0 ? $adjValue : 0.00;
                 $source = 'buyer_manual';
             } elseif (in_array($rateMode, ['rate_chart', 'penalty', 'bonus'])) {
                 $chart = $rateChartId
                     ? RateChart::where('id', $rateChartId)->where('status', 'active')->first()
-                    : RateChart::where('milk_type', $milkType)->where('status', 'active')->orderByDesc('is_default')->first();
+                    : null;
+                if (!$chart) {
+                    $chart = RateChart::where('milk_type', $milkType)
+                        ->where('category', 'milk_sale')
+                        ->where('status', 'active')
+                        ->orderByDesc('is_default')
+                        ->first();
+                }
+                if (!$chart) {
+                    $chart = RateChart::where('milk_type', $milkType)
+                        ->where('status', 'active')
+                        ->orderByDesc('is_default')
+                        ->orderByDesc('id')
+                        ->first();
+                }
                 if ($chart) {
+                    $chartName = $chart->name;
                     $baseRate = $chart->calculateRate($fat, $snf, $clr);
                     $rate = $rateMode === 'penalty' ? max(0, $baseRate - abs($adjValue)) : ($rateMode === 'bonus' ? $baseRate + abs($adjValue) : $baseRate);
                     $source = 'buyer_' . $rateMode;
@@ -285,14 +307,26 @@ class MilkSaleApiController extends Controller
         }
 
         if ($rate === null) {
-            $chart = RateChart::where('category', 'milk_sale')->where('milk_type', $milkType)->where('is_default', true)->first()
-                ?? RateChart::where('milk_type', $milkType)->where('status', 'active')->orderByDesc('is_default')->first();
-            $rate = $chart ? $chart->calculateRate($fat, $snf, $clr) : round(($fat * 6.5) + ($snf * 4.2), 2);
+            $chart = RateChart::where('category', 'milk_sale')->where('milk_type', $milkType)->where('status', 'active')->orderByDesc('is_default')->first()
+                ?? RateChart::where('milk_type', $milkType)->where('status', 'active')->orderByDesc('is_default')->orderByDesc('id')->first();
+            if ($chart) {
+                $chartName = $chart->name;
+                $source = 'rate_chart';
+                $rate = $chart->calculateRate($fat, $snf, $clr);
+            } else {
+                $rate = round(($fat * 6.5) + ($snf * 4.2), 2);
+            }
         }
 
         return response()->json([
             'success' => true,
-            'data' => ['rate' => round((float) $rate, 2), 'snf' => round($snf, 2), 'source' => $source],
+            'data' => [
+                'rate' => round((float) $rate, 2),
+                'snf' => round($snf, 2),
+                'milk_type' => $milkType,
+                'source' => $source,
+                'chart_name' => $chartName,
+            ],
         ]);
     }
 
