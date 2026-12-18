@@ -9,6 +9,7 @@ use App\Models\RateCorrection;
 use App\Models\Farmer;
 use App\Models\Customer;
 use App\Models\CollectionCenter;
+use App\Models\Buyer;
 use App\Models\MilkCollection;
 use App\Models\AuditLog;
 use Illuminate\Support\Facades\DB;
@@ -78,12 +79,25 @@ class RateChartController extends Controller
         }
         $collectionCenters = CollectionCenter::where('status', 'active')->orderBy('name')->get($centerColumns);
 
+        $buyers = Buyer::where('status', 'active')
+            ->orderBy('name')
+            ->get(['id', 'buyer_code', 'name', 'phone', 'milk_type', 'cow_rate_chart_id', 'buffalo_rate_chart_id']);
+
+        foreach ($rateCharts as $rc) {
+            if ($rc->category === 'milk_sale') {
+                $rc->assigned_buyers_count = $buyers->filter(function ($b) use ($rc) {
+                    return (int) $b->cow_rate_chart_id === (int) $rc->id || (int) $b->buffalo_rate_chart_id === (int) $rc->id;
+                })->count();
+            }
+        }
+
         return view('rates.index', compact(
             'rateCharts',
             'activeRateCharts',
             'farmers',
             'customers',
             'collectionCenters',
+            'buyers',
             'status',
             'category',
             'milk',
@@ -571,6 +585,8 @@ class RateChartController extends Controller
             'farmer_ids.*' => 'exists:farmers,id',
             'center_ids' => 'nullable|array',
             'center_ids.*' => 'exists:collection_centers,id',
+            'buyer_ids' => 'nullable|array',
+            'buyer_ids.*' => 'exists:buyers,id',
             'assign_all' => 'nullable',
             'shift' => 'nullable|string',
             'activate_mode' => 'nullable|string',
@@ -579,6 +595,40 @@ class RateChartController extends Controller
         ]);
 
         $assignAll = filter_var($request->input('assign_all'), FILTER_VALIDATE_BOOLEAN) || $request->input('assign_all') === '1' || $request->input('assign_all') === 'true';
+
+        if ($rate->category === 'milk_sale') {
+            $buyerIds = $validated['buyer_ids'] ?? [];
+            if ($assignAll) {
+                $buyerIds = Buyer::where('status', 'active')->pluck('id')->toArray();
+            }
+            if (empty($buyerIds)) {
+                return back()->with('error', 'Please select at least one buyer to assign.');
+            }
+
+            $buyerUpdates = [];
+            if ($rate->milk_type === 'cow' || $rate->milk_type === 'mixed') {
+                $buyerUpdates['cow_rate_mode'] = 'rate_chart';
+                $buyerUpdates['cow_rate_chart_id'] = $rate->id;
+            }
+            if ($rate->milk_type === 'buffalo' || $rate->milk_type === 'mixed') {
+                $buyerUpdates['buffalo_rate_mode'] = 'rate_chart';
+                $buyerUpdates['buffalo_rate_chart_id'] = $rate->id;
+            }
+
+            Buyer::whereIn('id', $buyerIds)->update($buyerUpdates);
+            AuditLog::log("Assigned Milk Sale Rate Chart {$rate->name} to " . count($buyerIds) . " buyer(s)", 'RateChart', $rate->id);
+
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => "Rate chart '{$rate->name}' assigned to " . count($buyerIds) . " buyer(s).",
+                ]);
+            }
+
+            return redirect()->route('rates.index', ['category' => 'milk_sale'])
+                ->with('success', "Rate chart '{$rate->name}' assigned successfully to " . count($buyerIds) . " buyer(s).");
+        }
+
         $farmerIds = $validated['farmer_ids'] ?? [];
         $centerIds = $validated['center_ids'] ?? [];
 
@@ -691,6 +741,50 @@ class RateChartController extends Controller
         }
 
         return back()->with('success', "Farmer '{$farmer->name}' has been unassigned from rate chart '{$rate->name}'.");
+    }
+
+    /**
+     * Get list of all buyers assigned to a Milk Sale Rate Chart
+     */
+    public function getAssignedBuyers(RateChart $rate)
+    {
+        $buyers = Buyer::where(function ($q) use ($rate) {
+            $q->where('cow_rate_chart_id', $rate->id)
+              ->orWhere('buffalo_rate_chart_id', $rate->id);
+        })->orderBy('name')->get(['id', 'buyer_code', 'name', 'phone', 'milk_type']);
+
+        return response()->json([
+            'success' => true,
+            'rate_chart' => ['id' => $rate->id, 'name' => $rate->name],
+            'buyers' => $buyers,
+        ]);
+    }
+
+    /**
+     * Unassign a buyer from a Milk Sale Rate Chart
+     */
+    public function unassignBuyer(Request $request, RateChart $rate, Buyer $buyer)
+    {
+        $updates = [];
+        if ((int) $buyer->cow_rate_chart_id === (int) $rate->id) {
+            $updates['cow_rate_chart_id'] = null;
+        }
+        if ((int) $buyer->buffalo_rate_chart_id === (int) $rate->id) {
+            $updates['buffalo_rate_chart_id'] = null;
+        }
+        if (!empty($updates)) {
+            $buyer->update($updates);
+            AuditLog::log("Unassigned Buyer {$buyer->name} from Rate Chart {$rate->name}", 'RateChart', $rate->id);
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => "Buyer '{$buyer->name}' has been unassigned from rate chart '{$rate->name}'.",
+            ]);
+        }
+
+        return back()->with('success', "Buyer '{$buyer->name}' has been unassigned from rate chart '{$rate->name}'.");
     }
 
     /**

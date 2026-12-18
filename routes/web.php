@@ -1789,6 +1789,8 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
     Route::post('rates/{rate}/set-default', [RateChartController::class, 'setDefault'])->name('rates.set-default');
     Route::get('rates/{rate}/assigned-farmers', [RateChartController::class, 'getAssignedFarmers'])->name('rates.assigned-farmers');
     Route::post('rates/{rate}/unassign/{farmer}', [RateChartController::class, 'unassignFarmer'])->name('rates.unassign-farmer');
+    Route::get('rates/{rate}/assigned-buyers', [RateChartController::class, 'getAssignedBuyers'])->name('rates.assigned-buyers');
+    Route::post('rates/{rate}/unassign-buyer/{buyer}', [RateChartController::class, 'unassignBuyer'])->name('rates.unassign-buyer');
     Route::resource('rates', RateChartController::class)->except(['show']);
 
     // Farmer Settlements

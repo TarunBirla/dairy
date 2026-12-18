@@ -184,19 +184,30 @@
                                 ₹{{ number_format((float)$rc->fixed_rate, 2) }}
                             </td>
                             <td class="py-3.5 px-4">
-                                <div class="text-[11px] space-y-0.5">
-                                    <div class="font-medium text-slate-600">
-                                        Center - <span class="font-bold text-slate-900">{{ $rc->collection_centers_count ?? 0 }}</span>
-                                    </div>
-                                    <button type="button" 
-                                            onclick="viewAssignedFarmers({{ $rc->id }}, '{{ addslashes($rc->name) }}')"
-                                            class="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-emerald-700 transition group/btn"
-                                            title="Click to view all farmers assigned to this rate chart">
-                                        <span>Farmer -</span>
-                                        <span class="font-bold text-emerald-700 underline underline-offset-2 decoration-emerald-300 group-hover/btn:text-emerald-800">{{ $rc->farmers_count ?? 0 }}</span>
-                                        <i data-lucide="external-link" class="w-3 h-3 text-emerald-500 opacity-70 group-hover/btn:opacity-100"></i>
+                                @if($rc->category === 'milk_sale')
+                                    <button type="button"
+                                            onclick="viewAssignedBuyers({{ $rc->id }}, '{{ addslashes($rc->name) }}')"
+                                            class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-[#002e79] transition group/btn cursor-pointer"
+                                            title="Click to view all buyers assigned to this rate chart">
+                                        <span>Buyer -</span>
+                                        <span class="font-bold text-[#002e79] underline underline-offset-2 decoration-blue-300">{{ $rc->assigned_buyers_count ?? 0 }}</span>
+                                        <i data-lucide="external-link" class="w-3 h-3 text-[#002e79] opacity-70 group-hover/btn:opacity-100"></i>
                                     </button>
-                                </div>
+                                @else
+                                    <div class="text-[11px] space-y-0.5">
+                                        <div class="font-medium text-slate-600">
+                                            Center - <span class="font-bold text-slate-900">{{ $rc->collection_centers_count ?? 0 }}</span>
+                                        </div>
+                                        <button type="button" 
+                                                onclick="viewAssignedFarmers({{ $rc->id }}, '{{ addslashes($rc->name) }}')"
+                                                class="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-emerald-700 transition group/btn"
+                                                title="Click to view all farmers assigned to this rate chart">
+                                            <span>Farmer -</span>
+                                            <span class="font-bold text-emerald-700 underline underline-offset-2 decoration-emerald-300 group-hover/btn:text-emerald-800">{{ $rc->farmers_count ?? 0 }}</span>
+                                            <i data-lucide="external-link" class="w-3 h-3 text-emerald-500 opacity-70 group-hover/btn:opacity-100"></i>
+                                        </button>
+                                    </div>
+                                @endif
                             </td>
                             <td class="py-3.5 px-4 text-[11px] text-slate-500 whitespace-nowrap">
                                 {{ $rc->created_at ? $rc->created_at->format('d/m/Y h:i:s A') : '-' }}
@@ -218,7 +229,7 @@
                                         </form>
                                     @endif
                                     @if($rc->status === 'active')
-                                        <button type="button" onclick="openAssignModal({{ $rc->id }}, '{{ addslashes($rc->name) }}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold rounded-lg transition shadow-xs">
+                                        <button type="button" onclick="openAssignModal({{ $rc->id }}, '{{ addslashes($rc->name) }}', '{{ $rc->category }}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold rounded-lg transition shadow-xs cursor-pointer">
                                             Assign
                                         </button>
                                     @else
@@ -475,6 +486,62 @@
             @csrf
             <input type="hidden" name="assign_all" id="assignAllHidden" value="0">
 
+            <!-- MILK SALE BUYER ASSIGNMENT SECTION -->
+            <div id="assignBuyerSection" class="hidden space-y-4">
+                <div class="bg-slate-50/60 p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+                    <div class="flex items-center justify-between">
+                        <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-800 select-none">
+                            <input type="checkbox" id="assignAllBuyersCb" onchange="toggleAssignAllBuyers(this.checked)" class="rounded text-[#002e79] focus:ring-[#002e79] w-4 h-4">
+                            <span>All Buyers ({{ count($buyers ?? []) }})</span>
+                        </label>
+                        <span id="assignBuyerCountBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-blue-100 text-[#002e79] font-bold">
+                            0 selected
+                        </span>
+                    </div>
+
+                    <div class="relative">
+                        <input type="text"
+                               id="assignBuyerSearchInput"
+                               oninput="filterAssignBuyers(this.value)"
+                               placeholder="Search buyer by name, code, phone..."
+                               class="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-xl bg-white focus:border-[#002e79] outline-none">
+                        <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2"></i>
+                    </div>
+
+                    <div class="max-h-60 overflow-y-auto divide-y divide-slate-100 rounded-xl border border-slate-200 p-1 bg-white" id="assignBuyersList">
+                        @forelse($buyers ?? [] as $buyer)
+                            <label class="assign-buyer-item flex items-center justify-between p-2.5 rounded-lg hover:bg-blue-50/70 cursor-pointer transition text-xs select-none"
+                                   data-search="{{ strtolower($buyer->name . ' ' . $buyer->buyer_code . ' ' . ($buyer->phone ?? '')) }}">
+                                <div class="flex items-center gap-2.5 truncate flex-1 min-w-0">
+                                    <input type="checkbox" name="buyer_ids[]" value="{{ $buyer->id }}" onchange="onBuyerCheckboxChange()" class="assign-buyer-cb rounded text-[#002e79] focus:ring-[#002e79] w-4 h-4 shrink-0">
+                                    <div class="truncate flex-1">
+                                        <div class="flex items-center gap-1.5 truncate">
+                                            <span class="px-1.5 py-0.5 bg-blue-50 text-[#002e79] border border-blue-200 rounded font-mono text-[10px] font-bold">{{ $buyer->buyer_code }}</span>
+                                            <span class="font-bold text-slate-900 truncate">{{ $buyer->name }}</span>
+                                        </div>
+                                        <div class="text-[10px] text-slate-400 mt-0.5 flex items-center gap-2">
+                                            @if($buyer->phone) <span>📞 {{ $buyer->phone }}</span> @endif
+                                            <span class="capitalize">🥛 {{ str_replace('_', ' + ', $buyer->milk_type ?? 'cow') }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </label>
+                        @empty
+                            <div class="py-6 text-center text-xs text-slate-400">No active buyers found.</div>
+                        @endforelse
+                    </div>
+
+                    <div class="pt-2 flex justify-end">
+                        <button type="submit"
+                                class="bg-[#002e79] hover:bg-[#00225c] text-white font-bold px-8 py-2 rounded-md shadow-xs transition text-sm cursor-pointer">
+                            Assign Buyers
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLLECTION FARMER & CENTER ASSIGNMENT SECTION -->
+            <div id="assignCollectionSection" class="space-y-5">
             <!-- MAIN RATE ASSIGNMENT CARD (Exact Match to User UI) -->
             <div class="bg-slate-50/60 p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
                 
@@ -689,6 +756,7 @@
                     </div>
                 </div>
             </details>
+            </div>
 
             <!-- Bottom Cancel Link -->
             <div class="pt-2 flex items-center justify-end">
@@ -1136,8 +1204,43 @@
         if (badge) badge.textContent = `${totalChecked} selected`;
     }
 
+    let currentAssignCategory = 'collection';
+
+    function toggleAssignAllBuyers(checked) {
+        document.getElementById('assignAllHidden').value = checked ? '1' : '0';
+        document.querySelectorAll('.assign-buyer-cb').forEach(cb => cb.checked = checked);
+        onBuyerCheckboxChange();
+    }
+
+    function onBuyerCheckboxChange() {
+        const allCbs = document.querySelectorAll('.assign-buyer-cb');
+        const checkedCbs = document.querySelectorAll('.assign-buyer-cb:checked');
+        const allCb = document.getElementById('assignAllBuyersCb');
+        if (allCb) allCb.checked = (allCbs.length > 0 && checkedCbs.length === allCbs.length);
+        document.getElementById('assignAllHidden').value = (allCb && allCb.checked) ? '1' : '0';
+        const badge = document.getElementById('assignBuyerCountBadge');
+        if (badge) badge.textContent = `${checkedCbs.length} selected`;
+    }
+
+    function filterAssignBuyers(q) {
+        const query = (q || '').toLowerCase().trim();
+        document.querySelectorAll('.assign-buyer-item').forEach(el => {
+            const text = el.getAttribute('data-search') || '';
+            el.style.display = (!query || text.includes(query)) ? 'flex' : 'none';
+        });
+    }
+
     function validateAssignForm(e) {
         const assignAll = document.getElementById('assignAllHidden')?.value === '1';
+        if (currentAssignCategory === 'milk_sale') {
+            const buyersChecked = document.querySelectorAll('.assign-buyer-cb:checked').length;
+            if (!assignAll && buyersChecked === 0) {
+                alert('Please select at least one buyer to assign.');
+                if (e) e.preventDefault();
+                return false;
+            }
+            return true;
+        }
         const farmersChecked = document.querySelectorAll('.assign-farmer-cb:checked').length;
         const centersChecked = document.querySelectorAll('.assign-center-cb:checked').length;
 
@@ -1149,9 +1252,44 @@
         return true;
     }
 
-    function openAssignModal(rateId, rateName) {
+    function openAssignModal(rateId, rateName, category = 'collection') {
+        currentAssignCategory = category || 'collection';
         const form = document.getElementById('assignForm');
         form.action = `/rates/${rateId}/assign`;
+
+        const buyerSec = document.getElementById('assignBuyerSection');
+        const colSec = document.getElementById('assignCollectionSection');
+
+        if (currentAssignCategory === 'milk_sale') {
+            buyerSec.classList.remove('hidden');
+            colSec.classList.add('hidden');
+            document.getElementById('assignModalSubtitle').textContent = `Assign Milk Sale chart "${rateName}" to buyers.`;
+            document.getElementById('assignAllHidden').value = '0';
+            document.querySelectorAll('.assign-buyer-cb').forEach(cb => cb.checked = false);
+            document.getElementById('assignBuyerSearchInput').value = '';
+            filterAssignBuyers('');
+            onBuyerCheckboxChange();
+
+            fetch(`/rates/${rateId}/assigned-buyers`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success && data.buyers) {
+                        const assignedIds = new Set(data.buyers.map(b => String(b.id)));
+                        document.querySelectorAll('.assign-buyer-cb').forEach(cb => {
+                            if (assignedIds.has(String(cb.value))) cb.checked = true;
+                        });
+                        onBuyerCheckboxChange();
+                    }
+                })
+                .catch(() => {});
+
+            document.getElementById('assignModal').classList.remove('hidden');
+            if (window.lucide) { lucide.createIcons(); }
+            return;
+        }
+
+        buyerSec.classList.add('hidden');
+        colSec.classList.remove('hidden');
         document.getElementById('assignModalSubtitle').textContent = `Assign chart "${rateName}" to farmers and collection centers.`;
         
         // Reset Shift & Mode
@@ -1331,6 +1469,87 @@
 
     function closeAssignedFarmersModal() {
         document.getElementById('assignedFarmersModal').classList.add('hidden');
+    }
+
+    function viewAssignedBuyers(rateId, rateName) {
+        currentActiveRateId = rateId;
+        currentActiveRateName = rateName;
+        document.getElementById('afChartBadge').textContent = rateName;
+        document.getElementById('afSearchInput').value = '';
+        document.getElementById('afAssignMoreBtn').onclick = function() {
+            closeAssignedFarmersModal();
+            openAssignModal(rateId, rateName, 'milk_sale');
+        };
+
+        document.getElementById('assignedFarmersModal').classList.remove('hidden');
+        document.getElementById('afLoading').classList.remove('hidden');
+        document.getElementById('afEmpty').classList.add('hidden');
+        document.getElementById('afList').innerHTML = '';
+        document.getElementById('afCountText').textContent = 'Loading...';
+        if (window.lucide) { lucide.createIcons(); }
+
+        fetch(`/rates/${rateId}/assigned-buyers`)
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById('afLoading').classList.add('hidden');
+                if (data.success && data.buyers && data.buyers.length > 0) {
+                    const list = document.getElementById('afList');
+                    list.innerHTML = '';
+                    document.getElementById('afCountText').textContent = `${data.buyers.length} buyer(s) assigned`;
+                    data.buyers.forEach(b => {
+                        const item = document.createElement('div');
+                        item.className = 'af-item py-3 px-2 flex items-center justify-between gap-3 hover:bg-slate-50/80 rounded-xl transition';
+                        item.setAttribute('data-search', `${b.name} ${b.buyer_code} ${b.phone || ''}`.toLowerCase());
+                        item.innerHTML = `
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-9 h-9 rounded-xl bg-blue-50 text-[#002e79] font-bold flex items-center justify-center shrink-0 text-xs border border-blue-100">
+                                    ${(b.name || 'B').charAt(0).toUpperCase()}
+                                </div>
+                                <div class="truncate">
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-bold text-slate-900 text-xs truncate">${b.name}</span>
+                                        <span class="px-1.5 py-0.5 bg-slate-100 text-slate-700 text-[10px] font-mono rounded border border-slate-200">${b.buyer_code}</span>
+                                    </div>
+                                    <div class="text-[10px] text-slate-400 flex items-center gap-3 mt-0.5">
+                                        ${b.phone ? `<span>📞 ${b.phone}</span>` : ''}
+                                        <span class="capitalize">🥛 ${String(b.milk_type || 'cow').replace('_', ' + ')}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="button" onclick="unassignBuyer(${rateId}, ${b.id}, '${escapeJs(b.name)}')" class="px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:text-white bg-rose-50 hover:bg-rose-600 border border-rose-200 rounded-lg transition shrink-0">
+                                Unassign
+                            </button>
+                        `;
+                        list.appendChild(item);
+                    });
+                } else {
+                    document.getElementById('afEmpty').classList.remove('hidden');
+                    document.getElementById('afCountText').textContent = '0 buyers';
+                }
+            })
+            .catch(() => {
+                document.getElementById('afLoading').classList.add('hidden');
+                document.getElementById('afList').innerHTML = '<div class="py-6 text-center text-xs text-rose-600 font-semibold">Failed to load assigned buyers.</div>';
+            });
+    }
+
+    function unassignBuyer(rateId, buyerId, buyerName) {
+        if (!confirm(`Are you sure you want to unassign "${buyerName}" from this rate chart?`)) return;
+        const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+                   || document.querySelector('input[name="_token"]')?.value;
+        fetch(`/rates/${rateId}/unassign-buyer/${buyerId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token, 'Accept': 'application/json' }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                viewAssignedBuyers(rateId, currentActiveRateName);
+            } else {
+                alert(data.message || 'Failed to unassign buyer.');
+            }
+        })
+        .catch(() => alert('Network error occurred while unassigning buyer.'));
     }
 
     function escapeJs(str) {
