@@ -136,8 +136,11 @@
                             <option value="{{ $b->id }}" 
                                     data-code="{{ $b->buyer_code }}"
                                     data-phone="{{ $b->phone }}"
+                                    data-milk-type="{{ $b->milk_type ?? 'cow' }}"
                                     data-cow-rate="{{ $b->cow_fixed_rate }}"
                                     data-buffalo-rate="{{ $b->buffalo_fixed_rate }}"
+                                    data-cow-mode="{{ $b->cow_rate_mode ?? 'fixed' }}"
+                                    data-buffalo-mode="{{ $b->buffalo_rate_mode ?? 'fixed' }}"
                                     data-balance="{{ $b->current_balance }}">
                                 [{{ $b->buyer_code }}] {{ $b->name }} (Bal: ₹{{ number_format($b->current_balance, 2) }})
                             </option>
@@ -757,21 +760,34 @@
         .catch(() => {});
     }
 
-    // When buyer selected, auto-populate fixed rate or fetch dynamic rate chart rate
-    function onBuyerSelected(selectElement) {
+    // When buyer selected, auto-switch milk type if buyer is cow/buffalo only, then fetch rate
+    function onBuyerSelected(selectElement, syncMilkType = true) {
         const selectedOption = selectElement ? selectElement.options[selectElement.selectedIndex] : null;
+        const rateInput = document.getElementById('rateInput');
+
+        if (syncMilkType && selectedOption && selectedOption.value) {
+            const buyerMilkType = selectedOption.getAttribute('data-milk-type');
+            if (buyerMilkType === 'buffalo' || buyerMilkType === 'cow') {
+                const targetRadio = document.querySelector(`input[name="milk_type"][value="${buyerMilkType}"]`);
+                if (targetRadio && !targetRadio.checked) {
+                    targetRadio.checked = true;
+                }
+            }
+        }
+
         const milkTypeEl = document.querySelector('input[name="milk_type"]:checked');
         const milkType = milkTypeEl ? milkTypeEl.value : 'cow';
-        const rateInput = document.getElementById('rateInput');
 
         if (selectedOption && selectedOption.value) {
             const cowRate = parseFloat(selectedOption.getAttribute('data-cow-rate')) || 0;
             const buffaloRate = parseFloat(selectedOption.getAttribute('data-buffalo-rate')) || 0;
+            const cowMode = selectedOption.getAttribute('data-cow-mode') || 'fixed';
+            const buffaloMode = selectedOption.getAttribute('data-buffalo-mode') || 'fixed';
 
-            if (milkType === 'cow' && cowRate > 0) {
+            if (milkType === 'cow' && cowMode === 'fixed' && cowRate > 0) {
                 rateInput.value = cowRate.toFixed(2);
                 calculateTotal();
-            } else if (milkType === 'buffalo' && buffaloRate > 0) {
+            } else if (milkType === 'buffalo' && buffaloMode === 'fixed' && buffaloRate > 0) {
                 rateInput.value = buffaloRate.toFixed(2);
                 calculateTotal();
             }
@@ -782,7 +798,7 @@
 
     function handleMilkTypeChange(radio) {
         const select = document.getElementById('buyerSelect');
-        onBuyerSelected(select);
+        onBuyerSelected(select, false);
     }
 
     function resetSaleForm() {
@@ -858,8 +874,11 @@
                 const bSelect = document.getElementById('buyerSelect');
                 const opt = document.createElement('option');
                 opt.value = data.buyer.id;
+                opt.setAttribute('data-milk-type', data.buyer.milk_type || 'cow');
                 opt.setAttribute('data-cow-rate', data.buyer.cow_fixed_rate);
                 opt.setAttribute('data-buffalo-rate', data.buyer.buffalo_fixed_rate);
+                opt.setAttribute('data-cow-mode', data.buyer.cow_rate_mode || 'fixed');
+                opt.setAttribute('data-buffalo-mode', data.buyer.buffalo_rate_mode || 'fixed');
                 opt.textContent = `[${data.buyer.buyer_code}] ${data.buyer.name} (Bal: ₹0.00)`;
                 opt.selected = true;
                 bSelect.appendChild(opt);
