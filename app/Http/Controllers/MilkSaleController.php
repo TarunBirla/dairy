@@ -484,6 +484,13 @@ class MilkSaleController extends Controller
                 ->first();
         }
 
+        if (!$chart) {
+            $chart = RateChart::where('milk_type', $milkType)
+                ->where('status', 'active')
+                ->latest('id')
+                ->first();
+        }
+
         // 3. Fallback: any active rate chart for this milk_type
         if (!$chart) {
             $chart = RateChart::where('milk_type', $milkType)
@@ -605,6 +612,13 @@ class MilkSaleController extends Controller
             $chart = RateChart::where('milk_type', $milkType)
                 ->where('status', 'active')
                 ->where('is_default', true)
+                ->first();
+        }
+
+        if (!$chart) {
+            $chart = RateChart::where('milk_type', $milkType)
+                ->where('status', 'active')
+                ->latest('id')
                 ->first();
         }
 

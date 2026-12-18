@@ -160,19 +160,19 @@
                 <!-- FAT (%) -->
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1.5">FAT (%)</label>
-                    <input type="number" step="0.1" min="0" max="20" name="fat_percentage" id="fatInput" placeholder="0.00" oninput="calculateSnf()" class="w-full px-3.5 py-2.5 text-xs font-mono border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-medium">
+                    <input type="number" step="0.1" min="0" max="20" name="fat_percentage" id="fatInput" placeholder="0.00" oninput="calculateSnf(); scheduleMilkSaleRateFetch();" class="w-full px-3.5 py-2.5 text-xs font-mono border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-medium">
                 </div>
 
                 <!-- CLR -->
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1.5">CLR</label>
-                    <input type="number" step="0.5" min="0" max="50" name="clr_reading" id="clrInput" placeholder="0.00" oninput="calculateSnf()" class="w-full px-3.5 py-2.5 text-xs font-mono border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-medium">
+                    <input type="number" step="0.5" min="0" max="50" name="clr_reading" id="clrInput" placeholder="0.00" oninput="calculateSnf(); scheduleMilkSaleRateFetch();" class="w-full px-3.5 py-2.5 text-xs font-mono border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-medium">
                 </div>
 
                 <!-- SNF (%) -->
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1.5">SNF (%)</label>
-                    <input type="number" step="0.01" min="0" max="20" name="snf_percentage" id="snfInput" placeholder="0.00" class="w-full px-3.5 py-2.5 text-xs font-mono border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-medium">
+                    <input type="number" step="0.01" min="0" max="20" name="snf_percentage" id="snfInput" placeholder="0.00" oninput="scheduleMilkSaleRateFetch()" class="w-full px-3.5 py-2.5 text-xs font-mono border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-medium">
                 </div>
             </div>
 
@@ -709,22 +709,64 @@
         }
     }
 
-    // When buyer selected, auto-populate fixed rate based on selected milk type
+    let milkSaleRateTimer = null;
+
+    function scheduleMilkSaleRateFetch() {
+        clearTimeout(milkSaleRateTimer);
+        milkSaleRateTimer = setTimeout(fetchMilkSaleRate, 200);
+    }
+
+    function fetchMilkSaleRate() {
+        const select = document.getElementById('buyerSelect');
+        const buyerId = select ? (select.value || '') : '';
+        const milkTypeEl = document.querySelector('input[name="milk_type"]:checked');
+        const milkType = milkTypeEl ? milkTypeEl.value : 'cow';
+        const fat = parseFloat(document.getElementById('fatInput')?.value) || 0;
+        const clr = parseFloat(document.getElementById('clrInput')?.value) || 0;
+        const snf = parseFloat(document.getElementById('snfInput')?.value) || 0;
+
+        const params = new URLSearchParams({
+            buyer_id: buyerId,
+            milk_type: milkType,
+            fat: fat,
+            clr: clr,
+            snf: snf,
+        });
+
+        fetch(`{{ route('milk-sales.calculate-rate') }}?${params.toString()}`, {
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data && parseFloat(data.rate) > 0) {
+                document.getElementById('rateInput').value = parseFloat(data.rate).toFixed(2);
+                calculateTotal();
+            }
+        })
+        .catch(() => {});
+    }
+
+    // When buyer selected, auto-populate fixed rate or fetch dynamic rate chart rate
     function onBuyerSelected(selectElement) {
-        const selectedOption = selectElement.options[selectElement.selectedIndex];
-        if (!selectedOption || !selectedOption.value) return;
-
-        const milkType = document.querySelector('input[name="milk_type"]:checked').value;
-        const cowRate = parseFloat(selectedOption.getAttribute('data-cow-rate')) || 0;
-        const buffaloRate = parseFloat(selectedOption.getAttribute('data-buffalo-rate')) || 0;
-
+        const selectedOption = selectElement ? selectElement.options[selectElement.selectedIndex] : null;
+        const milkTypeEl = document.querySelector('input[name="milk_type"]:checked');
+        const milkType = milkTypeEl ? milkTypeEl.value : 'cow';
         const rateInput = document.getElementById('rateInput');
-        if (milkType === 'cow' && cowRate > 0) {
-            rateInput.value = cowRate;
-        } else if (milkType === 'buffalo' && buffaloRate > 0) {
-            rateInput.value = buffaloRate;
+
+        if (selectedOption && selectedOption.value) {
+            const cowRate = parseFloat(selectedOption.getAttribute('data-cow-rate')) || 0;
+            const buffaloRate = parseFloat(selectedOption.getAttribute('data-buffalo-rate')) || 0;
+
+            if (milkType === 'cow' && cowRate > 0) {
+                rateInput.value = cowRate.toFixed(2);
+                calculateTotal();
+            } else if (milkType === 'buffalo' && buffaloRate > 0) {
+                rateInput.value = buffaloRate.toFixed(2);
+                calculateTotal();
+            }
         }
-        calculateTotal();
+
+        fetchMilkSaleRate();
     }
 
     function handleMilkTypeChange(radio) {
