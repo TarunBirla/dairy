@@ -644,10 +644,10 @@
 <!-- Extra Information Modal (Matching Images 1, 2, 3) -->
 <div id="extraInfoModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 hidden" style="z-index: 99999 !important;">
     <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 overflow-hidden" onclick="event.stopPropagation()">
-        <!-- Header: #98d8c8 mint/teal -->
-        <div class="px-5 py-3.5 flex items-center justify-between" style="background-color: #98d8c8;">
-            <h3 class="text-sm font-bold text-slate-800 tracking-wide">Extra Information</h3>
-            <button type="button" onclick="closeExtraInfoModal()" class="text-slate-600 hover:text-slate-900 font-bold text-lg leading-none">
+        <!-- Header: #002e79 mint/teal -->
+        <div class="px-5 py-3.5 flex items-center justify-between" style="background-color: #002e79; color: #ffffff;">
+            <h3 class="text-sm font-bold text-white tracking-wide">Extra Information</h3>
+            <button type="button" onclick="closeExtraInfoModal()" class="text-white/80 hover:text-white font-bold text-lg leading-none">
                 &times;
             </button>
         </div>
@@ -661,7 +661,7 @@
 
             <div class="flex items-center justify-between gap-4">
                 <label class="font-bold text-slate-700">Deduction Type :</label>
-                <select id="modalDeductionType" onchange="toggleModalAmountField()" class="w-36 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-medium text-slate-800 outline-none focus:ring-1 focus:ring-teal-500">
+                <select id="modalDeductionType" onchange="toggleModalAmountField()" class="w-36 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-medium text-slate-800 outline-none focus:ring-1 focus:ring-[#002e79]">
                     <option value="Auto">Auto</option>
                     <option value="DeductionOff">DeductionOff</option>
                     <option value="Fixed">Fixed</option>
@@ -670,16 +670,16 @@
 
             <div id="modalAmountRow" class="flex items-center justify-between gap-4">
                 <label class="font-bold text-slate-700">Amount :</label>
-                <input type="number" step="0.01" min="0" id="modalAmountInput" placeholder="0.00" class="w-36 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono font-bold text-slate-900 outline-none focus:ring-1 focus:ring-teal-500">
+                <input type="number" step="0.01" min="0" id="modalAmountInput" placeholder="0.00" class="w-36 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono font-bold text-slate-900 outline-none focus:ring-1 focus:ring-[#002e79]">
             </div>
         </div>
 
-        <!-- Footer Buttons: No (grey) and Save (teal #388e7e) -->
+        <!-- Footer Buttons: No (grey) and Save (teal #002e79) -->
         <div class="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
             <button type="button" onclick="closeExtraInfoModal()" class="px-4 py-1.5 bg-slate-300 hover:bg-slate-400 text-slate-800 font-bold text-xs rounded-lg transition">
                 No
             </button>
-            <button type="button" onclick="saveExtraInfoModal()" class="px-5 py-1.5 text-white font-bold text-xs rounded-lg shadow-xs transition" style="background-color: #388e7e;">
+            <button type="button" onclick="saveExtraInfoModal()" class="px-5 py-1.5 text-white font-bold text-xs rounded-lg shadow-xs transition" style="background-color: #002e79;">
                 Save
             </button>
         </div>

@@ -91,7 +91,7 @@
                 </select>
             </div>
             <div class="flex items-end gap-2">
-                <button type="submit" class="flex-1 py-2 bg-[#005c53] hover:bg-[#004740] text-white font-bold rounded-lg transition text-xs flex items-center justify-center gap-1.5">
+                <button type="submit" class="flex-1 py-2 bg-[#002e79] hover:bg-[#00225c] text-white font-bold rounded-lg transition text-xs flex items-center justify-center gap-1.5">
                     <i data-lucide="check" class="w-3.5 h-3.5"></i>
                     <span>Apply Filter</span>
                 </button>

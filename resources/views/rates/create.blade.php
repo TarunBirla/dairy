@@ -60,7 +60,7 @@
                 <!-- Category -->
                 <div class="flex items-center justify-between text-xs font-medium">
                     <label class="w-36 font-bold text-slate-700">Category :</label>
-                    <select name="category" id="field_category" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#388e7e] outline-none font-medium">
+                    <select name="category" id="field_category" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#002e79] outline-none font-medium">
                         <option value="collection" selected>Collection</option>
                         <option value="milk_sale">Milk Sale</option>
                         <option value="chilling_center">Chilling Center</option>
@@ -70,7 +70,7 @@
                 <!-- Milk Type -->
                 <div class="flex items-center justify-between text-xs font-medium">
                     <label class="w-36 font-bold text-slate-700">Milk Type:</label>
-                    <select name="milk_type" id="field_milk_type" onchange="renderMatrixPreview()" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#388e7e] outline-none font-medium">
+                    <select name="milk_type" id="field_milk_type" onchange="renderMatrixPreview()" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#002e79] outline-none font-medium">
                         <option value="cow" selected>Cow</option>
                         <option value="buffalo">Buffalo</option>
                         <option value="mixed">Mix</option>
@@ -80,13 +80,13 @@
                 <!-- Name -->
                 <div class="flex items-center justify-between text-xs font-medium">
                     <label class="w-36 font-bold text-slate-700">Name:</label>
-                    <input type="text" name="name" id="field_name" required placeholder="Cow Rate Chart" value="{{ old('name', 'Cow Rate Chart') }}" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#388e7e] outline-none font-medium text-slate-800">
+                    <input type="text" name="name" id="field_name" required placeholder="Cow Rate Chart" value="{{ old('name', 'Cow Rate Chart') }}" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#002e79] outline-none font-medium text-slate-800">
                 </div>
 
                 <!-- Status -->
                 <div class="flex items-center justify-between text-xs font-medium">
                     <label class="w-36 font-bold text-slate-700">Status :</label>
-                    <select name="status" id="field_status" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#388e7e] outline-none font-medium">
+                    <select name="status" id="field_status" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#002e79] outline-none font-medium">
                         <option value="active" {{ old('status', 'active') === 'active' ? 'selected' : '' }}>Active</option>
                         <option value="inactive" {{ old('status', 'active') === 'inactive' ? 'selected' : '' }}>Inactive</option>
                     </select>
@@ -95,7 +95,7 @@
                 <!-- Format -->
                 <div class="flex items-center justify-between text-xs font-medium">
                     <label class="w-36 font-bold text-slate-700">Format:</label>
-                    <select name="format" id="field_format" onchange="handleFormatChange()" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#388e7e] outline-none font-medium">
+                    <select name="format" id="field_format" onchange="handleFormatChange()" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#002e79] outline-none font-medium">
                         <option value="fat_clr" selected>FAT + CLR</option>
                         <option value="fat_snf">FAT + SNF</option>
                         <option value="fat_only">FAT Only</option>
@@ -107,7 +107,7 @@
                 <!-- Type -->
                 <div class="flex items-center justify-between text-xs font-medium">
                     <label class="w-36 font-bold text-slate-700">Type:</label>
-                    <select name="type" id="field_type" onchange="handleTypeChange()" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#388e7e] outline-none font-medium">
+                    <select name="type" id="field_type" onchange="handleTypeChange()" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#002e79] outline-none font-medium">
                         <option value="rate_per_kg" selected>Rate per KG</option>
                         <option value="increase_per_point">Increase per fat/snf points</option>
                         <option value="matrix_slab">Matrix slab</option>
@@ -118,7 +118,7 @@
                 <!-- Dynamic Increment By Selector (CLR increment by / SNF increment by) -->
                 <div id="increment_by_wrapper" class="flex items-center justify-between text-xs font-medium">
                     <label class="w-36 font-bold text-slate-700" id="label_increment_by">CLR increment by :</label>
-                    <select id="field_increment_by" onchange="renderMatrixPreview()" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#388e7e] outline-none font-medium">
+                    <select id="field_increment_by" onchange="renderMatrixPreview()" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#002e79] outline-none font-medium">
                         <option value="1" selected>1</option>
                         <option value="0.5">0.5</option>
                         <option value="0.2">0.2</option>
@@ -129,7 +129,7 @@
                 <!-- Starting amount (Shown when Type = increase_per_point or Format = fixed_rate) -->
                 <div id="starting_amount_wrapper" class="hidden flex items-center justify-between text-xs font-medium">
                     <label class="w-36 font-bold text-slate-700" id="label_starting_amount">Starting amount: *</label>
-                    <input type="number" step="0.01" name="starting_amount" id="field_starting_amount" oninput="renderMatrixPreview()" placeholder="0.00" value="35.00" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#388e7e] outline-none font-bold text-slate-800">
+                    <input type="number" step="0.01" name="starting_amount" id="field_starting_amount" oninput="renderMatrixPreview()" placeholder="0.00" value="35.00" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#002e79] outline-none font-bold text-slate-800">
                 </div>
 
                 <!-- 2x2 Steps Grid matching Reference Images 1 & 2 -->
@@ -193,26 +193,26 @@
                 <div class="flex items-center justify-between text-xs font-medium gap-2">
                     <label class="w-36 font-bold text-slate-700">Fat Range (%):</label>
                     <div class="flex-1 flex items-center gap-2">
-                        <input type="number" step="0.01" min="0" max="20" name="min_fat" id="field_min_fat" value="{{ old('min_fat', '2.00') }}" placeholder="Min Fat (e.g. 2.00)" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#388e7e] outline-none font-medium text-slate-800">
+                        <input type="number" step="0.01" min="0" max="20" name="min_fat" id="field_min_fat" value="{{ old('min_fat', '2.00') }}" placeholder="Min Fat (e.g. 2.00)" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#002e79] outline-none font-medium text-slate-800">
                         <span class="text-slate-400 font-bold">–</span>
-                        <input type="number" step="0.01" min="0" max="20" name="max_fat" id="field_max_fat" value="{{ old('max_fat', '4.99') }}" placeholder="Max Fat (e.g. 4.99)" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#388e7e] outline-none font-medium text-slate-800">
+                        <input type="number" step="0.01" min="0" max="20" name="max_fat" id="field_max_fat" value="{{ old('max_fat', '4.99') }}" placeholder="Max Fat (e.g. 4.99)" class="w-full px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#002e79] outline-none font-medium text-slate-800">
                     </div>
                 </div>
 
                 <!-- Default Rule Checkbox -->
                 <div class="pt-1 flex items-center gap-2">
-                    <input type="checkbox" name="is_default" id="is_default" value="1" class="rounded text-[#388e7e] focus:ring-[#388e7e]">
+                    <input type="checkbox" name="is_default" id="is_default" value="1" class="rounded text-[#002e79] focus:ring-[#002e79]">
                     <label for="is_default" class="text-xs font-medium text-slate-700 cursor-pointer">
                         Set as Default Rate Chart for this Milk Type & Category
                     </label>
                 </div>
 
-                <!-- Footer Action Buttons: Reset (grey) & Save (teal #388e7e) -->
+                <!-- Footer Action Buttons: Reset (grey) & Save (teal #002e79) -->
                 <div class="pt-3 flex items-center justify-center gap-6">
                     <button type="button" onclick="resetRateChartForm()" class="px-8 py-2 bg-[#cbd5e1] hover:bg-slate-400 text-slate-800 text-xs font-bold rounded-lg transition">
                         Reset
                     </button>
-                    <button type="submit" class="px-9 py-2 bg-[#388e7e] hover:bg-[#2d7366] text-white text-xs font-bold rounded-lg transition shadow-xs">
+                    <button type="submit" class="px-9 py-2 bg-[#002e79] hover:bg-[#00225c] text-white text-xs font-bold rounded-lg transition shadow-xs">
                         Save
                     </button>
                 </div>
@@ -229,7 +229,7 @@
 
                 <!-- Fixed Rate Flat Card View (When format is fixed_rate) -->
                 <div id="fixedRateCard" class="hidden bg-white p-8 rounded-xl border border-slate-200 text-center space-y-3">
-                    <div class="w-16 h-16 mx-auto rounded-full bg-emerald-50 text-[#388e7e] flex items-center justify-center text-2xl font-black">
+                    <div class="w-16 h-16 mx-auto rounded-full bg-emerald-50 text-[#002e79] flex items-center justify-center text-2xl font-black">
                         ₹
                     </div>
                     <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Fixed Rate Value</h4>
@@ -261,10 +261,10 @@
 <!-- ================= MODAL: FAT / CLR / SNF STEPS (MATCHING REFERENCE IMAGE 1 SCREEN 2 & 3) ================= -->
 <div id="stepModal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4 hidden">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden">
-        <!-- Mint / Teal Header matching screenshot 1, 2, 3: #98d8c8 -->
-        <div class="p-3.5 bg-[#98d8c8] text-slate-800 flex items-center justify-between">
-            <h3 class="text-xs font-bold text-slate-900" id="stepModalTitle">FAT steps</h3>
-            <button type="button" onclick="closeStepModal()" class="text-slate-700 hover:text-slate-950 transition font-bold text-base px-1">
+        <!-- Mint / Teal Header matching screenshot 1, 2, 3: #002e79 -->
+        <div class="p-3.5 bg-[#002e79] text-white flex items-center justify-between">
+            <h3 class="text-xs font-bold text-white" id="stepModalTitle">FAT steps</h3>
+            <button type="button" onclick="closeStepModal()" class="text-white/80 hover:text-white transition font-bold text-base px-1">
                 ✕
             </button>
         </div>
@@ -274,32 +274,32 @@
 
             <div class="flex items-center justify-between text-xs">
                 <label class="w-32 font-medium text-slate-700" id="step_from_label">FAT From :</label>
-                <input type="number" step="0.1" id="step_input_from" placeholder="2" class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:border-[#388e7e] outline-none font-medium">
+                <input type="number" step="0.1" id="step_input_from" placeholder="2" class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:border-[#002e79] outline-none font-medium">
             </div>
 
             <div class="flex items-center justify-between text-xs">
                 <label class="w-32 font-medium text-slate-700" id="step_to_label">FAT To :</label>
-                <input type="number" step="0.1" id="step_input_to" placeholder="3" class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:border-[#388e7e] outline-none font-medium">
+                <input type="number" step="0.1" id="step_input_to" placeholder="3" class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:border-[#002e79] outline-none font-medium">
             </div>
 
             <div class="flex items-center justify-between text-xs">
                 <label class="w-32 font-medium text-slate-700">Step Amount :</label>
-                <input type="number" step="0.1" id="step_input_amount" placeholder="1" class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:border-[#388e7e] outline-none font-medium">
+                <input type="number" step="0.1" id="step_input_amount" placeholder="1" class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:border-[#002e79] outline-none font-medium">
             </div>
 
             <div class="pt-1">
                 <label class="flex items-center gap-2 text-xs font-normal text-slate-700 cursor-pointer">
-                    <input type="checkbox" id="step_add_another" class="rounded text-[#388e7e] focus:ring-[#388e7e]">
+                    <input type="checkbox" id="step_add_another" class="rounded text-[#002e79] focus:ring-[#002e79]">
                     <span>Save And Add Another</span>
                 </label>
             </div>
 
-            <!-- Buttons matching Screenshot: Cancel (grey) and Apply (#388e7e) -->
+            <!-- Buttons matching Screenshot: Cancel (grey) and Apply (#002e79) -->
             <div class="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
                 <button type="button" onclick="closeStepModal()" class="px-5 py-1.5 bg-[#e2e8f0] hover:bg-[#cbd5e1] text-slate-700 text-xs font-medium rounded-md transition">
                     Cancel
                 </button>
-                <button type="button" onclick="applyStepModal()" class="px-6 py-1.5 bg-[#388e7e] hover:bg-[#2d7366] text-white text-xs font-medium rounded-md transition shadow-xs">
+                <button type="button" onclick="applyStepModal()" class="px-6 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white text-xs font-medium rounded-md transition shadow-xs">
                     Apply
                 </button>
             </div>
@@ -310,9 +310,9 @@
 <!-- ================= MODAL: BONUS / PENALTY ================= -->
 <div id="ruleModal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-2xs flex items-center justify-center p-4 hidden">
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm overflow-hidden">
-        <div class="p-3.5 bg-[#98d8c8] text-slate-800 flex items-center justify-between">
-            <h3 class="text-xs font-bold text-slate-900" id="ruleModalTitle">Bonus / Penalty</h3>
-            <button type="button" onclick="closeRuleModal()" class="text-slate-700 hover:text-slate-950 transition font-bold text-base px-1">
+        <div class="p-3.5 bg-[#002e79] text-white flex items-center justify-between">
+            <h3 class="text-xs font-bold text-white" id="ruleModalTitle">Bonus / Penalty</h3>
+            <button type="button" onclick="closeRuleModal()" class="text-white/80 hover:text-white transition font-bold text-base px-1">
                 ✕
             </button>
         </div>
@@ -324,7 +324,7 @@
                 <label class="font-medium text-slate-700">Type :</label>
                 <div class="flex items-center gap-4">
                     <label class="flex items-center gap-1.5 font-medium text-slate-700 cursor-pointer">
-                        <input type="radio" name="rule_type_radio" value="bonus" checked class="text-[#388e7e] focus:ring-[#388e7e]">
+                        <input type="radio" name="rule_type_radio" value="bonus" checked class="text-[#002e79] focus:ring-[#002e79]">
                         <span>Bonus</span>
                     </label>
                     <label class="flex items-center gap-1.5 font-medium text-slate-700 cursor-pointer">
@@ -336,22 +336,22 @@
 
             <div class="flex items-center justify-between text-xs">
                 <label class="w-32 font-medium text-slate-700" id="rule_from_label">FAT From :</label>
-                <input type="number" step="0.1" id="rule_input_from" placeholder="0.0" class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:border-[#388e7e] outline-none font-medium">
+                <input type="number" step="0.1" id="rule_input_from" placeholder="0.0" class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:border-[#002e79] outline-none font-medium">
             </div>
 
             <div class="flex items-center justify-between text-xs">
                 <label class="w-32 font-medium text-slate-700" id="rule_to_label">FAT To :</label>
-                <input type="number" step="0.1" id="rule_input_to" placeholder="0.0" class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:border-[#388e7e] outline-none font-medium">
+                <input type="number" step="0.1" id="rule_input_to" placeholder="0.0" class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:border-[#002e79] outline-none font-medium">
             </div>
 
             <div class="flex items-center justify-between text-xs">
                 <label class="w-32 font-medium text-slate-700">Amount :</label>
-                <input type="number" step="0.1" id="rule_input_amount" placeholder="0.0" class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:border-[#388e7e] outline-none font-medium">
+                <input type="number" step="0.1" id="rule_input_amount" placeholder="0.0" class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:border-[#002e79] outline-none font-medium">
             </div>
 
             <div class="pt-1">
                 <label class="flex items-center gap-2 text-xs font-normal text-slate-700 cursor-pointer">
-                    <input type="checkbox" id="rule_add_another" class="rounded text-[#388e7e] focus:ring-[#388e7e]">
+                    <input type="checkbox" id="rule_add_another" class="rounded text-[#002e79] focus:ring-[#002e79]">
                     <span>Save And Add Another</span>
                 </label>
             </div>
@@ -360,7 +360,7 @@
                 <button type="button" onclick="closeRuleModal()" class="px-5 py-1.5 bg-[#e2e8f0] hover:bg-[#cbd5e1] text-slate-700 text-xs font-medium rounded-md transition">
                     Cancel
                 </button>
-                <button type="button" onclick="applyRuleModal()" class="px-6 py-1.5 bg-[#388e7e] hover:bg-[#2d7366] text-white text-xs font-medium rounded-md transition shadow-xs">
+                <button type="button" onclick="applyRuleModal()" class="px-6 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white text-xs font-medium rounded-md transition shadow-xs">
                     Apply
                 </button>
             </div>

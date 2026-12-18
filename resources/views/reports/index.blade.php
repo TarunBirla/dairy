@@ -8,7 +8,7 @@
 <div class="space-y-6">
 
     <!-- Top Summary Banner -->
-    <div class="bg-gradient-to-r from-[#005c53] to-[#042f2e] text-white p-6 rounded-2xl shadow-sm flex flex-wrap items-center justify-between gap-4">
+    <div class="bg-gradient-to-r from-[#002e79] to-[#001d4d] text-white p-6 rounded-2xl shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
             <div class="flex items-center gap-2">
                 <i data-lucide="bar-chart-3" class="w-6 h-6 text-emerald-300"></i>

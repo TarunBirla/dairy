@@ -9,7 +9,7 @@
 
     <!-- Top Breadcrumb Bar matching mobile dairy screenshot -->
     <div class="flex items-center justify-between pb-1">
-        <a href="{{ route('reports.index') }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#005c53] hover:underline">
+        <a href="{{ route('reports.index') }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#002e79] hover:underline">
             <i data-lucide="arrow-left" class="w-4 h-4"></i>
             <span>Reports -> Milk Sale Reports -> Date Wise</span>
         </a>
@@ -63,11 +63,11 @@
 
             <!-- Action Buttons: Preview & Download Excel -->
             <div class="flex items-center gap-2 pt-4">
-                <button type="submit" class="px-4 py-1.5 bg-[#005c53] hover:bg-[#004740] text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center gap-1.5">
+                <button type="submit" class="px-4 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center gap-1.5">
                     <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                     <span>Preview</span>
                 </button>
-                <a href="{{ route('reports.milk-sales.date-wise', array_merge(request()->query(), ['export' => 'excel'])) }}" class="px-4 py-1.5 bg-[#005c53] hover:bg-[#004740] text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center gap-1.5">
+                <a href="{{ route('reports.milk-sales.date-wise', array_merge(request()->query(), ['export' => 'excel'])) }}" class="px-4 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center gap-1.5">
                     <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
                     <span>Download Excel</span>
                 </a>

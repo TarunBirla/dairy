@@ -130,7 +130,7 @@
                         <i data-lucide="download" class="w-3.5 h-3.5 text-slate-400"></i>
                         <span>Download Template</span>
                     </a>
-                    <a href="{{ \Illuminate\Support\Facades\Route::has('farmers.export-excel') ? route('farmers.export-excel', request()->query()) : url('/farmers/export-excel') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#005c53] hover:bg-[#004740] rounded-lg shadow-xs transition">
+                    <a href="{{ \Illuminate\Support\Facades\Route::has('farmers.export-excel') ? route('farmers.export-excel', request()->query()) : url('/farmers/export-excel') }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#002e79] hover:bg-[#00225c] rounded-lg shadow-xs transition">
                         <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
                         <span>Download Excel</span>
                     </a>
@@ -1116,10 +1116,10 @@
         <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 overflow-hidden relative" 
              style="z-index: 100000 !important;"
              @click.stop>
-            <!-- Header: #98d8c8 mint/teal -->
-            <div class="px-5 py-3.5 flex items-center justify-between" style="background-color: #98d8c8;">
-                <h3 class="text-sm font-bold text-slate-800 tracking-wide">Extra Information</h3>
-                <button type="button" @click.stop="closeFarmerIndexInstallmentModal()" class="text-slate-600 hover:text-slate-900 font-bold text-lg leading-none cursor-pointer">
+            <!-- Header: #002e79 mint/teal -->
+            <div class="px-5 py-3.5 flex items-center justify-between" style="background-color: #002e79; color: #ffffff;">
+                <h3 class="text-sm font-bold text-white tracking-wide">Extra Information</h3>
+                <button type="button" @click.stop="closeFarmerIndexInstallmentModal()" class="text-white/80 hover:text-white font-bold text-lg leading-none cursor-pointer">
                     &times;
                 </button>
             </div>
@@ -1133,7 +1133,7 @@
 
                 <div class="flex items-center justify-between gap-4">
                     <label class="font-bold text-slate-700">Deduction Type :</label>
-                    <select x-model="installmentModalType" class="w-36 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-medium text-slate-800 outline-none focus:ring-1 focus:ring-teal-500">
+                    <select x-model="installmentModalType" class="w-36 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-medium text-slate-800 outline-none focus:ring-1 focus:ring-[#002e79]">
                         <option value="Auto">Auto</option>
                         <option value="DeductionOff">DeductionOff</option>
                         <option value="Fixed">Fixed</option>
@@ -1142,16 +1142,16 @@
 
                 <div x-show="installmentModalType === 'Fixed'" class="flex items-center justify-between gap-4">
                     <label class="font-bold text-slate-700">Amount :</label>
-                    <input type="number" step="0.01" min="0" x-model="installmentModalAmount" placeholder="0.00" class="w-36 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono font-bold text-slate-900 outline-none focus:ring-1 focus:ring-teal-500">
+                    <input type="number" step="0.01" min="0" x-model="installmentModalAmount" placeholder="0.00" class="w-36 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-mono font-bold text-slate-900 outline-none focus:ring-1 focus:ring-[#002e79]">
                 </div>
             </div>
 
-            <!-- Footer Buttons: No (grey) and Save (teal #388e7e) -->
+            <!-- Footer Buttons: No (grey) and Save (teal #002e79) -->
             <div class="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2.5">
                 <button type="button" @click.stop="closeFarmerIndexInstallmentModal()" class="px-4 py-1.5 bg-slate-300 hover:bg-slate-400 text-slate-800 font-bold text-xs rounded-lg transition cursor-pointer">
                     No
                 </button>
-                <button type="button" @click.stop="saveFarmerIndexInstallmentModal()" class="px-5 py-1.5 text-white font-bold text-xs rounded-lg shadow-xs transition cursor-pointer" style="background-color: #388e7e;">
+                <button type="button" @click.stop="saveFarmerIndexInstallmentModal()" class="px-5 py-1.5 text-white font-bold text-xs rounded-lg shadow-xs transition cursor-pointer" style="background-color: #002e79;">
                     Save
                 </button>
             </div>

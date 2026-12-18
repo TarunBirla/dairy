@@ -9,7 +9,7 @@
 
     <!-- Top Breadcrumb Bar matching mobile dairy screenshot -->
     <div class="flex items-center justify-between pb-1">
-        <a href="{{ route('reports.index') }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#005c53] hover:underline">
+        <a href="{{ route('reports.index') }}" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#002e79] hover:underline">
             <i data-lucide="arrow-left" class="w-4 h-4"></i>
             <span>Reports -> {{ $category }} -> {{ $title }}</span>
         </a>
@@ -82,15 +82,15 @@
 
                 <!-- Date wise summary checkbox -->
                 <div class="flex items-center gap-1.5 pt-4">
-                    <input type="checkbox" id="date_wise_summary" name="date_wise_summary" value="1" {{ request('date_wise_summary') ? 'checked' : '' }} class="rounded border-slate-300 text-[#005c53] focus:ring-[#005c53]">
+                    <input type="checkbox" id="date_wise_summary" name="date_wise_summary" value="1" {{ request('date_wise_summary') ? 'checked' : '' }} class="rounded border-slate-300 text-[#002e79] focus:ring-[#002e79]">
                     <label for="date_wise_summary" class="text-xs font-semibold text-slate-700">Date wise summary</label>
                 </div>
 
                 <div class="flex items-center gap-2 pt-4 ml-auto">
-                    <button type="submit" class="px-4 py-1.5 bg-[#005c53] hover:bg-[#004740] text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center gap-1.5">
+                    <button type="submit" class="px-4 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center gap-1.5">
                         <span>Preview</span>
                     </button>
-                    <a href="{{ url()->current() }}?{{ http_build_query(array_merge(request()->query(), ['export' => 'excel'])) }}" class="px-4 py-1.5 bg-[#005c53] hover:bg-[#004740] text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center gap-1.5">
+                    <a href="{{ url()->current() }}?{{ http_build_query(array_merge(request()->query(), ['export' => 'excel'])) }}" class="px-4 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center gap-1.5">
                         <span>Download Excel</span>
                     </a>
                 </div>
@@ -162,11 +162,11 @@
                 <!-- Radio: All Farmers / Farmer Wise -->
                 <div class="flex items-center gap-3 pt-4">
                     <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input type="radio" name="farmer_mode" value="all" x-model="farmerMode" class="text-[#005c53] focus:ring-[#005c53]">
+                        <input type="radio" name="farmer_mode" value="all" x-model="farmerMode" class="text-[#002e79] focus:ring-[#002e79]">
                         <span class="text-xs font-semibold text-slate-700">All Farmers</span>
                     </label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input type="radio" name="farmer_mode" value="farmer_wise" x-model="farmerMode" class="text-[#005c53] focus:ring-[#005c53]">
+                        <input type="radio" name="farmer_mode" value="farmer_wise" x-model="farmerMode" class="text-[#002e79] focus:ring-[#002e79]">
                         <span class="text-xs font-semibold text-slate-700">Farmer Wise</span>
                     </label>
                 </div>
@@ -184,20 +184,20 @@
                 <!-- Checkboxes: Include Addition, Include Deduction -->
                 <div class="flex items-center gap-3 pt-4">
                     <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input type="checkbox" name="include_addition" value="1" {{ request('include_addition') ? 'checked' : '' }} class="rounded border-slate-300 text-[#005c53] focus:ring-[#005c53]">
+                        <input type="checkbox" name="include_addition" value="1" {{ request('include_addition') ? 'checked' : '' }} class="rounded border-slate-300 text-[#002e79] focus:ring-[#002e79]">
                         <span class="text-xs font-semibold text-slate-700">Include Addition</span>
                     </label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input type="checkbox" name="include_deduction" value="1" {{ request('include_deduction') ? 'checked' : '' }} class="rounded border-slate-300 text-[#005c53] focus:ring-[#005c53]">
+                        <input type="checkbox" name="include_deduction" value="1" {{ request('include_deduction') ? 'checked' : '' }} class="rounded border-slate-300 text-[#002e79] focus:ring-[#002e79]">
                         <span class="text-xs font-semibold text-slate-700">Include Deduction</span>
                     </label>
                 </div>
 
                 <div class="flex items-center gap-2 pt-4 ml-auto">
-                    <button type="submit" class="px-4 py-1.5 bg-[#005c53] hover:bg-[#004740] text-white font-bold text-xs rounded-lg shadow-xs transition">
+                    <button type="submit" class="px-4 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white font-bold text-xs rounded-lg shadow-xs transition">
                         <span>Preview</span>
                     </button>
-                    <a href="{{ url()->current() }}?{{ http_build_query(array_merge(request()->query(), ['export' => 'excel'])) }}" class="px-4 py-1.5 bg-[#005c53] hover:bg-[#004740] text-white font-bold text-xs rounded-lg shadow-xs transition">
+                    <a href="{{ url()->current() }}?{{ http_build_query(array_merge(request()->query(), ['export' => 'excel'])) }}" class="px-4 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white font-bold text-xs rounded-lg shadow-xs transition">
                         <span>Download Excel</span>
                     </a>
                 </div>
@@ -271,11 +271,11 @@
                 <!-- Radio: All Farmers / Farmer Wise -->
                 <div class="flex items-center gap-3 pt-4">
                     <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input type="radio" name="farmer_mode" value="all" x-model="farmerMode" class="text-[#005c53] focus:ring-[#005c53]">
+                        <input type="radio" name="farmer_mode" value="all" x-model="farmerMode" class="text-[#002e79] focus:ring-[#002e79]">
                         <span class="text-xs font-semibold text-slate-700">All Farmers</span>
                     </label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input type="radio" name="farmer_mode" value="farmer_wise" x-model="farmerMode" class="text-[#005c53] focus:ring-[#005c53]">
+                        <input type="radio" name="farmer_mode" value="farmer_wise" x-model="farmerMode" class="text-[#002e79] focus:ring-[#002e79]">
                         <span class="text-xs font-semibold text-slate-700">Farmer Wise</span>
                     </label>
                 </div>
@@ -283,28 +283,28 @@
                 <!-- Checkboxes: Include Addition, Deduction, Milk Type Breakdown, Shift Type Breakdown -->
                 <div class="flex flex-wrap items-center gap-3 pt-4">
                     <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input type="checkbox" name="include_addition" value="1" {{ request('include_addition') ? 'checked' : '' }} class="rounded border-slate-300 text-[#005c53] focus:ring-[#005c53]">
+                        <input type="checkbox" name="include_addition" value="1" {{ request('include_addition') ? 'checked' : '' }} class="rounded border-slate-300 text-[#002e79] focus:ring-[#002e79]">
                         <span class="text-xs font-semibold text-slate-700">Include Addition</span>
                     </label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input type="checkbox" name="include_deduction" value="1" {{ request('include_deduction') ? 'checked' : '' }} class="rounded border-slate-300 text-[#005c53] focus:ring-[#005c53]">
+                        <input type="checkbox" name="include_deduction" value="1" {{ request('include_deduction') ? 'checked' : '' }} class="rounded border-slate-300 text-[#002e79] focus:ring-[#002e79]">
                         <span class="text-xs font-semibold text-slate-700">Include Deduction</span>
                     </label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input type="checkbox" name="milk_type_breakdown" value="1" {{ request('milk_type_breakdown') ? 'checked' : '' }} class="rounded border-slate-300 text-[#005c53] focus:ring-[#005c53]">
+                        <input type="checkbox" name="milk_type_breakdown" value="1" {{ request('milk_type_breakdown') ? 'checked' : '' }} class="rounded border-slate-300 text-[#002e79] focus:ring-[#002e79]">
                         <span class="text-xs font-semibold text-slate-700">Milk Type Breakdown</span>
                     </label>
                     <label class="inline-flex items-center gap-1.5 cursor-pointer">
-                        <input type="checkbox" name="shift_type_breakdown" value="1" {{ request('shift_type_breakdown') ? 'checked' : '' }} class="rounded border-slate-300 text-[#005c53] focus:ring-[#005c53]">
+                        <input type="checkbox" name="shift_type_breakdown" value="1" {{ request('shift_type_breakdown') ? 'checked' : '' }} class="rounded border-slate-300 text-[#002e79] focus:ring-[#002e79]">
                         <span class="text-xs font-semibold text-slate-700">Shift Type Breakdown</span>
                     </label>
                 </div>
 
                 <div class="flex items-center gap-2 pt-4 ml-auto">
-                    <button type="submit" class="px-4 py-1.5 bg-[#005c53] hover:bg-[#004740] text-white font-bold text-xs rounded-lg shadow-xs transition">
+                    <button type="submit" class="px-4 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white font-bold text-xs rounded-lg shadow-xs transition">
                         <span>Preview</span>
                     </button>
-                    <a href="{{ url()->current() }}?{{ http_build_query(array_merge(request()->query(), ['export' => 'excel'])) }}" class="px-4 py-1.5 bg-[#005c53] hover:bg-[#004740] text-white font-bold text-xs rounded-lg shadow-xs transition">
+                    <a href="{{ url()->current() }}?{{ http_build_query(array_merge(request()->query(), ['export' => 'excel'])) }}" class="px-4 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white font-bold text-xs rounded-lg shadow-xs transition">
                         <span>Download Excel</span>
                     </a>
                 </div>
@@ -366,10 +366,10 @@
                 </div>
 
                 <div class="flex items-center gap-2 pt-4 ml-auto">
-                    <button type="submit" class="px-4 py-1.5 bg-[#005c53] hover:bg-[#004740] text-white font-bold text-xs rounded-lg shadow-xs transition">
+                    <button type="submit" class="px-4 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white font-bold text-xs rounded-lg shadow-xs transition">
                         <span>Preview</span>
                     </button>
-                    <a href="{{ url()->current() }}?{{ http_build_query(array_merge(request()->query(), ['export' => 'excel'])) }}" class="px-4 py-1.5 bg-[#005c53] hover:bg-[#004740] text-white font-bold text-xs rounded-lg shadow-xs transition">
+                    <a href="{{ url()->current() }}?{{ http_build_query(array_merge(request()->query(), ['export' => 'excel'])) }}" class="px-4 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white font-bold text-xs rounded-lg shadow-xs transition">
                         <span>Download Excel</span>
                     </a>
                 </div>
@@ -496,11 +496,11 @@
                 @endif
 
                 <div class="flex items-center gap-2 pt-4 ml-auto">
-                    <button type="submit" class="px-4 py-1.5 bg-[#005c53] hover:bg-[#004740] text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center gap-1.5">
+                    <button type="submit" class="px-4 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center gap-1.5">
                         <i data-lucide="eye" class="w-3.5 h-3.5"></i>
                         <span>Preview</span>
                     </button>
-                    <a href="{{ url()->current() }}?{{ http_build_query(array_merge(request()->query(), ['export' => 'excel'])) }}" class="px-4 py-1.5 bg-[#005c53] hover:bg-[#004740] text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center gap-1.5">
+                    <a href="{{ url()->current() }}?{{ http_build_query(array_merge(request()->query(), ['export' => 'excel'])) }}" class="px-4 py-1.5 bg-[#002e79] hover:bg-[#00225c] text-white font-bold text-xs rounded-lg shadow-xs transition flex items-center gap-1.5">
                         <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
                         <span>Download Excel</span>
                     </a>
