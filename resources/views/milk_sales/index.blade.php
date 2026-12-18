@@ -180,7 +180,10 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                 <!-- Rate (₹/Ltr.) -->
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Rate (₹/Ltr.) <span class="text-rose-500">*</span></label>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-bold text-slate-700">Rate (₹/Ltr.) <span class="text-rose-500">*</span></label>
+                        <span id="rateSourceBadge" class="text-[10px] font-semibold text-[#002e79] truncate max-w-[140px]"></span>
+                    </div>
                     <input type="number" step="0.01" min="0.01" name="rate_per_liter" id="rateInput" placeholder="0.00" required oninput="calculateTotal()" class="w-full px-3.5 py-2.5 text-xs font-mono border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 outline-none font-bold text-slate-900">
                 </div>
 
@@ -716,7 +719,7 @@
         milkSaleRateTimer = setTimeout(fetchMilkSaleRate, 200);
     }
 
-    function fetchMilkSaleRate() {
+    function fetchMilkSaleRate(clearIfZero = false) {
         const select = document.getElementById('buyerSelect');
         const buyerId = select ? (select.value || '') : '';
         const milkTypeEl = document.querySelector('input[name="milk_type"]:checked');
@@ -738,8 +741,16 @@
         })
         .then(r => r.json())
         .then(data => {
+            const rateInput = document.getElementById('rateInput');
+            const badge = document.getElementById('rateSourceBadge');
+            if (badge) {
+                badge.textContent = data?.chart_name || (data?.source === 'buyer_fixed' ? 'Buyer Fixed' : (data?.source === 'buyer_manual' ? 'Manual' : ''));
+            }
             if (data && parseFloat(data.rate) > 0) {
-                document.getElementById('rateInput').value = parseFloat(data.rate).toFixed(2);
+                rateInput.value = parseFloat(data.rate).toFixed(2);
+                calculateTotal();
+            } else if (clearIfZero) {
+                rateInput.value = '';
                 calculateTotal();
             }
         })
@@ -766,7 +777,7 @@
             }
         }
 
-        fetchMilkSaleRate();
+        fetchMilkSaleRate(true);
     }
 
     function handleMilkTypeChange(radio) {

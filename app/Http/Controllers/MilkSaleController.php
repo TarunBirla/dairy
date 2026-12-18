@@ -564,8 +564,8 @@ class MilkSaleController extends Controller
                     return response()->json(['rate' => $fixedRate, 'source' => 'buyer_fixed']);
                 }
 
-                if ($rateMode === 'manual' && $adjValue > 0) {
-                    return response()->json(['rate' => $adjValue, 'source' => 'buyer_manual']);
+                if ($rateMode === 'manual') {
+                    return response()->json(['rate' => $adjValue > 0 ? $adjValue : 0.00, 'source' => 'buyer_manual']);
                 }
 
                 if (in_array($rateMode, ['rate_chart', 'penalty', 'bonus'])) {
@@ -575,13 +575,18 @@ class MilkSaleController extends Controller
                     }
                     if (!$assignedChart) {
                         $assignedChart = RateChart::where('milk_type', $milkType)
+                            ->where('category', 'milk_sale')
+                            ->where('status', 'active')
+                            ->first();
+                    }
+                    if (!$assignedChart) {
+                        $assignedChart = RateChart::where('milk_type', $milkType)
                             ->where('status', 'active')
                             ->first();
                     }
 
                     if ($assignedChart) {
-                        $secondary = ($assignedChart->format === 'fat_clr') ? $clr : $snf;
-                        $baseChartRate = (float) $assignedChart->calculateRate($fat, $secondary);
+                        $baseChartRate = (float) $assignedChart->calculateRate($fat, $snf, $clr);
                         $finalRate = $baseChartRate;
 
                         if ($rateMode === 'penalty') {
@@ -623,8 +628,7 @@ class MilkSaleController extends Controller
         }
 
         if ($chart) {
-            $secondary = ($chart->format === 'fat_clr') ? $clr : $snf;
-            $rate = $chart->calculateRate($fat, $secondary);
+            $rate = $chart->calculateRate($fat, $snf, $clr);
             return response()->json(['rate' => $rate, 'source' => 'rate_chart', 'chart_name' => $chart->name]);
         }
 
