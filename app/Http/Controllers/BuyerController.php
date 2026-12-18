@@ -114,8 +114,11 @@ class BuyerController extends Controller
 
         $buyers = $query->latest('id')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
 
-        // Active Rate Charts for Buyer pricing modes (rate_chart, penalty, bonus)
-        $rateCharts = \App\Models\RateChart::where('status', 'active')->orderBy('name')->get();
+        // Active Milk Sale Rate Charts only for Buyer pricing modes (rate_chart, penalty, bonus)
+        $rateCharts = \App\Models\RateChart::where('status', 'active')
+            ->where('category', 'milk_sale')
+            ->orderBy('name')
+            ->get();
 
         // Generate next suggested buyer code
         $nextCode = 'BUY' . str_pad((Buyer::max('id') + 1), 3, '0', STR_PAD_LEFT);

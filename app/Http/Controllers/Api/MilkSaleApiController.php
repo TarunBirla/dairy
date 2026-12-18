@@ -396,7 +396,7 @@ class MilkSaleApiController extends Controller
         return response()->json([
             'success' => true,
             'data' => $buyers,
-            'meta' => ['rate_charts' => RateChart::where('status', 'active')->orderBy('name')->get()],
+            'meta' => ['rate_charts' => RateChart::where('status', 'active')->where('category', 'milk_sale')->orderBy('name')->get()],
         ]);
     }
 

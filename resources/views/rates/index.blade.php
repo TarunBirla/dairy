@@ -14,7 +14,7 @@
             <i data-lucide="sliders-horizontal" class="w-4 h-4 text-emerald-600"></i>
             <span>Rate Correction</span>
         </button>
-        <a href="{{ route('rates.create') }}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition">
+        <a href="{{ route('rates.create', request()->filled('category') && request('category') !== 'all' ? ['category' => request('category')] : []) }}" class="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl shadow-xs transition">
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span>+ Add Rate Chart</span>
         </a>
@@ -234,7 +234,7 @@
                             <td colspan="9" class="py-12 text-center text-slate-400">
                                 <i data-lucide="layers" class="w-10 h-10 mx-auto text-slate-300 mb-2"></i>
                                 <p class="text-xs font-semibold">No rate charts found matching the criteria.</p>
-                                <a href="{{ route('rates.create') }}" class="mt-2 inline-block text-xs font-bold text-emerald-600 hover:underline">+ Create new rate chart</a>
+                                <a href="{{ route('rates.create', request()->filled('category') && request('category') !== 'all' ? ['category' => request('category')] : []) }}" class="mt-2 inline-block text-xs font-bold text-emerald-600 hover:underline">+ Create new rate chart</a>
                             </td>
                         </tr>
                     @endforelse

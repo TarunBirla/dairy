@@ -876,7 +876,7 @@
                     </a>
                     @endif
                     @if(auth()->user()->hasSubPermission('rates', 'view'))
-                    <a href="{{ route('rates.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('rates.*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                    <a href="{{ route('rates.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('rates.*') && request('category') !== 'milk_sale' ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
                         <i data-lucide="calculator" class="w-4 h-4 text-slate-400"></i>
                         <span>Rate Charts (Fat/SNF)</span>
                     </a>
@@ -951,8 +951,8 @@
                     </a>
                     @endif
                     @if(auth()->user()->hasSubPermission('milk_sales_rates', 'view'))
-                    <a href="{{ route('milk-sales.rate-chart') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ request()->routeIs('milk-sales.rate-chart*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
-                        <i data-lucide="table-properties" class="w-4 h-4 {{ request()->routeIs('milk-sales.rate-chart*') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
+                    <a href="{{ route('rates.index', ['category' => 'milk_sale']) }}" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition {{ (request()->routeIs('rates.*') && request('category') === 'milk_sale') || request()->routeIs('milk-sales.rate-chart*') ? 'bg-emerald-50 text-emerald-700 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900' }}">
+                        <i data-lucide="table-properties" class="w-4 h-4 {{ (request()->routeIs('rates.*') && request('category') === 'milk_sale') || request()->routeIs('milk-sales.rate-chart*') ? 'text-emerald-600' : 'text-slate-400' }}"></i>
                         <span>Rate Chart</span>
                     </a>
                     @endif

@@ -60,10 +60,11 @@
                 <!-- Category -->
                 <div class="flex items-center justify-between text-xs font-medium">
                     <label class="w-36 font-bold text-slate-700">Category :</label>
+                    @php $defaultCat = old('category', request('category', 'collection')); @endphp
                     <select name="category" id="field_category" class="flex-1 px-3 py-2 border border-slate-200 rounded-lg bg-white focus:border-[#002e79] outline-none font-medium">
-                        <option value="collection" selected>Collection</option>
-                        <option value="milk_sale">Milk Sale</option>
-                        <option value="chilling_center">Chilling Center</option>
+                        <option value="collection" {{ $defaultCat === 'collection' ? 'selected' : '' }}>Collection</option>
+                        <option value="milk_sale" {{ $defaultCat === 'milk_sale' ? 'selected' : '' }}>Milk Sale</option>
+                        <option value="chilling_center" {{ $defaultCat === 'chilling_center' ? 'selected' : '' }}>Chilling Center</option>
                     </select>
                 </div>
 
