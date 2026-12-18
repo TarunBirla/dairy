@@ -746,7 +746,17 @@
         .then(data => {
             const rateInput = document.getElementById('rateInput');
             const badge = document.getElementById('rateSourceBadge');
+            if (data && data.rate_error) {
+                if (badge) {
+                    badge.textContent = data.rate_error;
+                    badge.className = 'text-[10px] font-semibold text-rose-600 truncate max-w-[180px]';
+                }
+                rateInput.value = '';
+                calculateTotal();
+                return;
+            }
             if (badge) {
+                badge.className = 'text-[10px] font-semibold text-[#002e79] truncate max-w-[140px]';
                 badge.textContent = data?.chart_name || (data?.source === 'buyer_fixed' ? 'Buyer Fixed' : (data?.source === 'buyer_manual' ? 'Manual' : ''));
             }
             if (data && parseFloat(data.rate) > 0) {

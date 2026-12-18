@@ -586,6 +586,16 @@ class MilkSaleController extends Controller
                     }
 
                     if ($assignedChart) {
+                        $rangeError = $assignedChart->validateInputRange($fat, $snf, $clr);
+                        if ($rangeError !== null) {
+                            return response()->json([
+                                'rate' => 0.00,
+                                'source' => "buyer_{$rateMode}",
+                                'chart_name' => $assignedChart->name,
+                                'rate_error' => $rangeError,
+                            ]);
+                        }
+
                         $baseChartRate = (float) $assignedChart->calculateRate($fat, $snf, $clr);
                         $finalRate = $baseChartRate;
 
@@ -628,6 +638,15 @@ class MilkSaleController extends Controller
         }
 
         if ($chart) {
+            $rangeError = $chart->validateInputRange($fat, $snf, $clr);
+            if ($rangeError !== null) {
+                return response()->json([
+                    'rate' => 0.00,
+                    'source' => 'rate_chart',
+                    'chart_name' => $chart->name,
+                    'rate_error' => $rangeError,
+                ]);
+            }
             $rate = $chart->calculateRate($fat, $snf, $clr);
             return response()->json(['rate' => $rate, 'source' => 'rate_chart', 'chart_name' => $chart->name]);
         }

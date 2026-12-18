@@ -299,6 +299,20 @@ class MilkSaleApiController extends Controller
                 }
                 if ($chart) {
                     $chartName = $chart->name;
+                    $rangeError = $chart->validateInputRange($fat, $snf, $clr);
+                    if ($rangeError !== null) {
+                        return response()->json([
+                            'success' => true,
+                            'data' => [
+                                'rate' => 0.00,
+                                'snf' => round($snf, 2),
+                                'milk_type' => $milkType,
+                                'source' => 'buyer_' . $rateMode,
+                                'chart_name' => $chartName,
+                                'rate_error' => $rangeError,
+                            ],
+                        ]);
+                    }
                     $baseRate = $chart->calculateRate($fat, $snf, $clr);
                     $rate = $rateMode === 'penalty' ? max(0, $baseRate - abs($adjValue)) : ($rateMode === 'bonus' ? $baseRate + abs($adjValue) : $baseRate);
                     $source = 'buyer_' . $rateMode;
@@ -312,7 +326,8 @@ class MilkSaleApiController extends Controller
             if ($chart) {
                 $chartName = $chart->name;
                 $source = 'rate_chart';
-                $rate = $chart->calculateRate($fat, $snf, $clr);
+                $rangeError = $chart->validateInputRange($fat, $snf, $clr);
+                $rate = $rangeError !== null ? 0.00 : $chart->calculateRate($fat, $snf, $clr);
             } else {
                 $rate = round(($fat * 6.5) + ($snf * 4.2), 2);
             }

@@ -159,6 +159,63 @@ class RateChart extends Model
         return $fat >= ($range['min'] - $eps) && $fat <= ($range['max'] + $eps);
     }
 
+    /**
+     * Validate whether given FAT / SNF / CLR values fall within this chart's configured range.
+     * Returns an error message string if out of range, or null if valid.
+     */
+    public function validateInputRange(float $fat = 0, float $snf = 0, float $clr = 0): ?string
+    {
+        if ($this->format === 'fixed_rate' || $this->calculation_type === 'flat') {
+            return null;
+        }
+
+        $fatSteps = is_array($this->fat_steps) ? $this->fat_steps : (json_decode($this->fat_steps ?? '[]', true) ?: []);
+        $snfSteps = is_array($this->snf_steps) ? $this->snf_steps : (json_decode($this->snf_steps ?? '[]', true) ?: []);
+
+        // 1. Validate FAT range
+        if ($fat > 0 && $this->format !== 'clr_only') {
+            $minFat = (float) ($this->min_fat ?? 0);
+            $maxFat = (float) ($this->max_fat ?? 0);
+            if (($minFat <= 0 || $maxFat <= 0) && !empty($fatSteps)) {
+                $froms = array_map(fn($s) => (float) ($s['from'] ?? $s['step'] ?? 0), $fatSteps);
+                $tos = array_map(fn($s) => (float) ($s['to'] ?? 999), $fatSteps);
+                $minFat = $minFat > 0 ? $minFat : min($froms);
+                $maxFat = $maxFat > 0 ? $maxFat : max($tos);
+            }
+            if ($maxFat > 0 && ($fat < $minFat || $fat > $maxFat)) {
+                return "FAT {$fat}% out of range ({$minFat} - {$maxFat}%)";
+            }
+        }
+
+        // 2. Validate CLR / SNF range
+        $firstSnfFrom = !empty($snfSteps) ? (float) ($snfSteps[0]['from'] ?? $snfSteps[0]['step'] ?? 0) : 0;
+        $usesClr = ($this->format === 'fat_clr' || $this->format === 'clr_only' || $firstSnfFrom >= 15);
+
+        if ($usesClr && $clr > 0 && !empty($snfSteps)) {
+            $froms = array_map(fn($s) => (float) ($s['from'] ?? $s['step'] ?? 0), $snfSteps);
+            $tos = array_map(fn($s) => (float) ($s['to'] ?? 999), $snfSteps);
+            $minClr = min($froms);
+            $maxClr = max($tos);
+            if ($maxClr > 0 && ($clr < $minClr || $clr > $maxClr)) {
+                return "CLR {$clr} out of range ({$minClr} - {$maxClr})";
+            }
+        } elseif (!$usesClr && $snf > 0 && $this->format !== 'fat_only') {
+            $minSnf = (float) ($this->min_snf ?? 0);
+            $maxSnf = (float) ($this->max_snf ?? 0);
+            if (($minSnf <= 0 || $maxSnf <= 0) && !empty($snfSteps)) {
+                $froms = array_map(fn($s) => (float) ($s['from'] ?? $s['step'] ?? 0), $snfSteps);
+                $tos = array_map(fn($s) => (float) ($s['to'] ?? 999), $snfSteps);
+                $minSnf = $minSnf > 0 ? $minSnf : min($froms);
+                $maxSnf = $maxSnf > 0 ? $maxSnf : max($tos);
+            }
+            if ($maxSnf > 0 && ($snf < $minSnf || $snf > $maxSnf)) {
+                return "SNF {$snf}% out of range ({$minSnf} - {$maxSnf}%)";
+            }
+        }
+
+        return null;
+    }
+
     public function calculateRate(float $fat = 0, float $snf = 0, float $clr = 0, ?string $collectionType = null): float
     {
         // Auto-derive SNF or CLR when one is provided and the other is 0
@@ -209,34 +266,40 @@ class RateChart extends Model
         if ($this->type === 'rate_per_kg') {
             $fatRate = 0.0;
             if (!$isClrOnlyMode && !empty($fatSteps) && $fat > 0) {
+                $matchedFat = false;
                 foreach ($fatSteps as $step) {
                     $from = (float) ($step['from'] ?? $step['step'] ?? 0);
                     $to = (float) ($step['to'] ?? 999);
                     if ($fat >= $from && $fat <= $to) {
                         $amt = (float) ($step['amount'] ?? 0);
                         $fatRate = $amt / 100.0;
+                        $matchedFat = true;
                         break;
                     }
                 }
-                if ($fatRate == 0.0 && !empty($fatSteps[0]['amount'])) {
-                    $fatRate = ((float) $fatSteps[0]['amount']) / 100.0;
+                if (!$matchedFat) {
+                    return 0.0;
                 }
             }
 
             $secondaryRate = 0.0;
             if (!$isFatOnlyMode && $secondaryVal > 0) {
                 $stepsToSearch = !empty($snfSteps) ? $snfSteps : ($isClrOnlyMode ? $fatSteps : []);
-                foreach ($stepsToSearch as $step) {
-                    $from = (float) ($step['from'] ?? $step['step'] ?? 0);
-                    $to = (float) ($step['to'] ?? 999);
-                    if ($secondaryVal >= $from && $secondaryVal <= $to) {
-                        $amt = (float) ($step['amount'] ?? 0);
-                        $secondaryRate = $amt / 100.0;
-                        break;
+                if (!empty($stepsToSearch)) {
+                    $matchedSec = false;
+                    foreach ($stepsToSearch as $step) {
+                        $from = (float) ($step['from'] ?? $step['step'] ?? 0);
+                        $to = (float) ($step['to'] ?? 999);
+                        if ($secondaryVal >= $from && $secondaryVal <= $to) {
+                            $amt = (float) ($step['amount'] ?? 0);
+                            $secondaryRate = $amt / 100.0;
+                            $matchedSec = true;
+                            break;
+                        }
                     }
-                }
-                if ($secondaryRate == 0.0 && !empty($stepsToSearch[0]['amount'])) {
-                    $secondaryRate = ((float) $stepsToSearch[0]['amount']) / 100.0;
+                    if (!$matchedSec) {
+                        return 0.0;
+                    }
                 }
             }
 
