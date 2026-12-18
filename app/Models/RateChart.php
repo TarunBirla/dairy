@@ -172,15 +172,16 @@ class RateChart extends Model
         $fatSteps = is_array($this->fat_steps) ? $this->fat_steps : (json_decode($this->fat_steps ?? '[]', true) ?: []);
         $snfSteps = is_array($this->snf_steps) ? $this->snf_steps : (json_decode($this->snf_steps ?? '[]', true) ?: []);
 
-        // 1. Validate FAT range
+        // 1. Validate FAT range (prefer configured fat_steps bounds when present)
         if ($fat > 0 && $this->format !== 'clr_only') {
-            $minFat = (float) ($this->min_fat ?? 0);
-            $maxFat = (float) ($this->max_fat ?? 0);
-            if (($minFat <= 0 || $maxFat <= 0) && !empty($fatSteps)) {
+            if (!empty($fatSteps)) {
                 $froms = array_map(fn($s) => (float) ($s['from'] ?? $s['step'] ?? 0), $fatSteps);
                 $tos = array_map(fn($s) => (float) ($s['to'] ?? 999), $fatSteps);
-                $minFat = $minFat > 0 ? $minFat : min($froms);
-                $maxFat = $maxFat > 0 ? $maxFat : max($tos);
+                $minFat = min($froms);
+                $maxFat = max($tos);
+            } else {
+                $minFat = (float) ($this->min_fat ?? 0);
+                $maxFat = (float) ($this->max_fat ?? 0);
             }
             if ($maxFat > 0 && ($fat < $minFat || $fat > $maxFat)) {
                 return "FAT {$fat}% out of range ({$minFat} - {$maxFat}%)";
@@ -200,13 +201,14 @@ class RateChart extends Model
                 return "CLR {$clr} out of range ({$minClr} - {$maxClr})";
             }
         } elseif (!$usesClr && $snf > 0 && $this->format !== 'fat_only') {
-            $minSnf = (float) ($this->min_snf ?? 0);
-            $maxSnf = (float) ($this->max_snf ?? 0);
-            if (($minSnf <= 0 || $maxSnf <= 0) && !empty($snfSteps)) {
+            if (!empty($snfSteps)) {
                 $froms = array_map(fn($s) => (float) ($s['from'] ?? $s['step'] ?? 0), $snfSteps);
                 $tos = array_map(fn($s) => (float) ($s['to'] ?? 999), $snfSteps);
-                $minSnf = $minSnf > 0 ? $minSnf : min($froms);
-                $maxSnf = $maxSnf > 0 ? $maxSnf : max($tos);
+                $minSnf = min($froms);
+                $maxSnf = max($tos);
+            } else {
+                $minSnf = (float) ($this->min_snf ?? 0);
+                $maxSnf = (float) ($this->max_snf ?? 0);
             }
             if ($maxSnf > 0 && ($snf < $minSnf || $snf > $maxSnf)) {
                 return "SNF {$snf}% out of range ({$minSnf} - {$maxSnf}%)";
