@@ -238,14 +238,24 @@
                 </div>
             </div>
 
+            <div>
+                <label class="block font-bold text-slate-700 mb-1">Assign Registered Driver</label>
+                <select name="driver_id" onchange="fillVehicleDriver(this, 'addDriverName', 'addDriverPhone')" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 outline-none font-medium">
+                    <option value="">-- Select Registered Driver (Optional) --</option>
+                    @foreach($drivers ?? [] as $drv)
+                        <option value="{{ $drv->id }}" data-name="{{ $drv->name }}" data-phone="{{ $drv->phone }}">{{ $drv->name }} ({{ $drv->driver_code }}) - {{ $drv->phone }}</option>
+                    @endforeach
+                </select>
+            </div>
+
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">Driver Name</label>
-                    <input type="text" name="driver_name" placeholder="Driver Full Name" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 outline-none font-medium">
+                    <input type="text" id="addDriverName" name="driver_name" placeholder="Driver Full Name" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 outline-none font-medium">
                 </div>
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">Driver Phone</label>
-                    <input type="text" name="driver_phone" placeholder="10-digit mobile" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 outline-none font-medium">
+                    <input type="text" id="addDriverPhone" name="driver_phone" placeholder="10-digit mobile" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-emerald-500 outline-none font-medium">
                 </div>
             </div>
 
@@ -371,6 +381,16 @@
                 </div>
             </div>
 
+            <div>
+                <label class="block font-bold text-slate-700 mb-1">Assign Registered Driver</label>
+                <select name="driver_id" id="editDriverId" onchange="fillVehicleDriver(this, 'editDriverName', 'editDriverPhone')" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white outline-none font-medium">
+                    <option value="">-- Select Registered Driver (Optional) --</option>
+                    @foreach($drivers ?? [] as $drv)
+                        <option value="{{ $drv->id }}" data-name="{{ $drv->name }}" data-phone="{{ $drv->phone }}">{{ $drv->name }} ({{ $drv->driver_code }}) - {{ $drv->phone }}</option>
+                    @endforeach
+                </select>
+            </div>
+
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block font-bold text-slate-700 mb-1">Driver Name</label>
@@ -490,6 +510,9 @@
         document.getElementById('editVehicleForm').action = `/vehicles/${v.id}`;
         document.getElementById('editVehNumber').value = v.vehicle_number;
         document.getElementById('editVehType').value = v.vehicle_type;
+        if (document.getElementById('editDriverId')) {
+            document.getElementById('editDriverId').value = v.driver_id || '';
+        }
         document.getElementById('editDriverName').value = v.driver_name || '';
         document.getElementById('editDriverPhone').value = v.driver_phone || '';
         document.getElementById('editCapacity').value = v.capacity;
@@ -512,6 +535,14 @@
     }
     function closeEditModal() {
         document.getElementById('editVehicleModal').classList.add('hidden');
+    }
+    function fillVehicleDriver(select, nameId, phoneId) {
+        const opt = select.options[select.selectedIndex];
+        if (!opt || !opt.value) return;
+        const nameEl = document.getElementById(nameId);
+        const phoneEl = document.getElementById(phoneId);
+        if (nameEl) nameEl.value = opt.getAttribute('data-name') || '';
+        if (phoneEl) phoneEl.value = opt.getAttribute('data-phone') || '';
     }
 </script>
 @endpush

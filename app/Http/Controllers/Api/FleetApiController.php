@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use App\Models\Driver;
 use App\Models\Vehicle;
@@ -40,7 +41,7 @@ class FleetApiController extends Controller
         }
 
         $drivers = $query->latest('id')->paginate((int) $request->get('per_page', 30));
-        $nextCode = 'DRV' . str_pad(((Driver::max('id') ?? 0) + 1), 3, '0', STR_PAD_LEFT);
+        $nextCode = 'DRV' . str_pad(((Driver::withoutGlobalScope('dairy_scope')->max('id') ?? 0) + 1), 3, '0', STR_PAD_LEFT);
 
         return response()->json([
             'success' => true,
@@ -54,7 +55,8 @@ class FleetApiController extends Controller
         $validated = $request->validate([
             'driver_code' => 'required|string|max:50|unique:drivers,driver_code',
             'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:20',
+            'phone' => 'required|string|max:20',
+            'password' => 'required|string|min:6',
             'license_number' => 'nullable|string|max:100',
             'aadhaar_card_no' => 'nullable|string|max:50',
             'pan_card_no' => 'nullable|string|max:50',
@@ -67,9 +69,18 @@ class FleetApiController extends Controller
             'address' => 'nullable|string',
         ]);
 
+        $password = $validated['password'];
+        unset($validated['password']);
+
+        Driver::assertUniquePhoneForLogin($validated['phone']);
+
         $validated['status'] = $validated['status'] ?? 'active';
         $validated['created_by'] = Auth::id();
-        $driver = Driver::create($validated);
+        $driver = DB::transaction(function () use ($validated, $password) {
+            $driver = Driver::create($validated);
+            $driver->syncLoginAccount($password, Auth::user()?->dairy_id, Auth::user()?->branch_id);
+            return $driver;
+        });
 
         AuditLog::log("Registered Driver {$driver->name} (API)", 'Driver', $driver->id);
         return response()->json(['success' => true, 'message' => "Driver {$driver->name} created.", 'data' => $driver], 201);
@@ -81,7 +92,8 @@ class FleetApiController extends Controller
         $validated = $request->validate([
             'driver_code' => "required|string|max:50|unique:drivers,driver_code,{$driver->id}",
             'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:20',
+            'phone' => 'required|string|max:20',
+            'password' => 'nullable|string|min:6',
             'license_number' => 'nullable|string|max:100',
             'aadhaar_card_no' => 'nullable|string|max:50',
             'pan_card_no' => 'nullable|string|max:50',
@@ -94,7 +106,17 @@ class FleetApiController extends Controller
             'address' => 'nullable|string',
         ]);
 
-        $driver->update($validated);
+        $password = $validated['password'] ?? null;
+        unset($validated['password']);
+
+        if ($driver->user_id || !empty($password)) {
+            Driver::assertUniquePhoneForLogin($validated['phone'], $driver->user_id);
+        }
+
+        DB::transaction(function () use ($driver, $validated, $password) {
+            $driver->update($validated);
+            $driver->syncLoginAccount($password, Auth::user()?->dairy_id, Auth::user()?->branch_id);
+        });
         AuditLog::log("Updated Driver {$driver->name} (API)", 'Driver', $driver->id);
         return response()->json(['success' => true, 'message' => "Driver {$driver->name} updated.", 'data' => $driver->fresh()]);
     }

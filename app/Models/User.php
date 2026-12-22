@@ -20,6 +20,7 @@ class User extends Authenticatable
     const ROLE_ACCOUNTANT = 'accountant';
     const ROLE_DELIVERY_MANAGER = 'delivery_manager';
     const ROLE_DELIVERY_BOY = 'delivery_boy';
+    const ROLE_DRIVER = 'driver';
     const ROLE_SALES_OPERATOR = 'sales_operator';
     const ROLE_INVENTORY_MANAGER = 'inventory_manager';
     const ROLE_FARMER = 'farmer';
@@ -92,6 +93,11 @@ class User extends Authenticatable
         return $this->hasOne(Customer::class);
     }
 
+    public function driver()
+    {
+        return $this->hasOne(Driver::class);
+    }
+
     public function isSuperAdmin(): bool
     {
         return $this->role === self::ROLE_SUPER_ADMIN;
@@ -130,6 +136,11 @@ class User extends Authenticatable
     public function isFarmer(): bool
     {
         return $this->role === self::ROLE_FARMER;
+    }
+
+    public function isDriver(): bool
+    {
+        return in_array($this->role, [self::ROLE_DRIVER, self::ROLE_DELIVERY_BOY]);
     }
 
     public function hasRole(string|array $roles): bool

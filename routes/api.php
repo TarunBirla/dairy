@@ -371,6 +371,9 @@ $registerProcurementRoutes = function () {
 
     // Dedicated Customer Mobile App APIs (`/api/v1/customer/...` and `/api/customer/...`)
     require __DIR__ . '/customer_api.php';
+
+    // Dedicated Driver Mobile App APIs (`/api/v1/driver/...` and `/api/driver/...`)
+    require __DIR__ . '/driver_api.php';
 };
 
 // Versioned API (`/api/v1/...`)

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use App\Models\Vehicle;
+use App\Models\Driver;
 use App\Models\DeliveryRoute;
 use App\Models\AuditLog;
 
@@ -78,9 +79,10 @@ class VehicleController extends Controller
 
         $vehicles = $query->latest('id')->paginate(min(500, max(10, (int) request('per_page', 25))))->withQueryString();
         $routes = DeliveryRoute::where('status', 'active')->get();
+        $drivers = Driver::where('status', 'active')->orderBy('name')->get(['id', 'driver_code', 'name', 'phone']);
         $allAssignedRoutes = Vehicle::whereNotNull('assigned_route')->distinct()->pluck('assigned_route');
 
-        return view('vehicles.index', compact('vehicles', 'routes', 'allAssignedRoutes', 'search', 'status', 'route'));
+        return view('vehicles.index', compact('vehicles', 'routes', 'drivers', 'allAssignedRoutes', 'search', 'status', 'route'));
     }
 
     /**
@@ -91,6 +93,7 @@ class VehicleController extends Controller
         $validated = $request->validate([
             'vehicle_number' => 'required|string|max:50|unique:vehicles,vehicle_number',
             'vehicle_type' => 'required|string|max:50',
+            'driver_id' => 'nullable|exists:drivers,id',
             'driver_name' => 'nullable|string|max:100',
             'driver_phone' => 'nullable|string|max:20',
             'capacity' => 'nullable|numeric|min:0',
@@ -107,6 +110,14 @@ class VehicleController extends Controller
         $validated['per_km_rate'] = $validated['per_km_rate'] ?? 0;
         $validated['status'] = $validated['status'] ?? 'available';
         $validated['created_by'] = Auth::id();
+
+        if (!empty($validated['driver_id'])) {
+            $drv = Driver::find($validated['driver_id']);
+            if ($drv) {
+                $validated['driver_name'] = $validated['driver_name'] ?: $drv->name;
+                $validated['driver_phone'] = $validated['driver_phone'] ?: $drv->phone;
+            }
+        }
 
         if (!empty($validated['route_id']) && empty($validated['assigned_route'])) {
             $rt = DeliveryRoute::find($validated['route_id']);
@@ -138,6 +149,7 @@ class VehicleController extends Controller
         $validated = $request->validate([
             'vehicle_number' => "required|string|max:50|unique:vehicles,vehicle_number,{$vehicle->id}",
             'vehicle_type' => 'required|string|max:50',
+            'driver_id' => 'nullable|exists:drivers,id',
             'driver_name' => 'nullable|string|max:100',
             'driver_phone' => 'nullable|string|max:20',
             'capacity' => 'nullable|numeric|min:0',
@@ -148,6 +160,14 @@ class VehicleController extends Controller
             'status' => 'nullable|string|in:available,on_duty,maintenance,inactive',
             'notes' => 'nullable|string',
         ]);
+
+        if (!empty($validated['driver_id'])) {
+            $drv = Driver::find($validated['driver_id']);
+            if ($drv) {
+                $validated['driver_name'] = $validated['driver_name'] ?: $drv->name;
+                $validated['driver_phone'] = $validated['driver_phone'] ?: $drv->phone;
+            }
+        }
 
         if (!empty($validated['route_id']) && empty($validated['assigned_route'])) {
             $rt = DeliveryRoute::find($validated['route_id']);
