@@ -45,9 +45,16 @@
                     <label class="block text-[11px] font-semibold text-slate-700 mb-1">
                         Farmer Code / किसान कोड <span class="text-rose-500">*</span>
                     </label>
-                    <input type="text" name="farmer_code" value="{{ old('farmer_code', $nextCode) }}" required placeholder="e.g. 46, 58, FMR0023"
-                           class="w-full px-3 py-2 text-xs font-mono font-bold bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition">
-                    <span class="text-[10px] text-slate-400">Custom code or suggested number</span>
+                    <div class="flex items-center gap-1.5">
+                        <input type="text" id="create_farmer_code" name="farmer_code" value="{{ old('farmer_code', $nextCode) }}" required placeholder="e.g. VG0001 / FMR0023"
+                               class="w-full px-3 py-2 text-xs font-mono font-bold bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition uppercase">
+                        <button type="button" id="btnAutoCreateCode" title="Generate unique code from farmer name"
+                                class="px-2.5 py-2 text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl shrink-0 cursor-pointer">
+                            Auto
+                        </button>
+                    </div>
+                    <span id="createCodeDupWarn" class="hidden text-[10px] text-rose-600 font-semibold mt-0.5 block">यह कोड पहले से मौजूद है — बदलें या Auto दबाएं।</span>
+                    <span class="text-[10px] text-slate-400">Auto-generated from name (editable anytime)</span>
                 </div>
 
                 <!-- Farmer Image Upload -->
@@ -64,7 +71,7 @@
                     <label class="block text-[11px] font-semibold text-slate-700 mb-1">
                         Name (English) / नाम (अंग्रेजी) <span class="text-rose-500">*</span>
                     </label>
-                    <input type="text" name="name" value="{{ old('name') }}" required placeholder="e.g. SANJAY NIGWAL"
+                    <input type="text" id="create_farmer_name" name="name" value="{{ old('name') }}" required placeholder="e.g. SANJAY NIGWAL"
                            class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition">
                 </div>
 
@@ -719,5 +726,65 @@
 
         window.closeExtraInfoModal();
     };
+
+    (function() {
+        const existingCodes = new Set((@json($existingFarmerCodes ?? [])).map(c => String(c).toUpperCase().trim()));
+        const nameEl = document.getElementById('create_farmer_name');
+        const codeEl = document.getElementById('create_farmer_code');
+        const autoBtn = document.getElementById('btnAutoCreateCode');
+        const dupWarn = document.getElementById('createCodeDupWarn');
+        if (!nameEl || !codeEl) return;
+
+        let manualEdited = {{ old('farmer_code') ? 'true' : 'false' }};
+
+        function derivePrefix(name) {
+            const ascii = String(name || '').toUpperCase().replace(/[^A-Z0-9\s]+/g, ' ').trim();
+            const words = ascii ? ascii.split(/\s+/).filter(Boolean) : [];
+            if (words.length >= 2) {
+                const initials = words.slice(0, 3).map(w => w[0]).join('');
+                if (initials.length >= 2) return initials;
+            } else if (words.length === 1 && words[0].length >= 2) {
+                return words[0].slice(0, 3);
+            }
+            return 'FMR';
+        }
+
+        function findUnusedCode(name) {
+            const prefix = derivePrefix(name);
+            for (let i = 1; i <= 999999; i++) {
+                const candidate = prefix + String(i).padStart(4, '0');
+                if (!existingCodes.has(candidate)) return candidate;
+            }
+            return prefix + Date.now();
+        }
+
+        function checkDup() {
+            if (!dupWarn) return;
+            const val = String(codeEl.value || '').toUpperCase().trim();
+            const dup = val !== '' && existingCodes.has(val);
+            dupWarn.classList.toggle('hidden', !dup);
+        }
+
+        nameEl.addEventListener('input', function() {
+            if (!manualEdited) {
+                codeEl.value = findUnusedCode(nameEl.value);
+                checkDup();
+            }
+        });
+
+        codeEl.addEventListener('input', function() {
+            manualEdited = true;
+            checkDup();
+        });
+
+        if (autoBtn) {
+            autoBtn.addEventListener('click', function() {
+                manualEdited = false;
+                codeEl.value = findUnusedCode(nameEl.value);
+                checkDup();
+            });
+        }
+        checkDup();
+    })();
 </script>
 @endsection

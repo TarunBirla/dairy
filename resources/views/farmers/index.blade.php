@@ -457,8 +457,18 @@
                             <label class="block text-[11px] font-semibold text-slate-700 mb-1">
                                 Farmer Code / किसान कोड <span class="text-rose-500">*</span>
                             </label>
-                            <input type="text" name="farmer_code" x-model="form.farmer_code" required placeholder="e.g. FMR0023"
-                                   class="w-full px-3 py-1.5 text-xs font-mono font-bold bg-white border border-slate-200 rounded-lg focus:ring-1 focus:ring-emerald-500 focus:outline-none">
+                            <div class="flex items-center gap-1.5">
+                                <input type="text" name="farmer_code" x-model="form.farmer_code" @input="onFarmerCodeManualInput()" required placeholder="e.g. VG0001 / FMR0023"
+                                       class="w-full px-3 py-1.5 text-xs font-mono font-bold bg-white border rounded-lg focus:ring-1 focus:outline-none uppercase"
+                                       :class="isCodeDuplicate() ? 'border-rose-400 focus:ring-rose-500' : 'border-slate-200 focus:ring-emerald-500'">
+                                <button type="button" @click="regenerateFarmerCode()" title="Generate unique code from farmer name"
+                                        class="px-2.5 py-1.5 text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg shrink-0 cursor-pointer">
+                                    Auto
+                                </button>
+                            </div>
+                            <p x-show="isCodeDuplicate()" x-cloak class="text-[10px] text-rose-600 font-semibold mt-0.5">
+                                यह कोड पहले से मौजूद है — बदलें या Auto दबाएं।
+                            </p>
                         </div>
 
                         <!-- Farmer Image Upload -->
@@ -475,7 +485,7 @@
                             <label class="block text-[11px] font-semibold text-slate-700 mb-1">
                                 First Name (English) / नाम (अंग्रेजी) <span class="text-rose-500">*</span>
                             </label>
-                            <input type="text" name="name" x-model="form.name" required placeholder="e.g. Kunal Sharma"
+                            <input type="text" name="name" x-model="form.name" @input="onFarmerNameInput()" required placeholder="e.g. Kunal Sharma"
                                    class="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:ring-1 focus:ring-emerald-500 focus:outline-none">
                         </div>
 
@@ -1321,6 +1331,55 @@ function farmerManager() {
         showDeleteModal: false,
         deleteFarmer: null,
         showPassword: false,
+        existingCodes: @json($existingFarmerCodes ?? []),
+        originalEditCode: '',
+        farmerCodeManuallyEdited: false,
+
+        derivePrefix(name) {
+            const ascii = String(name || '').toUpperCase().replace(/[^A-Z0-9\s]+/g, ' ').trim();
+            const words = ascii ? ascii.split(/\s+/).filter(Boolean) : [];
+            if (words.length >= 2) {
+                const initials = words.slice(0, 3).map(w => w[0]).join('');
+                if (initials.length >= 2) return initials;
+            } else if (words.length === 1 && words[0].length >= 2) {
+                return words[0].slice(0, 3);
+            }
+            return 'FMR';
+        },
+
+        findUnusedCode(name) {
+            const prefix = this.derivePrefix(name);
+            const taken = new Set((this.existingCodes || []).map(c => String(c).toUpperCase().trim()));
+            for (let i = 1; i <= 999999; i++) {
+                const candidate = prefix + String(i).padStart(4, '0');
+                if (!taken.has(candidate)) return candidate;
+            }
+            return prefix + Date.now();
+        },
+
+        onFarmerNameInput() {
+            if (!this.isEditMode && !this.farmerCodeManuallyEdited) {
+                this.form.farmer_code = this.findUnusedCode(this.form.name);
+            }
+        },
+
+        onFarmerCodeManualInput() {
+            this.farmerCodeManuallyEdited = true;
+        },
+
+        regenerateFarmerCode() {
+            this.farmerCodeManuallyEdited = false;
+            this.form.farmer_code = this.findUnusedCode(this.form.name);
+        },
+
+        isCodeDuplicate() {
+            const current = String(this.form.farmer_code || '').toUpperCase().trim();
+            if (!current) return false;
+            if (this.isEditMode && current === String(this.originalEditCode || '').toUpperCase().trim()) {
+                return false;
+            }
+            return (this.existingCodes || []).some(c => String(c).toUpperCase().trim() === current);
+        },
 
         get filteredVehicles() {
             if (!this.vehicleSearch) return this.vehiclesList;
@@ -1437,6 +1496,8 @@ function farmerManager() {
 
         openCreateModal() {
             this.isEditMode = false;
+            this.originalEditCode = '';
+            this.farmerCodeManuallyEdited = false;
             this.showPassword = false;
             this.formAction = '{{ route("farmers.store") }}';
             this.resetForm();
@@ -1448,6 +1509,8 @@ function farmerManager() {
 
         openEditModal(item) {
             this.isEditMode = true;
+            this.originalEditCode = item.farmer_code || '';
+            this.farmerCodeManuallyEdited = true;
             this.showPassword = false;
             this.formAction = `/farmers/${item.id}`;
             const extra = { ...(item.extra_rates || {}) };

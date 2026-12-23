@@ -117,8 +117,9 @@ class FarmerController extends Controller
         $rateCharts = RateChart::where('status', 'active')->get();
         $routes = \App\Models\DeliveryRoute::orderBy('name')->get();
 
-        $nextNum = Farmer::max('id') + 1;
-        $nextCode = 'FMR' . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+        $dairyId = \App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1;
+        $nextCode = Farmer::generateUniqueCode($dairyId);
+        $existingFarmerCodes = Farmer::existingCodesForGeneration($dairyId);
 
         $farmerWiseAdditions = \App\Services\CenterAdditionDeductionService::getFarmerWiseAdditions();
         $farmerWiseDeductions = \App\Services\CenterAdditionDeductionService::getFarmerWiseDeductions();
@@ -138,6 +139,7 @@ class FarmerController extends Controller
             'routes',
             'vehicles',
             'nextCode',
+            'existingFarmerCodes',
             'farmerWiseAdditions',
             'farmerWiseDeductions',
             'allFarmersAdditions',
@@ -154,8 +156,10 @@ class FarmerController extends Controller
         $centers = CollectionCenter::all();
         $rateCharts = RateChart::where('status', 'active')->get();
         $routes = \App\Models\DeliveryRoute::orderBy('name')->get();
-        $nextNum = Farmer::max('id') + 1;
-        $nextCode = 'FMR' . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+
+        $dairyId = \App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1;
+        $nextCode = Farmer::generateUniqueCode($dairyId);
+        $existingFarmerCodes = Farmer::existingCodesForGeneration($dairyId);
 
         $farmerWiseAdditions = \App\Services\CenterAdditionDeductionService::getFarmerWiseAdditions();
         $farmerWiseDeductions = \App\Services\CenterAdditionDeductionService::getFarmerWiseDeductions();
@@ -171,6 +175,7 @@ class FarmerController extends Controller
             'routes',
             'vehicles',
             'nextCode',
+            'existingFarmerCodes',
             'farmerWiseAdditions',
             'farmerWiseDeductions',
             'allFarmersAdditions',
@@ -183,8 +188,36 @@ class FarmerController extends Controller
      */
     public function store(Request $request)
     {
+        if (!Farmer::hasScopedCodeIndex()) {
+            Farmer::ensureScopedCodeSchema();
+        }
+
+        $dairyId = \App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1;
+        $rawCode = strtoupper(trim((string) $request->input('farmer_code', '')));
+        if ($rawCode === '') {
+            $rawCode = Farmer::generateUniqueCode($dairyId, $request->input('name'));
+        }
+        $request->merge(['farmer_code' => $rawCode]);
+
+        // Clear any soft-deleted farmer holding this code inside the active dairy
+        $trashedFarmer = Farmer::withoutGlobalScope('dairy_scope')->onlyTrashed()
+            ->where('dairy_id', $dairyId)
+            ->where('farmer_code', $rawCode)
+            ->first();
+        if ($trashedFarmer) {
+            $trashedFarmer->farmer_code = $trashedFarmer->farmer_code . '_DEL_' . $trashedFarmer->id . '_' . time();
+            $trashedFarmer->saveQuietly();
+        }
+
         $validated = $request->validate([
-            'farmer_code' => 'required|string|unique:farmers,farmer_code',
+            'farmer_code' => [
+                'required',
+                'string',
+                'max:50',
+                \Illuminate\Validation\Rule::unique('farmers', 'farmer_code')
+                    ->where(fn ($q) => $q->where('dairy_id', $dairyId))
+                    ->whereNull('deleted_at'),
+            ],
             'name' => 'required|string|max:255',
             'name_hi' => 'nullable|string|max:255',
             'photo' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:3072',
@@ -216,6 +249,7 @@ class FarmerController extends Controller
             'status' => 'nullable|in:active,inactive,blocked',
             'password' => 'nullable|string|min:6|max:100',
         ], [
+            'farmer_code.unique' => "किसान कोड '{$rawCode}' इस डेयरी/ब्रांच में पहले से मौजूद है। कृपया कोड बदलें या Auto बटन दबाएं।",
             'confirm_account_number.same' => 'खाता संख्या और पुष्टि खाता संख्या का मिलान नहीं हुआ। कृपया सही खाता संख्या पुष्टि दर्ज करें। (Please confirm account number. Account numbers do not match.)',
             'animal_type.required' => 'दूध का प्रकार (Milk Type) चुनना आवश्यक है।',
             'status.in' => 'अमान्य स्थिति (Invalid status) चुनी गई है।',
@@ -738,6 +772,12 @@ class FarmerController extends Controller
         $routes = \App\Models\DeliveryRoute::orderBy('name')->get();
         $vehicles = \App\Models\Vehicle::with('route')->orderBy('vehicle_number')->get();
 
+        $dairyId = (int) ($farmer->dairy_id ?: \App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1);
+        $existingFarmerCodes = collect(Farmer::existingCodesForGeneration($dairyId))
+            ->reject(fn ($c) => strcasecmp($c, (string) $farmer->farmer_code) === 0)
+            ->values()
+            ->all();
+
         $farmerWiseAdditions = \App\Services\CenterAdditionDeductionService::getFarmerWiseAdditions();
         $farmerWiseDeductions = \App\Services\CenterAdditionDeductionService::getFarmerWiseDeductions();
         $allFarmersAdditions = \App\Services\CenterAdditionDeductionService::getAllFarmersAdditions();
@@ -750,6 +790,7 @@ class FarmerController extends Controller
             'rateCharts',
             'routes',
             'vehicles',
+            'existingFarmerCodes',
             'farmerWiseAdditions',
             'farmerWiseDeductions',
             'allFarmersAdditions',
@@ -762,8 +803,37 @@ class FarmerController extends Controller
      */
     public function update(Request $request, Farmer $farmer)
     {
+        if (!Farmer::hasScopedCodeIndex()) {
+            Farmer::ensureScopedCodeSchema();
+        }
+
+        $dairyId = (int) ($farmer->dairy_id ?: \App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1);
+        $rawCode = strtoupper(trim((string) $request->input('farmer_code', '')));
+        if ($rawCode === '') {
+            $rawCode = Farmer::generateUniqueCode($dairyId, $request->input('name'));
+        }
+        $request->merge(['farmer_code' => $rawCode]);
+
+        $trashedFarmer = Farmer::withoutGlobalScope('dairy_scope')->onlyTrashed()
+            ->where('dairy_id', $dairyId)
+            ->where('id', '!=', $farmer->id)
+            ->where('farmer_code', $rawCode)
+            ->first();
+        if ($trashedFarmer) {
+            $trashedFarmer->farmer_code = $trashedFarmer->farmer_code . '_DEL_' . $trashedFarmer->id . '_' . time();
+            $trashedFarmer->saveQuietly();
+        }
+
         $validated = $request->validate([
-            'farmer_code' => 'required|string|unique:farmers,farmer_code,' . $farmer->id,
+            'farmer_code' => [
+                'required',
+                'string',
+                'max:50',
+                \Illuminate\Validation\Rule::unique('farmers', 'farmer_code')
+                    ->where(fn ($q) => $q->where('dairy_id', $dairyId))
+                    ->ignore($farmer->id)
+                    ->whereNull('deleted_at'),
+            ],
             'name' => 'required|string|max:255',
             'name_hi' => 'nullable|string|max:255',
             'photo' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:3072',
@@ -910,6 +980,9 @@ class FarmerController extends Controller
             return back()->with('error', "Cannot delete farmer {$name} ({$code}): Outstanding dues/transactions exist ({$duesStr}). All balances and transactions must be cleared before deleting.");
         }
 
+        // Free up deleted farmer_code so future farmers in this dairy/branch can reuse it
+        $farmer->farmer_code = $code . '_DEL_' . $farmer->id . '_' . time();
+        $farmer->saveQuietly();
         $farmer->delete();
         AuditLog::log('Deleted Farmer', 'Farmer', $farmer->id, ['code' => $code, 'name' => $name]);
 
