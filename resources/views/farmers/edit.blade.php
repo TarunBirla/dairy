@@ -745,6 +745,13 @@
 
     (function() {
         const existingCodes = new Set((@json($existingFarmerCodes ?? [])).map(c => String(c).toUpperCase().trim()));
+        const baseSeq = {{ (int) ($nextSeq ?? 1) }};
+        const usedNums = new Set();
+        existingCodes.forEach(c => {
+            const m = c.match(/^(?:[A-Z]{0,6})0*(\d{1,5})(?:_DEL_.*)?$/);
+            if (m) usedNums.add(parseInt(m[1], 10));
+        });
+
         const nameEl = document.querySelector('input[name="name"]');
         const codeEl = document.getElementById('edit_farmer_code');
         const autoBtn = document.getElementById('btnAutoEditCode');
@@ -755,8 +762,10 @@
             const ascii = String(name || '').toUpperCase().replace(/[^A-Z0-9\s]+/g, ' ').trim();
             const words = ascii ? ascii.split(/\s+/).filter(Boolean) : [];
             if (words.length >= 2) {
-                const initials = words.slice(0, 3).map(w => w[0]).join('');
-                if (initials.length >= 2) return initials;
+                const first = words[0];
+                const last = words[words.length - 1];
+                const combined = first.slice(0, Math.min(3, first.length)) + last.slice(0, 1);
+                if (combined.length >= 2) return combined;
             } else if (words.length === 1 && words[0].length >= 2) {
                 return words[0].slice(0, 3);
             }
@@ -765,9 +774,11 @@
 
         function findUnusedCode(name) {
             const prefix = derivePrefix(name);
-            for (let i = 1; i <= 999999; i++) {
-                const candidate = prefix + String(i).padStart(4, '0');
-                if (!existingCodes.has(candidate)) return candidate;
+            let num = Math.max(baseSeq || 1, 1);
+            while (num <= 999999) {
+                const candidate = prefix + String(num).padStart(4, '0');
+                if (!existingCodes.has(candidate) && !usedNums.has(num)) return candidate;
+                num++;
             }
             return prefix + Date.now();
         }

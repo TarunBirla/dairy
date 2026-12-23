@@ -119,6 +119,7 @@ class FarmerController extends Controller
 
         $dairyId = \App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1;
         $nextCode = Farmer::generateUniqueCode($dairyId);
+        $nextSeq = Farmer::nextSequenceNumber($dairyId);
         $existingFarmerCodes = Farmer::existingCodesForGeneration($dairyId);
 
         $farmerWiseAdditions = \App\Services\CenterAdditionDeductionService::getFarmerWiseAdditions();
@@ -139,6 +140,7 @@ class FarmerController extends Controller
             'routes',
             'vehicles',
             'nextCode',
+            'nextSeq',
             'existingFarmerCodes',
             'farmerWiseAdditions',
             'farmerWiseDeductions',
@@ -159,6 +161,7 @@ class FarmerController extends Controller
 
         $dairyId = \App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1;
         $nextCode = Farmer::generateUniqueCode($dairyId);
+        $nextSeq = Farmer::nextSequenceNumber($dairyId);
         $existingFarmerCodes = Farmer::existingCodesForGeneration($dairyId);
 
         $farmerWiseAdditions = \App\Services\CenterAdditionDeductionService::getFarmerWiseAdditions();
@@ -175,12 +178,29 @@ class FarmerController extends Controller
             'routes',
             'vehicles',
             'nextCode',
+            'nextSeq',
             'existingFarmerCodes',
             'farmerWiseAdditions',
             'farmerWiseDeductions',
             'allFarmersAdditions',
             'allFarmersDeductions'
         ));
+    }
+
+    /**
+     * Live AJAX helper to return a guaranteed-unused Farmer Code for the given name.
+     */
+    public function nextCodeJson(Request $request)
+    {
+        if (!Farmer::hasScopedCodeIndex()) {
+            Farmer::ensureScopedCodeSchema();
+        }
+        $dairyId = \App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1;
+        $name = trim((string) $request->query('name', ''));
+        return response()->json([
+            'code' => Farmer::generateUniqueCode($dairyId, $name),
+            'seq' => Farmer::nextSequenceNumber($dairyId),
+        ]);
     }
 
     /**
@@ -194,8 +214,19 @@ class FarmerController extends Controller
 
         $dairyId = \App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1;
         $rawCode = strtoupper(trim((string) $request->input('farmer_code', '')));
+        $isAutoMode = $request->input('code_is_auto') === '1';
+
         if ($rawCode === '') {
             $rawCode = Farmer::generateUniqueCode($dairyId, $request->input('name'));
+        } elseif ($isAutoMode) {
+            // If user kept Auto mode and another entry took this code meanwhile, bump automatically to next unused code
+            $takenActive = Farmer::withoutGlobalScope('dairy_scope')
+                ->where('dairy_id', $dairyId)
+                ->where('farmer_code', $rawCode)
+                ->exists();
+            if ($takenActive) {
+                $rawCode = Farmer::generateUniqueCode($dairyId, $request->input('name'));
+            }
         }
         $request->merge(['farmer_code' => $rawCode]);
 
@@ -773,6 +804,7 @@ class FarmerController extends Controller
         $vehicles = \App\Models\Vehicle::with('route')->orderBy('vehicle_number')->get();
 
         $dairyId = (int) ($farmer->dairy_id ?: \App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1);
+        $nextSeq = Farmer::nextSequenceNumber($dairyId);
         $existingFarmerCodes = collect(Farmer::existingCodesForGeneration($dairyId))
             ->reject(fn ($c) => strcasecmp($c, (string) $farmer->farmer_code) === 0)
             ->values()
@@ -790,6 +822,7 @@ class FarmerController extends Controller
             'rateCharts',
             'routes',
             'vehicles',
+            'nextSeq',
             'existingFarmerCodes',
             'farmerWiseAdditions',
             'farmerWiseDeductions',

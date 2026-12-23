@@ -20,7 +20,7 @@ return [
                 ],
                 'farmers' => [
                     'label' => 'Farmers Master',
-                    'routes' => ['farmers.index', 'farmers.create', 'farmers.store', 'farmers.sample-template', 'farmers.bulk-import', 'farmers.show', 'farmers.passbook.*', 'farmers.edit', 'farmers.update', 'farmers.destroy', 'farmers.advance.*', 'farmers.update-installment'],
+                    'routes' => ['farmers.index', 'farmers.create', 'farmers.next-code', 'farmers.store', 'farmers.sample-template', 'farmers.bulk-import', 'farmers.show', 'farmers.passbook.*', 'farmers.edit', 'farmers.update', 'farmers.destroy', 'farmers.advance.*', 'farmers.update-installment'],
                 ],
                 'mobile_dairy' => [
                     'label' => 'Smart Dairy Suite (8-in-1)',

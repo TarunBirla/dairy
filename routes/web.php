@@ -1638,6 +1638,7 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
     Route::prefix('farmers')->name('farmers.')->group(function () {
         Route::get('/', [FarmerController::class, 'index'])->name('index');
         Route::get('/create', [FarmerController::class, 'create'])->name('create');
+        Route::get('/next-code', [FarmerController::class, 'nextCodeJson'])->name('next-code');
         Route::post('/', [FarmerController::class, 'store'])->name('store');
         Route::get('/sample-template', [FarmerController::class, 'sampleTemplate'])->name('sample-template');
         Route::get('/export-excel', [FarmerController::class, 'exportExcel'])->name('export-excel');

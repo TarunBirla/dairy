@@ -457,8 +457,9 @@
                             <label class="block text-[11px] font-semibold text-slate-700 mb-1">
                                 Farmer Code / किसान कोड <span class="text-rose-500">*</span>
                             </label>
+                            <input type="hidden" name="code_is_auto" :value="(!isEditMode && !farmerCodeManuallyEdited) ? '1' : '0'">
                             <div class="flex items-center gap-1.5">
-                                <input type="text" name="farmer_code" x-model="form.farmer_code" @input="onFarmerCodeManualInput()" required placeholder="e.g. VG0001 / FMR0023"
+                                <input type="text" name="farmer_code" x-model="form.farmer_code" @input="onFarmerCodeManualInput()" required placeholder="e.g. SANB0001 / FMR0023"
                                        class="w-full px-3 py-1.5 text-xs font-mono font-bold bg-white border rounded-lg focus:ring-1 focus:outline-none uppercase"
                                        :class="isCodeDuplicate() ? 'border-rose-400 focus:ring-rose-500' : 'border-slate-200 focus:ring-emerald-500'">
                                 <button type="button" @click="regenerateFarmerCode()" title="Generate unique code from farmer name"
@@ -1332,6 +1333,7 @@ function farmerManager() {
         deleteFarmer: null,
         showPassword: false,
         existingCodes: @json($existingFarmerCodes ?? []),
+        baseSeq: {{ (int) ($nextSeq ?? 1) }},
         originalEditCode: '',
         farmerCodeManuallyEdited: false,
 
@@ -1339,8 +1341,10 @@ function farmerManager() {
             const ascii = String(name || '').toUpperCase().replace(/[^A-Z0-9\s]+/g, ' ').trim();
             const words = ascii ? ascii.split(/\s+/).filter(Boolean) : [];
             if (words.length >= 2) {
-                const initials = words.slice(0, 3).map(w => w[0]).join('');
-                if (initials.length >= 2) return initials;
+                const first = words[0];
+                const last = words[words.length - 1];
+                const combined = first.slice(0, Math.min(3, first.length)) + last.slice(0, 1);
+                if (combined.length >= 2) return combined;
             } else if (words.length === 1 && words[0].length >= 2) {
                 return words[0].slice(0, 3);
             }
@@ -1350,9 +1354,16 @@ function farmerManager() {
         findUnusedCode(name) {
             const prefix = this.derivePrefix(name);
             const taken = new Set((this.existingCodes || []).map(c => String(c).toUpperCase().trim()));
-            for (let i = 1; i <= 999999; i++) {
-                const candidate = prefix + String(i).padStart(4, '0');
-                if (!taken.has(candidate)) return candidate;
+            const usedNums = new Set();
+            taken.forEach(c => {
+                const m = c.match(/^(?:[A-Z]{0,6})0*(\d{1,5})(?:_DEL_.*)?$/);
+                if (m) usedNums.add(parseInt(m[1], 10));
+            });
+            let num = Math.max(this.baseSeq || 1, 1);
+            while (num <= 999999) {
+                const candidate = prefix + String(num).padStart(4, '0');
+                if (!taken.has(candidate) && !usedNums.has(num)) return candidate;
+                num++;
             }
             return prefix + Date.now();
         },

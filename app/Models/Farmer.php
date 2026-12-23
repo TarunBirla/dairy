@@ -706,22 +706,23 @@ class Farmer extends Model
     }
 
     /**
-     * Derive uppercase alphanumeric code prefix from farmer's name (e.g. "VIRENDRA GOYA" -> "VG", "SURESH" -> "SUR").
+     * Derive distinctive uppercase alphanumeric prefix from farmer's name
+     * e.g. "Santosh Birla" -> "SANB", "Satish Birla" -> "SATB", "Virendra Goya" -> "VIRG", "Suresh" -> "SUR".
      */
     public static function deriveCodePrefix(?string $name = null): string
     {
         $clean = strtoupper(trim((string) $name));
-        // Keep ASCII letters/digits & spaces only
         $ascii = preg_replace('/[^A-Z0-9\s]+/', ' ', $clean);
         $words = array_values(array_filter(preg_split('/\s+/', trim((string) $ascii))));
 
         if (count($words) >= 2) {
-            $initials = '';
-            foreach (array_slice($words, 0, 3) as $w) {
-                $initials .= substr($w, 0, 1);
-            }
-            if (strlen($initials) >= 2) {
-                return $initials;
+            $first = $words[0];
+            $last = $words[count($words) - 1];
+            $part1 = substr($first, 0, min(3, strlen($first)));
+            $part2 = substr($last, 0, 1);
+            $combined = $part1 . $part2;
+            if (strlen($combined) >= 2) {
+                return $combined;
             }
         } elseif (count($words) === 1 && strlen($words[0]) >= 2) {
             return substr($words[0], 0, 3);
@@ -751,18 +752,51 @@ class Farmer extends Model
     }
 
     /**
-     * Generate a guaranteed-unused farmer_code (derived from name when provided, or FMR0001 fallback).
+     * Compute monotonic next numeric sequence so previously assigned numbers never repeat.
+     */
+    public static function nextSequenceNumber(?int $dairyId = null): int
+    {
+        $dairyId = $dairyId ?? (\App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1);
+        $codes = self::existingCodesForGeneration($dairyId);
+
+        $maxSeq = 0;
+        foreach ($codes as $c) {
+            if (preg_match('/^(?:[A-Z]{0,6})0*(\d{1,5})(?:_DEL_.*)?$/', $c, $m)) {
+                $val = (int) $m[1];
+                if ($val > $maxSeq) {
+                    $maxSeq = $val;
+                }
+            }
+        }
+
+        $totalQuery = self::withoutGlobalScope('dairy_scope')->withTrashed();
+        if (self::hasScopedCodeIndex()) {
+            $totalQuery->where('dairy_id', $dairyId);
+        }
+        $totalEver = (int) $totalQuery->count();
+
+        return max($maxSeq, $totalEver) + 1;
+    }
+
+    /**
+     * Generate a guaranteed-unused farmer_code (unique prefix + monotonic sequence).
      */
     public static function generateUniqueCode(?int $dairyId = null, ?string $name = null): string
     {
         $dairyId = $dairyId ?? (\App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1);
         $prefix = self::deriveCodePrefix($name);
         $takenMap = array_flip(self::existingCodesForGeneration($dairyId));
+        $usedNumbers = [];
+        foreach (array_keys($takenMap) as $existing) {
+            if (preg_match('/^(?:[A-Z]{0,6})0*(\d{1,5})(?:_DEL_.*)?$/', $existing, $m)) {
+                $usedNumbers[(int) $m[1]] = true;
+            }
+        }
 
-        $num = 1;
+        $num = self::nextSequenceNumber($dairyId);
         while ($num <= 999999) {
             $candidate = $prefix . str_pad((string) $num, 4, '0', STR_PAD_LEFT);
-            if (!isset($takenMap[$candidate])) {
+            if (!isset($takenMap[$candidate]) && !isset($usedNumbers[$num])) {
                 return $candidate;
             }
             $num++;

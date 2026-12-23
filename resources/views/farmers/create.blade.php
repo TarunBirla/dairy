@@ -45,8 +45,9 @@
                     <label class="block text-[11px] font-semibold text-slate-700 mb-1">
                         Farmer Code / किसान कोड <span class="text-rose-500">*</span>
                     </label>
+                    <input type="hidden" id="create_code_is_auto" name="code_is_auto" value="{{ old('farmer_code') ? '0' : '1' }}">
                     <div class="flex items-center gap-1.5">
-                        <input type="text" id="create_farmer_code" name="farmer_code" value="{{ old('farmer_code', $nextCode) }}" required placeholder="e.g. VG0001 / FMR0023"
+                        <input type="text" id="create_farmer_code" name="farmer_code" value="{{ old('farmer_code', $nextCode) }}" required placeholder="e.g. SANB0001 / FMR0023"
                                class="w-full px-3 py-2 text-xs font-mono font-bold bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition uppercase">
                         <button type="button" id="btnAutoCreateCode" title="Generate unique code from farmer name"
                                 class="px-2.5 py-2 text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl shrink-0 cursor-pointer">
@@ -729,8 +730,16 @@
 
     (function() {
         const existingCodes = new Set((@json($existingFarmerCodes ?? [])).map(c => String(c).toUpperCase().trim()));
+        const baseSeq = {{ (int) ($nextSeq ?? 1) }};
+        const usedNums = new Set();
+        existingCodes.forEach(c => {
+            const m = c.match(/^(?:[A-Z]{0,6})0*(\d{1,5})(?:_DEL_.*)?$/);
+            if (m) usedNums.add(parseInt(m[1], 10));
+        });
+
         const nameEl = document.getElementById('create_farmer_name');
         const codeEl = document.getElementById('create_farmer_code');
+        const autoFlagEl = document.getElementById('create_code_is_auto');
         const autoBtn = document.getElementById('btnAutoCreateCode');
         const dupWarn = document.getElementById('createCodeDupWarn');
         if (!nameEl || !codeEl) return;
@@ -741,8 +750,10 @@
             const ascii = String(name || '').toUpperCase().replace(/[^A-Z0-9\s]+/g, ' ').trim();
             const words = ascii ? ascii.split(/\s+/).filter(Boolean) : [];
             if (words.length >= 2) {
-                const initials = words.slice(0, 3).map(w => w[0]).join('');
-                if (initials.length >= 2) return initials;
+                const first = words[0];
+                const last = words[words.length - 1];
+                const combined = first.slice(0, Math.min(3, first.length)) + last.slice(0, 1);
+                if (combined.length >= 2) return combined;
             } else if (words.length === 1 && words[0].length >= 2) {
                 return words[0].slice(0, 3);
             }
@@ -751,9 +762,11 @@
 
         function findUnusedCode(name) {
             const prefix = derivePrefix(name);
-            for (let i = 1; i <= 999999; i++) {
-                const candidate = prefix + String(i).padStart(4, '0');
-                if (!existingCodes.has(candidate)) return candidate;
+            let num = Math.max(baseSeq || 1, 1);
+            while (num <= 999999) {
+                const candidate = prefix + String(num).padStart(4, '0');
+                if (!existingCodes.has(candidate) && !usedNums.has(num)) return candidate;
+                num++;
             }
             return prefix + Date.now();
         }
@@ -768,12 +781,14 @@
         nameEl.addEventListener('input', function() {
             if (!manualEdited) {
                 codeEl.value = findUnusedCode(nameEl.value);
+                if (autoFlagEl) autoFlagEl.value = '1';
                 checkDup();
             }
         });
 
         codeEl.addEventListener('input', function() {
             manualEdited = true;
+            if (autoFlagEl) autoFlagEl.value = '0';
             checkDup();
         });
 
@@ -781,6 +796,7 @@
             autoBtn.addEventListener('click', function() {
                 manualEdited = false;
                 codeEl.value = findUnusedCode(nameEl.value);
+                if (autoFlagEl) autoFlagEl.value = '1';
                 checkDup();
             });
         }
