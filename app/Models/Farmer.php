@@ -582,5 +582,227 @@ class Farmer extends Model
 
         return null;
     }
+
+    protected static ?bool $hasCompositeCodeIndexCache = null;
+
+    /**
+     * Ensure farmers.farmer_code unique index is scoped per dairy_id so every dairy and branch can reuse codes cleanly.
+     */
+    public static function ensureScopedCodeSchema(): array
+    {
+        $logs = [];
+
+        try {
+            if (!\Illuminate\Support\Facades\Schema::hasTable('farmers')) {
+                $logs[] = 'ℹ️ Table `farmers` does not exist yet.';
+                return ['status' => 'success', 'logs' => $logs];
+            }
+
+            if (!\Illuminate\Support\Facades\Schema::hasColumn('farmers', 'dairy_id')) {
+                \Illuminate\Support\Facades\Schema::table('farmers', function (\Illuminate\Database\Schema\Blueprint $table) {
+                    $table->unsignedBigInteger('dairy_id')->default(1)->after('id')->index();
+                });
+                $logs[] = '✅ Added `dairy_id` column to `farmers` table.';
+            } else {
+                $logs[] = 'ℹ️ Column `dairy_id` already exists on `farmers` table.';
+            }
+
+            $backfilled = \Illuminate\Support\Facades\DB::table('farmers')
+                ->whereNull('dairy_id')
+                ->orWhere('dairy_id', 0)
+                ->update(['dairy_id' => 1]);
+            if ($backfilled > 0) {
+                $logs[] = "✅ Backfilled {$backfilled} farmer row(s) with default dairy_id = 1.";
+            }
+
+            // Suffix any soft-deleted farmers whose code collides with an active farmer in the same dairy
+            $trashedDuplicates = \Illuminate\Support\Facades\DB::table('farmers as f_del')
+                ->join('farmers as f_act', function ($join) {
+                    $join->on('f_act.dairy_id', '=', 'f_del.dairy_id')
+                         ->on('f_act.farmer_code', '=', 'f_del.farmer_code')
+                         ->whereNull('f_act.deleted_at');
+                })
+                ->whereNotNull('f_del.deleted_at')
+                ->select('f_del.id', 'f_del.farmer_code')
+                ->get();
+
+            foreach ($trashedDuplicates as $td) {
+                \Illuminate\Support\Facades\DB::table('farmers')
+                    ->where('id', $td->id)
+                    ->update(['farmer_code' => $td->farmer_code . '_DEL_' . $td->id . '_' . time()]);
+            }
+            if ($trashedDuplicates->count() > 0) {
+                $logs[] = "✅ Freed {$trashedDuplicates->count()} deleted farmer code collision(s).";
+            }
+
+            $driver = \Illuminate\Support\Facades\DB::getDriverName();
+            if (in_array($driver, ['mysql', 'mariadb'], true)) {
+                $indexes = \Illuminate\Support\Facades\DB::select('SHOW INDEX FROM `farmers` WHERE Non_unique = 0');
+                $byKeyName = [];
+                foreach ($indexes as $idx) {
+                    $keyName = $idx->Key_name ?? '';
+                    if ($keyName === 'PRIMARY') {
+                        continue;
+                    }
+                    $byKeyName[$keyName][] = $idx->Column_name ?? '';
+                }
+
+                $hasComposite = false;
+                foreach ($byKeyName as $keyName => $cols) {
+                    if ($cols === ['farmer_code']) {
+                        \Illuminate\Support\Facades\DB::statement("ALTER TABLE `farmers` DROP INDEX `{$keyName}`");
+                        $logs[] = "✅ Dropped old global unique index `{$keyName}` on `farmers.farmer_code`.";
+                    }
+                    if ($cols === ['dairy_id', 'farmer_code']) {
+                        $hasComposite = true;
+                    }
+                }
+
+                if (!$hasComposite) {
+                    \Illuminate\Support\Facades\DB::statement('ALTER TABLE `farmers` ADD UNIQUE INDEX `farmers_dairy_code_unique` (`dairy_id`, `farmer_code`)');
+                    $logs[] = '✅ Added per-dairy composite unique index (`dairy_id`, `farmer_code`) on `farmers`.';
+                } else {
+                    $logs[] = 'ℹ️ Composite unique index (`dairy_id`, `farmer_code`) already active on `farmers`.';
+                }
+            }
+
+            self::$hasCompositeCodeIndexCache = true;
+            return ['status' => 'success', 'logs' => $logs];
+        } catch (\Throwable $e) {
+            return ['status' => 'error', 'message' => $e->getMessage(), 'logs' => $logs];
+        }
+    }
+
+    /**
+     * Check whether the composite (dairy_id, farmer_code) unique index is in place.
+     */
+    public static function hasScopedCodeIndex(): bool
+    {
+        if (self::$hasCompositeCodeIndexCache !== null) {
+            return self::$hasCompositeCodeIndexCache;
+        }
+        try {
+            $driver = \Illuminate\Support\Facades\DB::getDriverName();
+            if (!in_array($driver, ['mysql', 'mariadb'], true)) {
+                return self::$hasCompositeCodeIndexCache = true;
+            }
+            $indexes = \Illuminate\Support\Facades\DB::select('SHOW INDEX FROM `farmers` WHERE Non_unique = 0');
+            $byKeyName = [];
+            foreach ($indexes as $idx) {
+                $keyName = $idx->Key_name ?? '';
+                if ($keyName === 'PRIMARY') continue;
+                $byKeyName[$keyName][] = $idx->Column_name ?? '';
+            }
+            foreach ($byKeyName as $cols) {
+                if ($cols === ['farmer_code']) {
+                    // Legacy global unique constraint still exists
+                    return self::$hasCompositeCodeIndexCache = false;
+                }
+            }
+            return self::$hasCompositeCodeIndexCache = true;
+        } catch (\Throwable $e) {
+            return self::$hasCompositeCodeIndexCache = false;
+        }
+    }
+
+    /**
+     * Derive distinctive uppercase alphanumeric prefix from farmer's name
+     * e.g. "Santosh Birla" -> "SANB", "Satish Birla" -> "SATB", "Virendra Goya" -> "VIRG", "Suresh" -> "SUR".
+     */
+    public static function deriveCodePrefix(?string $name = null): string
+    {
+        $clean = strtoupper(trim((string) $name));
+        $ascii = preg_replace('/[^A-Z0-9\s]+/', ' ', $clean);
+        $words = array_values(array_filter(preg_split('/\s+/', trim((string) $ascii))));
+
+        if (count($words) >= 2) {
+            $first = $words[0];
+            $last = $words[count($words) - 1];
+            $part1 = substr($first, 0, min(3, strlen($first)));
+            $part2 = substr($last, 0, 1);
+            $combined = $part1 . $part2;
+            if (strlen($combined) >= 2) {
+                return $combined;
+            }
+        } elseif (count($words) === 1 && strlen($words[0]) >= 2) {
+            return substr($words[0], 0, 3);
+        }
+
+        return 'FMR';
+    }
+
+    /**
+     * Return existing farmer codes in current dairy (or global if legacy unique index not yet migrated).
+     */
+    public static function existingCodesForGeneration(?int $dairyId = null): array
+    {
+        $dairyId = $dairyId ?? (\App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1);
+
+        $query = self::withoutGlobalScope('dairy_scope')->withTrashed();
+        if (self::hasScopedCodeIndex()) {
+            $query->where('dairy_id', $dairyId);
+        }
+
+        return $query->pluck('farmer_code')
+            ->filter()
+            ->map(fn ($c) => strtoupper(trim((string) $c)))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Compute monotonic next numeric sequence so previously assigned numbers never repeat.
+     */
+    public static function nextSequenceNumber(?int $dairyId = null): int
+    {
+        $dairyId = $dairyId ?? (\App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1);
+        $codes = self::existingCodesForGeneration($dairyId);
+
+        $maxSeq = 0;
+        foreach ($codes as $c) {
+            if (preg_match('/^(?:[A-Z]{0,6})0*(\d{1,5})(?:_DEL_.*)?$/', $c, $m)) {
+                $val = (int) $m[1];
+                if ($val > $maxSeq) {
+                    $maxSeq = $val;
+                }
+            }
+        }
+
+        $totalQuery = self::withoutGlobalScope('dairy_scope')->withTrashed();
+        if (self::hasScopedCodeIndex()) {
+            $totalQuery->where('dairy_id', $dairyId);
+        }
+        $totalEver = (int) $totalQuery->count();
+
+        return max($maxSeq, $totalEver) + 1;
+    }
+
+    /**
+     * Generate a guaranteed-unused farmer_code (unique prefix + monotonic sequence).
+     */
+    public static function generateUniqueCode(?int $dairyId = null, ?string $name = null): string
+    {
+        $dairyId = $dairyId ?? (\App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1);
+        $prefix = self::deriveCodePrefix($name);
+        $takenMap = array_flip(self::existingCodesForGeneration($dairyId));
+        $usedNumbers = [];
+        foreach (array_keys($takenMap) as $existing) {
+            if (preg_match('/^(?:[A-Z]{0,6})0*(\d{1,5})(?:_DEL_.*)?$/', $existing, $m)) {
+                $usedNumbers[(int) $m[1]] = true;
+            }
+        }
+
+        $num = self::nextSequenceNumber($dairyId);
+        while ($num <= 999999) {
+            $candidate = $prefix . str_pad((string) $num, 4, '0', STR_PAD_LEFT);
+            if (!isset($takenMap[$candidate]) && !isset($usedNumbers[$num])) {
+                return $candidate;
+            }
+            $num++;
+        }
+
+        return $prefix . time();
+    }
 }
 

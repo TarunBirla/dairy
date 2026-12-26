@@ -1395,8 +1395,8 @@ class ProcurementApiController extends Controller
         $perPage = min(max((int) $request->get('per_page', 25), 1), 200);
         $farmers = $query->paginate($perPage);
 
-        $nextNum = (Farmer::max('id') ?? 0) + 1;
-        $nextCode = 'FMR' . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+        $dairyId = \App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1;
+        $nextCode = Farmer::generateUniqueCode($dairyId);
 
         $metaRoutes = [];
         $metaVehicles = [];
@@ -1481,15 +1481,35 @@ class ProcurementApiController extends Controller
      */
     public function farmersStore(Request $request)
     {
-        $nextNum = (Farmer::max('id') ?? 0) + 1;
-        $defaultCode = 'FMR' . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+        if (!Farmer::hasScopedCodeIndex()) {
+            Farmer::ensureScopedCodeSchema();
+        }
 
-        if (!$request->filled('farmer_code')) {
-            $request->merge(['farmer_code' => $defaultCode]);
+        $dairyId = \App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1;
+        $rawCode = strtoupper(trim((string) $request->input('farmer_code', '')));
+        if ($rawCode === '') {
+            $rawCode = Farmer::generateUniqueCode($dairyId, $request->input('name'));
+        }
+        $request->merge(['farmer_code' => $rawCode]);
+
+        $trashedFarmer = Farmer::withoutGlobalScope('dairy_scope')->onlyTrashed()
+            ->where('dairy_id', $dairyId)
+            ->where('farmer_code', $rawCode)
+            ->first();
+        if ($trashedFarmer) {
+            $trashedFarmer->farmer_code = $trashedFarmer->farmer_code . '_DEL_' . $trashedFarmer->id . '_' . time();
+            $trashedFarmer->saveQuietly();
         }
 
         $validated = $request->validate([
-            'farmer_code' => 'required|string|unique:farmers,farmer_code',
+            'farmer_code' => [
+                'required',
+                'string',
+                'max:50',
+                \Illuminate\Validation\Rule::unique('farmers', 'farmer_code')
+                    ->where(fn ($q) => $q->where('dairy_id', $dairyId))
+                    ->whereNull('deleted_at'),
+            ],
             'name' => 'required|string|max:255',
             'name_hi' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:20',
@@ -1749,8 +1769,30 @@ class ProcurementApiController extends Controller
             ], 404);
         }
 
+        if (!Farmer::hasScopedCodeIndex()) {
+            Farmer::ensureScopedCodeSchema();
+        }
+
+        $dairyId = (int) ($farmerRecord->dairy_id ?: \App\Traits\BelongsToDairy::resolveCurrentDairyId() ?: 1);
+        if ($request->has('farmer_code')) {
+            $rawCode = strtoupper(trim((string) $request->input('farmer_code', '')));
+            if ($rawCode === '') {
+                $rawCode = Farmer::generateUniqueCode($dairyId, $request->input('name', $farmerRecord->name));
+            }
+            $request->merge(['farmer_code' => $rawCode]);
+        }
+
         $validated = $request->validate([
-            'farmer_code' => 'sometimes|required|string|unique:farmers,farmer_code,' . $farmerRecord->id,
+            'farmer_code' => [
+                'sometimes',
+                'required',
+                'string',
+                'max:50',
+                \Illuminate\Validation\Rule::unique('farmers', 'farmer_code')
+                    ->where(fn ($q) => $q->where('dairy_id', $dairyId))
+                    ->ignore($farmerRecord->id)
+                    ->whereNull('deleted_at'),
+            ],
             'name' => 'required|string|max:255',
             'name_hi' => 'nullable|string|max:255',
             'phone' => 'nullable|string|max:20',

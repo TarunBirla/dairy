@@ -425,6 +425,62 @@ HTML;
     }
 })->name('migrate-theme');
 
+// Dedicated 1-Click Live Server DB Setup Route to scope farmers.farmer_code per dairy/branch
+Route::match(['get', 'post'], '/migrate-farmer-codes', function (\Illuminate\Http\Request $request) {
+    try {
+        $result = \App\Models\Farmer::ensureScopedCodeSchema();
+        $logs = $result['logs'] ?? [];
+
+        if ($request->wantsJson() || $request->query('json')) {
+            return response()->json($result, ($result['status'] ?? 'error') === 'success' ? 200 : 500);
+        }
+
+        $logHtml = '';
+        foreach ($logs as $l) {
+            $logHtml .= '<div class="py-0.5">' . htmlspecialchars($l) . '</div>';
+        }
+        $statusBadge = ($result['status'] ?? '') === 'success'
+            ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-xs">SUCCESS</span>'
+            : '<span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-xs">ERROR</span>';
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmer Code Per-Dairy Scope Sync | SmartDairyWala</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4 flex items-center justify-center">
+    <div class="max-w-xl w-full bg-white rounded-3xl shadow-xl border border-slate-200 p-7 space-y-5">
+        <div class="flex items-center justify-between gap-3">
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-900">Farmer Code Multi-Dairy &amp; Branch Sync</h1>
+                <p class="text-xs text-slate-500">Drops global farmer_code unique index &amp; enables per-dairy unique codes</p>
+            </div>
+            {$statusBadge}
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs font-mono text-slate-700 space-y-1 max-h-72 overflow-y-auto">
+            {$logHtml}
+        </div>
+        <div class="flex flex-wrap gap-3">
+            <a href="/farmers" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Open Farmers Master</a>
+            <a href="/dashboard" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">Dashboard</a>
+        </div>
+    </div>
+</body>
+</html>
+HTML;
+        return response($html);
+    } catch (\Throwable $e) {
+        return response()->json([
+            'status' => 'error',
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+})->name('migrate-farmer-codes');
+
 // Dedicated 1-Click Route for Subscriptions & Modules Migration
 Route::match(['get', 'post'], '/migrate-subscriptions', function (\Illuminate\Http\Request $request) {
     try {
@@ -1582,6 +1638,7 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
     Route::prefix('farmers')->name('farmers.')->group(function () {
         Route::get('/', [FarmerController::class, 'index'])->name('index');
         Route::get('/create', [FarmerController::class, 'create'])->name('create');
+        Route::get('/next-code', [FarmerController::class, 'nextCodeJson'])->name('next-code');
         Route::post('/', [FarmerController::class, 'store'])->name('store');
         Route::get('/sample-template', [FarmerController::class, 'sampleTemplate'])->name('sample-template');
         Route::get('/export-excel', [FarmerController::class, 'exportExcel'])->name('export-excel');

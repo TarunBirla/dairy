@@ -49,9 +49,16 @@
                     <label class="block text-[11px] font-semibold text-slate-700 mb-1">
                         Farmer Code / किसान कोड <span class="text-rose-500">*</span>
                     </label>
-                    <input type="text" name="farmer_code" value="{{ old('farmer_code', $farmer->farmer_code) }}" required placeholder="e.g. 46, 58, FMR0023"
-                           class="w-full px-3 py-2 text-xs font-mono font-bold bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition">
-                    <span class="text-[10px] text-slate-400">Custom code or assigned code</span>
+                    <div class="flex items-center gap-1.5">
+                        <input type="text" id="edit_farmer_code" name="farmer_code" value="{{ old('farmer_code', $farmer->farmer_code) }}" required placeholder="e.g. VG0001 / FMR0023"
+                               class="w-full px-3 py-2 text-xs font-mono font-bold bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 focus:outline-none transition uppercase">
+                        <button type="button" id="btnAutoEditCode" title="Generate unique code from farmer name"
+                                class="px-2.5 py-2 text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl shrink-0 cursor-pointer">
+                            Auto
+                        </button>
+                    </div>
+                    <span id="editCodeDupWarn" class="hidden text-[10px] text-rose-600 font-semibold mt-0.5 block">यह कोड किसी दूसरे किसान के पास पहले से है — बदलें या Auto दबाएं।</span>
+                    <span class="text-[10px] text-slate-400">Custom code or click Auto from name</span>
                 </div>
 
                 <!-- Farmer Image Upload -->
@@ -735,6 +742,63 @@
 
         window.closeExtraInfoModal();
     };
+
+    (function() {
+        const existingCodes = new Set((@json($existingFarmerCodes ?? [])).map(c => String(c).toUpperCase().trim()));
+        const baseSeq = {{ (int) ($nextSeq ?? 1) }};
+        const usedNums = new Set();
+        existingCodes.forEach(c => {
+            const m = c.match(/^(?:[A-Z]{0,6})0*(\d{1,5})(?:_DEL_.*)?$/);
+            if (m) usedNums.add(parseInt(m[1], 10));
+        });
+
+        const nameEl = document.querySelector('input[name="name"]');
+        const codeEl = document.getElementById('edit_farmer_code');
+        const autoBtn = document.getElementById('btnAutoEditCode');
+        const dupWarn = document.getElementById('editCodeDupWarn');
+        if (!codeEl) return;
+
+        function derivePrefix(name) {
+            const ascii = String(name || '').toUpperCase().replace(/[^A-Z0-9\s]+/g, ' ').trim();
+            const words = ascii ? ascii.split(/\s+/).filter(Boolean) : [];
+            if (words.length >= 2) {
+                const first = words[0];
+                const last = words[words.length - 1];
+                const combined = first.slice(0, Math.min(3, first.length)) + last.slice(0, 1);
+                if (combined.length >= 2) return combined;
+            } else if (words.length === 1 && words[0].length >= 2) {
+                return words[0].slice(0, 3);
+            }
+            return 'FMR';
+        }
+
+        function findUnusedCode(name) {
+            const prefix = derivePrefix(name);
+            let num = Math.max(baseSeq || 1, 1);
+            while (num <= 999999) {
+                const candidate = prefix + String(num).padStart(4, '0');
+                if (!existingCodes.has(candidate) && !usedNums.has(num)) return candidate;
+                num++;
+            }
+            return prefix + Date.now();
+        }
+
+        function checkDup() {
+            if (!dupWarn) return;
+            const val = String(codeEl.value || '').toUpperCase().trim();
+            const dup = val !== '' && existingCodes.has(val);
+            dupWarn.classList.toggle('hidden', !dup);
+        }
+
+        codeEl.addEventListener('input', checkDup);
+        if (autoBtn) {
+            autoBtn.addEventListener('click', function() {
+                codeEl.value = findUnusedCode(nameEl ? nameEl.value : '');
+                checkDup();
+            });
+        }
+        checkDup();
+    })();
 </script>
 @endpush
 @endsection
