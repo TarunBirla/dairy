@@ -51,4 +51,19 @@ class ProductBookingController extends Controller
 
         return back()->with('success', "Pre-order booking {$bookingNumber} created successfully!");
     }
+
+    public function updateStatus(Request $request, ProductBooking $booking)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:confirmed,processing,delivered,cancelled',
+        ]);
+
+        $booking->update(['status' => $validated['status']]);
+
+        AuditLog::log('Updated Product Booking Status', 'ProductBooking', $booking->id, [
+            'status' => $validated['status'],
+        ]);
+
+        return back()->with('success', "Booking {$booking->booking_number} marked as {$validated['status']}.");
+    }
 }

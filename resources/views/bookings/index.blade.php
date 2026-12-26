@@ -54,14 +54,21 @@
                                 <p class="font-bold text-slate-900">{{ $b->customer_name }}</p>
                                 <span class="font-mono text-[11px] text-slate-400">{{ $b->customer_phone }}</span>
                             </td>
-                            <td class="py-3.5 px-4 font-bold text-slate-800">{{ $b->product->name }}</td>
-                            <td class="py-3.5 px-4 font-black">{{ $b->quantity }} {{ $b->product->unit }}</td>
+                            <td class="py-3.5 px-4 font-bold text-slate-800">{{ $b->product?->name ?? 'Product' }}</td>
+                            <td class="py-3.5 px-4 font-black">{{ $b->quantity }} {{ $b->product?->unit ?? '' }}</td>
                             <td class="py-3.5 px-4 text-right font-black text-slate-900">₹ {{ number_format($b->total_amount, 2) }}</td>
                             <td class="py-3.5 px-4 text-right font-bold text-emerald-600">₹ {{ number_format($b->advance_paid, 2) }}</td>
                             <td class="py-3.5 px-4">
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800">
-                                    {{ $b->status }}
-                                </span>
+                                <form action="{{ route('bookings.status', $b) }}" method="POST" class="inline-flex items-center gap-1.5">
+                                    @csrf
+                                    @method('PATCH')
+                                    <select name="status" onchange="this.form.submit()" class="px-2 py-1 rounded-lg text-[11px] font-bold uppercase border border-slate-200 bg-white">
+                                        <option value="confirmed" {{ $b->status === 'confirmed' ? 'selected' : '' }}>Confirmed</option>
+                                        <option value="processing" {{ $b->status === 'processing' ? 'selected' : '' }}>Processing</option>
+                                        <option value="delivered" {{ $b->status === 'delivered' ? 'selected' : '' }}>Delivered</option>
+                                        <option value="cancelled" {{ $b->status === 'cancelled' ? 'selected' : '' }}>Cancelled</option>
+                                    </select>
+                                </form>
                             </td>
                         </tr>
                     @empty

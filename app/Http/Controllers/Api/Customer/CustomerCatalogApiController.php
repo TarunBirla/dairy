@@ -117,7 +117,7 @@ class CustomerCatalogApiController extends BaseCustomerApiController
 
         $validated = $request->validate([
             'product_id' => 'required|integer',
-            'quantity' => 'required|numeric|min:0.25|max:500',
+            'quantity' => 'required|numeric|min:0.05|max:500',
             'delivery_date' => 'required|date',
             'shift' => 'required|in:morning,evening,any',
             'delivery_address' => 'nullable|string|max:255',
@@ -198,7 +198,19 @@ class CustomerCatalogApiController extends BaseCustomerApiController
         return response()->json([
             'success' => true,
             'message' => 'Order booked successfully.',
-            'data' => $booking->load('product'),
+            'data' => [
+                'id' => $booking->id,
+                'booking_number' => $booking->booking_number,
+                'product_id' => $booking->product_id,
+                'product_name' => $product->name,
+                'unit' => $product->unit,
+                'quantity' => (float) $booking->quantity,
+                'unit_price' => (float) $booking->unit_price,
+                'total_amount' => (float) $booking->total_amount,
+                'delivery_date' => $booking->delivery_date?->format('Y-m-d'),
+                'shift' => $booking->shift,
+                'status' => $booking->status,
+            ],
         ], 201);
     }
 

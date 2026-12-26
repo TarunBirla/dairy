@@ -2106,6 +2106,7 @@ Route::middleware(['auth', 'sub.permission'])->group(function () {
     Route::prefix('bookings')->name('bookings.')->group(function () {
         Route::get('/', [ProductBookingController::class, 'index'])->name('index');
         Route::post('/', [ProductBookingController::class, 'store'])->name('store');
+        Route::patch('/{booking}/status', [ProductBookingController::class, 'updateStatus'])->name('status');
     });
 
     // SMS & Notifications
